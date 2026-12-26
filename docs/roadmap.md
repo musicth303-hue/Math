@@ -79,3 +79,10 @@
   - Thích ứng trực tiếp: tầng giai điệu combo (`>= 3`/`>= 6`), chime đúng thang âm, tăng BPM + woodblock `<= 15s`/`<= 10s`/`<= 5s`, muffle `520Hz` khi tạm dừng/`?` ở toàn bộ 19 chế độ, dừng hẳn khi ẩn tab/`pagehide`.
 - [x] Chuyển mặc định `ambientMode` sang `'auto'` trong `storage.ts` (giữ nguyên `'off'` cho save cũ đã chủ động tắt, migrate an toàn ID cũ `lofi→breeze`, `rain→dew`, `pulse→groove`, `focus→marimba`), mở khóa autoplay đa sự kiện trên Android/iOS.
 - [x] Nâng cấp `AmbientControl.tsx` với icon equalizer 3 thanh (`transform: scaleY`), badge trạng thái trực tiếp (`Tự động · đang phát: ... · BPM`), lưới chọn 2×3 rõ nghĩa; nâng `CACHE_VERSION = 'mathreflex-v7.5'` và mở rộng unit test TDD (`ambient.test.ts`).
+
+## Đợt 8 — MathReflex v8: Kiến trúc thị giác 2.5D (Hoàn thành)
+- [x] **Tokens 2.5D & Nền `MathBackdrop` (`v8a-1`)**: bổ sung hệ design tokens 2.5D trong `src/index.css` và lớp nền toán học `src/components/MathBackdrop.tsx` giữ mượt 60fps trên Android.
+- [x] **Hybrid `HomeScreen` & 2.5D Icons (`v8a-2`)**: tổ chức lại `HomeScreen.tsx` theo bố cục Hybrid (`src/utils/homeLayout.ts` + `homeLayout.test.ts`), nâng cấp huy hiệu `ModeIcon.tsx` 2.5D và thêm `ModeCardArtwork.tsx` minh họa nghiêng theo từng chế độ.
+- [x] **`PlayScreen`, `NumericKeypad` 2.5D, 11 mini-game shells & `SummaryScreen` (`v8b`)**: đồng bộ giao diện 2.5D cho `PlayScreen.tsx`, `NumericKeypad.tsx`, `EstimationVisual.tsx`, `ScratchpadDrawer.tsx`, toàn bộ 11 màn mini-game (Prime, Schulte, Flash, Game24, Sumplete, Mathler, Balance, Angles, NBack, Raindrops, Calcudoku) và `SummaryScreen.tsx`, kèm unit test (`v8b.test.ts`).
+- [x] Gộp hoàn tất `feat/v8-home` và `feat/v8-play` vào `main`, nâng `CACHE_VERSION = 'mathreflex-v8'` trong `public/sw.js` và cập nhật `audit.test.ts`.
+
