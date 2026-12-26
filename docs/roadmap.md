@@ -28,3 +28,9 @@
 - [x] **Đại tu UI/UX & Game Feel 60fps**: nền `#080E1A` dot-grid + radial glow, glass cards, `ModeIcon.tsx` với bảng màu riêng 6 mode, Hero SVG progress ring + danh hiệu Rating 0–40, phím 3D `NumericKeypad`, `+điểm` bay lên, rung nhẹ khi sai, Web Audio API + rung (`src/utils/feedback.ts`) và bật/tắt âm thanh/rung tương thích ngược.
 - [x] **Offline Cache v3 (`public/sw.js`)**: `CACHE_VERSION = 'mathreflex40-v3'`, warm & runtime-cache bundle JS/CSS có hash cho chế độ máy bay.
 - [x] **GitHub Pages Actions**: workflow tự động chạy `npm test`, `npm run build` và deploy khi push lên nhánh `main`.
+
+## Đợt 4 — MathReflex v4: ELO & Chế độ bấm Tức thì (Hoàn thành)
+- [x] Đổi tên hiển thị gọn thành **MathReflex** (`HomeScreen`, `index.html`, `manifest.webmanifest`); giữ nguyên tên repo, `STORAGE_KEY` (`mathreflex40_state`) và `schemaVersion: 1`.
+- [x] Hiển thị **ELO kiểu cờ vua + Tên Hạng** (`Khởi động` → `Tăng tốc` → `Sắc bén` → `Phản xạ HSG` → `Đại kiện tướng`), giữ nguyên trục độ khó 0–40 bên trong generators, backfill ELO an toàn cho save cũ (`1000 + Math.round(rating * 25)`), Hero Card có thanh tiến trình hướng tới mốc kế tiếp + nhãn vùng độ khó, SummaryScreen hiển thị biến động `+/− ELO`.
+- [x] Chế độ bấm **Tức thì** (`inputMode: 'standard' | 'instant'`, mặc định `'standard'`): tự chốt ĐÚNG ngay khi khớp, tự chốt SAI + nháy đỏ/rung nhẹ ~420ms khi đủ độ dài `targetLen` rồi tự chuyển câu mới; chỉ áp dụng cho câu nhập số `inputType === 'number'`.
+- [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v4'`.

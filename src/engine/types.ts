@@ -10,6 +10,8 @@ export type SessionModeId = ModeId | 'adaptive';
 
 export type InputType = 'number' | 'choice' | 'operator';
 
+export type InputMode = 'standard' | 'instant';
+
 export type VisualSpec =
   | { kind: 'angle'; degrees: number; startDeg: number }
   | { kind: 'bar'; percent: number }

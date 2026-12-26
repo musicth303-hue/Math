@@ -1,7 +1,7 @@
 {
-  "name": "MathReflex 40",
+  "name": "MathReflex",
   "short_name": "MathReflex",
-  "description": "Phòng tập phản xạ tính nhẩm, giải bằng mắt và săn quy luật toán học (thang 0–40).",
+  "description": "Phòng tập phản xạ tính nhẩm, giải bằng mắt và săn quy luật toán học theo hệ ELO.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

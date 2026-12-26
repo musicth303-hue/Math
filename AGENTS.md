@@ -23,15 +23,15 @@ Logic sinh câu hỏi, chấm điểm và lưu trữ được tách hoàn toàn 
   - Đợt 1 gồm: `arithmetic.ts`, `compare.ts`, `sequence.ts`, `operators.ts`.
   - Đợt 2 gồm: `estimation.ts` (ước lượng trực quan SVG) và `algebra.ts` (Vi-ét, hằng đẳng thức ngược, tận cùng `a^n mod 10`, rút gọn phân số).
   - Khi thêm mode mới (Đợt 3+): tạo generator mới, đăng ký vào `GENERATOR_MAP`, bổ sung hướng dẫn vào `modeGuides.ts`, thêm unit test trước (TDD).
-- `sessionEngine.ts`: kiểm tra đáp án, tính điểm, combo, thời gian phản xạ TB (`ms/câu`), tăng/giảm Rating động 0–40, danh hiệu cấp bậc (`getRatingTier`), chọn câu thích ứng (`pickWeakestModes`, `selectAdaptiveMode`: 60% vào 2 mode yếu/chậm nhất, 40% xoay vòng).
-- `storage.ts`: lưu `localStorage` với `schemaVersion: 1`, bọc `try/catch`, giới hạn lịch sử 20 phiên, tích lũy `modeStats` (tương thích ngược bằng backfill từ `history`), tùy chọn `soundEnabled`/`hapticsEnabled` mặc định `true`, hỗ trợ `adaptiveBestScore` và `exportStateJson` / `importStateJson`.
+- `sessionEngine.ts`: kiểm tra đáp án, tính điểm, combo, thời gian phản xạ TB (`ms/câu`), tăng/giảm Rating động 0–40, danh hiệu cấp bậc (`getRatingTier`), quy đổi/tính điểm ELO không kịch trần (`ratingToElo`, `getEloRankInfo`, `calculateEloDelta`, `applyEloDelta`), chấm chế độ bấm tức thì (`evaluateInstantInput`), chọn câu thích ứng (`pickWeakestModes`, `selectAdaptiveMode`: 60% vào 2 mode yếu/chậm nhất, 40% xoay vòng).
+- `storage.ts`: lưu `localStorage` với khóa giữ nguyên `mathreflex40_state` và `schemaVersion: 1`, bọc `try/catch`, giới hạn lịch sử 20 phiên, tích lũy `modeStats` (tương thích ngược bằng backfill từ `history`), tùy chọn `elo` (tự backfill từ `rating`: `1000 + Math.round(rating * 25)`), `inputMode: 'standard' | 'instant'` (mặc định `'standard'`), `soundEnabled`/`hapticsEnabled` mặc định `true`, hỗ trợ `adaptiveBestScore` và `exportStateJson` / `importStateJson`.
 - `src/utils/feedback.ts`: phản hồi âm thanh Web Audio API thuần + `navigator.vibrate` (không dùng file MP3, bọc `try/catch` an toàn).
 
 ## Quy tắc giao diện & PWA bắt buộc
-1. **Bàn phím số tự dựng trong app**: mọi câu hỏi `inputType: 'number'` BẮT BUỘC dùng `src/components/NumericKeypad.tsx` (kiểu phím nổi 3D, nút `>= 52px`, `touch-action: manipulation`, OK theo màu accent mode). KHÔNG dùng `<input>` native để tránh bàn phím hệ thống Android bật lên che đề.
+1. **Bàn phím số tự dựng trong app**: mọi câu hỏi `inputType: 'number'` BẮT BUỘC dùng `src/components/NumericKeypad.tsx` (kiểu phím nổi 3D, nút `>= 52px`, `touch-action: manipulation`, OK theo màu accent mode; ở chế độ `instant` khóa/ẩn `Xóa` và `OK` để tự chốt khi đủ chữ số). KHÔNG dùng `<input>` native để tránh bàn phím hệ thống Android bật lên che đề.
 2. **Service Worker offline chuẩn (`public/sw.js` + `src/swUpdate.ts`)**:
    - Đăng ký `./sw.js` với `scope: './'` và `updateViaCache: 'none'`.
-   - `CACHE_VERSION = 'mathreflex40-v3'`: precache `./`, `./index.html`, `./manifest.webmanifest`, `./icon.svg`, tự warm bundle hashed `assets/*.{js,css}` khi install và cache runtime để chạy offline trọn vẹn trên GitHub Pages subpath.
+   - `CACHE_VERSION = 'mathreflex-v4'`: precache `./`, `./index.html`, `./manifest.webmanifest`, `./icon.svg`, tự warm bundle hashed `assets/*.{js,css}` khi install và cache runtime để chạy offline trọn vẹn trên GitHub Pages subpath.
    - KHÔNG tự gọi `self.skipWaiting()` trong `install` để tránh cướp phiên đang chơi.
    - Lắng nghe `updatefound` và `registration.waiting`, hiển thị banner `"Có bản mới — Cập nhật"`. Khi bấm cập nhật: flush `saveState` -> gửi `{ type: 'SKIP_WAITING' }` -> reload đúng 1 lần khi `controllerchange` (có cờ `refreshing`).
 3. **Bảng Nháp Tay (`ScratchpadDrawer.tsx`)**: tách state vẽ nét riêng (`scratchpadState.ts`), dùng Pointer Events (`touch-none`), hỗ trợ Hoàn tác / Xóa hết / công tắc giữ hoặc tự xóa khi đổi câu, gợi ý tinh tế nút `Nháp` khi `question.level >= 30`. KHÔNG để thao tác vẽ re-render `Timer` hoặc đề.

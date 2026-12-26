@@ -1,6 +1,7 @@
 import { MODE_IDS } from './modeGuides';
 import { clampLevel } from './rng';
-import type { LevelRange, ModeId } from './types';
+import { ELO_FLOOR, ratingToElo } from './sessionEngine';
+import type { InputMode, LevelRange, ModeId } from './types';
 
 export const STORAGE_KEY = 'mathreflex40_state';
 export const SCHEMA_VERSION = 1 as const;
@@ -31,6 +32,7 @@ export interface ModeStat {
 export interface PersistedState {
   schemaVersion: 1;
   ratings: Record<ModeId, number>;
+  elo?: number;
   bestScores: Record<ModeId, number>;
   adaptiveBestScore?: number;
   modeStats: Record<ModeId, ModeStat>;
@@ -41,6 +43,7 @@ export interface PersistedState {
     rangeId: LevelRange['id'];
     soundEnabled: boolean;
     hapticsEnabled: boolean;
+    inputMode?: InputMode;
   };
 }
 
@@ -89,6 +92,7 @@ export function createDefaultState(): PersistedState {
       estimation: DEFAULT_RATING,
       algebra: DEFAULT_RATING,
     },
+    elo: ratingToElo(DEFAULT_RATING),
     bestScores: {
       arithmetic: 0,
       compare: 0,
@@ -113,6 +117,7 @@ export function createDefaultState(): PersistedState {
       rangeId: 'auto',
       soundEnabled: true,
       hapticsEnabled: true,
+      inputMode: 'standard',
     },
   };
 }
@@ -254,11 +259,20 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     if (typeof p.hapticsEnabled === 'boolean') {
       preferences.hapticsEnabled = p.hapticsEnabled;
     }
+    if (p.inputMode === 'standard' || p.inputMode === 'instant') {
+      preferences.inputMode = p.inputMode;
+    }
   }
+
+  const elo =
+    typeof obj.elo === 'number' && Number.isFinite(obj.elo)
+      ? Math.max(ELO_FLOOR, Math.round(obj.elo))
+      : ratingToElo(getOverallRating(ratings));
 
   return {
     schemaVersion: SCHEMA_VERSION,
     ratings,
+    elo,
     bestScores,
     adaptiveBestScore,
     modeStats,
@@ -292,7 +306,11 @@ export function saveState(state: PersistedState, adapter?: StorageAdapter): bool
   }
 }
 
-export function recordSession(state: PersistedState, record: SessionRecord): PersistedState {
+export function recordSession(
+  state: PersistedState,
+  record: SessionRecord,
+  eloAfter?: number
+): PersistedState {
   const nextBest = Math.max(state.bestScores[record.mode] ?? 0, record.score);
   const prevStat = state.modeStats[record.mode] ?? createEmptyModeStat();
   const nextStat: ModeStat =
@@ -307,12 +325,18 @@ export function recordSession(state: PersistedState, record: SessionRecord): Per
         }
       : prevStat;
 
+  const nextElo =
+    typeof eloAfter === 'number' && Number.isFinite(eloAfter)
+      ? Math.max(ELO_FLOOR, Math.round(eloAfter))
+      : state.elo;
+
   return {
     ...state,
     ratings: {
       ...state.ratings,
       [record.mode]: clampLevel(record.ratingAfter),
     },
+    ...(nextElo !== undefined ? { elo: nextElo } : {}),
     bestScores: {
       ...state.bestScores,
       [record.mode]: nextBest,
@@ -385,6 +409,7 @@ export function recordAdaptiveSession(
     score: number;
     perMode: Partial<Record<ModeId, { totalCount: number; correctCount: number; totalResponseMs: number }>>;
     ratingDelta: number;
+    eloAfter?: number;
   }
 ): PersistedState {
   const nextStats: Record<ModeId, ModeStat> = { ...state.modeStats };
@@ -411,9 +436,15 @@ export function recordAdaptiveSession(
     }
   }
 
+  const nextElo =
+    typeof params.eloAfter === 'number' && Number.isFinite(params.eloAfter)
+      ? Math.max(ELO_FLOOR, Math.round(params.eloAfter))
+      : state.elo;
+
   return {
     ...state,
     ratings: nextRatings,
+    ...(nextElo !== undefined ? { elo: nextElo } : {}),
     adaptiveBestScore: Math.max(state.adaptiveBestScore ?? 0, params.score),
     modeStats: nextStats,
   };

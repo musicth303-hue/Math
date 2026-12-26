@@ -7,8 +7,9 @@ import {
 } from '../engine/modeGuides';
 import {
   TARGET_SPEED_MS_MAP,
-  getRatingTier,
+  getEloRankInfo,
   pickWeakestModes,
+  ratingToElo,
 } from '../engine/sessionEngine';
 import {
   exportStateJson,
@@ -21,17 +22,27 @@ import {
 import {
   DURATION_OPTIONS,
   LEVEL_RANGES,
+  type InputMode,
   type LevelRange,
   type SessionModeId,
 } from '../engine/types';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 
+const RANGE_DISPLAY_LABEL_MAP: ReadonlyMap<LevelRange['id'], string> = new Map([
+  ['auto', 'Theo ELO'],
+  ['0-10', 'Cơ bản'],
+  ['11-20', 'Trung cấp'],
+  ['21-30', 'Nâng cao'],
+  ['31-40', 'HSG'],
+]);
+
 interface HomeScreenProps {
   state: PersistedState;
   onSelectMode: (mode: SessionModeId) => void;
   onChangeDuration: (durationSec: number | null) => void;
   onChangeRange: (rangeId: LevelRange['id']) => void;
+  onChangeInputMode: (inputMode: InputMode) => void;
   onToggleSound: () => void;
   onToggleHaptics: () => void;
   onImportState: (next: PersistedState) => void;
@@ -42,6 +53,7 @@ export function HomeScreen({
   onSelectMode,
   onChangeDuration,
   onChangeRange,
+  onChangeInputMode,
   onToggleSound,
   onToggleHaptics,
   onImportState,
@@ -53,8 +65,10 @@ export function HomeScreen({
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const overall = getOverallRating(state.ratings);
+  const currentElo = state.elo ?? ratingToElo(overall);
+  const rankInfo = getEloRankInfo(currentElo);
+  const inputMode: InputMode = state.preferences.inputMode ?? 'standard';
   const overallStats = useMemo(() => getOverallStats(state), [state]);
-  const tier = getRatingTier(overall);
   const weakestModes = useMemo(
     () => pickWeakestModes(state.modeStats, state.ratings),
     [state.modeStats, state.ratings]
@@ -62,12 +76,12 @@ export function HomeScreen({
 
   const activeGuide = guideMode ? getSessionGuide(guideMode) : undefined;
 
-  // SVG circular progress ring math
+  // SVG circular progress ring math (tracks progress toward next rank tier)
   const ringSize = 84;
   const strokeW = 7;
   const radius = (ringSize - strokeW) / 2;
   const circumference = 2 * Math.PI * radius;
-  const progress = Math.max(0, Math.min(1, overall / 40));
+  const progress = Math.max(0, Math.min(1, rankInfo.progress));
   const dashOffset = circumference * (1 - progress);
 
   const handleExport = () => {
@@ -94,7 +108,7 @@ export function HomeScreen({
   const adaptiveSubtitle =
     weakestModes.length > 0
       ? `Ưu tiên: ${weakestModes.map((m) => getModeAccent(m).shortTitle).join(' · ')}`
-      : 'Trộn đều cả 6 dạng toán theo Rating';
+      : 'Trộn đều cả 6 dạng toán theo ELO';
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-4 pt-4 pb-8">
@@ -102,9 +116,8 @@ export function HomeScreen({
       <header className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold tracking-tight text-[#F1F5F9]">
-            MathReflex{' '}
-            <span className="bg-gradient-to-r from-[#22D3EE] to-[#2DD4BF] bg-clip-text text-transparent tabular-nums">
-              40
+            <span className="bg-gradient-to-r from-[#22D3EE] to-[#2DD4BF] bg-clip-text text-transparent">
+              MathReflex
             </span>
           </h1>
           <p className="text-[11px] text-[#94A3B8]">
@@ -245,33 +258,55 @@ export function HomeScreen({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl leading-none font-extrabold text-[#F8FAFC] tabular-nums">
-                {overall}
+              <span className="text-lg leading-none font-extrabold text-[#F8FAFC] tabular-nums">
+                {currentElo}
               </span>
-              <span className="mt-0.5 text-[10px] font-medium text-[#64748B] tabular-nums">
-                / 40
+              <span className="mt-0.5 text-[9px] font-bold tracking-wider text-[#2DD4BF]">
+                ELO
               </span>
             </div>
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 px-2 py-0.5 text-[11px] font-bold text-[#2DD4BF]">
-                {tier}
+                {rankInfo.title}
               </span>
-              <span className="text-[11px] font-medium text-[#94A3B8]">
-                Rating tổng hợp
+              <span className="rounded-md bg-white/8 px-1.5 py-0.5 text-[10px] font-semibold text-[#CBD5E1]">
+                {rankInfo.zone}
               </span>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-2">
-                <p className="text-[10px] text-[#94A3B8]">Độ chính xác TB</p>
+            {/* Progress bar to next rank tier */}
+            <div className="mt-2">
+              <div className="flex items-center justify-between text-[10px] text-[#94A3B8] tabular-nums">
+                <span>
+                  {rankInfo.nextElo !== null && rankInfo.nextTitle
+                    ? `Tiếp: ${rankInfo.nextTitle}`
+                    : 'Đỉnh cao phản xạ'}
+                </span>
+                <span>
+                  {rankInfo.nextElo !== null
+                    ? `${currentElo} / ${rankInfo.nextElo}`
+                    : `${currentElo}+ ELO`}
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#22D3EE] via-[#2DD4BF] to-[#A78BFA] transition-[width] duration-500 ease-out"
+                  style={{ width: `${Math.round(progress * 100)}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-1.5">
+                <p className="text-[10px] text-[#94A3B8]">Chính xác TB</p>
                 <p className="mt-0.5 text-sm font-bold text-[#E2E8F0] tabular-nums">
                   {overallStats.accuracy !== null ? `${overallStats.accuracy}%` : '—'}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-2">
+              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-1.5">
                 <p className="text-[10px] text-[#94A3B8]">Số phiên đã lưu</p>
                 <p className="mt-0.5 text-sm font-bold text-[#E2E8F0] tabular-nums">
                   {overallStats.totalSessions}
@@ -315,43 +350,76 @@ export function HomeScreen({
         </button>
       </div>
 
-      {/* Segmented Controls: Duration & Difficulty */}
+      {/* Segmented Controls: Duration, Input Mode & Difficulty */}
       <section className="mr-glass-soft space-y-2.5 rounded-2xl p-3">
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#080E1A]/80 p-1">
-          {DURATION_OPTIONS.map((opt) => {
-            const active = state.preferences.durationSec === opt.value;
-            return (
-              <button
-                key={opt.label}
-                type="button"
-                onClick={() => onChangeDuration(opt.value)}
-                className={`min-h-[36px] rounded-lg text-xs font-bold transition ${
-                  active
-                    ? 'bg-[#2DD4BF] text-[#080E1A] shadow-sm'
-                    : 'text-[#94A3B8] active:text-[#E2E8F0]'
-                }`}
-              >
-                {opt.value === null ? 'Zen · ∞' : opt.label}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2">
+          <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-[#080E1A]/80 p-1">
+            {DURATION_OPTIONS.map((opt) => {
+              const active = state.preferences.durationSec === opt.value;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => onChangeDuration(opt.value)}
+                  className={`min-h-[36px] rounded-lg text-xs font-bold transition ${
+                    active
+                      ? 'bg-[#2DD4BF] text-[#080E1A] shadow-sm'
+                      : 'text-[#94A3B8] active:text-[#E2E8F0]'
+                  }`}
+                >
+                  {opt.value === null ? 'Zen · ∞' : opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Cách bấm"
+            className="grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-[#080E1A]/80 p-1"
+          >
+            {(
+              [
+                { id: 'standard', label: 'Thường' },
+                { id: 'instant', label: 'Tức thì' },
+              ] as const
+            ).map((opt) => {
+              const active = inputMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChangeInputMode(opt.id)}
+                  className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap transition ${
+                    active
+                      ? 'bg-[#A78BFA] text-[#080E1A] shadow-sm'
+                      : 'text-[#94A3B8] active:text-[#E2E8F0]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex gap-1 overflow-x-auto rounded-xl bg-[#080E1A]/80 p-1">
           {LEVEL_RANGES.map((range) => {
             const active = state.preferences.rangeId === range.id;
+            const label = RANGE_DISPLAY_LABEL_MAP.get(range.id) ?? range.label;
             return (
               <button
                 key={range.id}
                 type="button"
                 onClick={() => onChangeRange(range.id)}
-                className={`min-h-[34px] flex-1 rounded-lg px-2 text-[11px] font-bold whitespace-nowrap tabular-nums transition ${
+                className={`min-h-[34px] flex-1 rounded-lg px-2 text-[11px] font-bold whitespace-nowrap transition ${
                   active
                     ? 'bg-[#FBBF24] text-[#080E1A] shadow-sm'
                     : 'text-[#94A3B8] active:text-[#E2E8F0]'
                 }`}
               >
-                {range.label}
+                {label}
               </button>
             );
           })}
@@ -547,7 +615,7 @@ export function HomeScreen({
                     className="rounded-md px-1.5 py-0.5 text-[10px] font-bold"
                     style={{ backgroundColor: accent.softBg, color: accent.hex }}
                   >
-                    Lv.{level}
+                    {ratingToElo(level)} ELO
                   </span>
                   {best > 0 && (
                     <span className="truncate text-[10px] font-semibold text-[#FBBF24]">

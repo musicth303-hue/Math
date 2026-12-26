@@ -29,7 +29,89 @@ export interface SessionSummary {
   ratingBefore: number;
   ratingAfter: number;
   ratingDelta: number;
+  eloBefore?: number;
+  eloAfter?: number;
+  eloDelta?: number;
   reviewItems: QuestionAttempt[];
+}
+
+export interface EloRankInfo {
+  title: string;
+  zone: string;
+  minElo: number;
+  nextElo: number | null;
+  nextTitle: string | null;
+  progress: number;
+}
+
+export const ELO_FLOOR = 800;
+
+export function ratingToElo(rawRating: number): number {
+  return 1000 + Math.round(clampLevel(rawRating) * 25);
+}
+
+export function getEloRankInfo(rawElo: number): EloRankInfo {
+  const elo = Math.round(rawElo);
+  if (elo < 1150) {
+    const minElo = 1000;
+    const nextElo = 1150;
+    return {
+      title: 'Khởi động',
+      zone: 'Cơ bản',
+      minElo,
+      nextElo,
+      nextTitle: 'Tăng tốc',
+      progress: Math.max(0, Math.min(1, (elo - minElo) / (nextElo - minElo))),
+    };
+  }
+  if (elo < 1350) {
+    const minElo = 1150;
+    const nextElo = 1350;
+    return {
+      title: 'Tăng tốc',
+      zone: 'Trung cấp',
+      minElo,
+      nextElo,
+      nextTitle: 'Sắc bén',
+      progress: Math.max(0, Math.min(1, (elo - minElo) / (nextElo - minElo))),
+    };
+  }
+  if (elo < 1600) {
+    const minElo = 1350;
+    const nextElo = 1600;
+    return {
+      title: 'Sắc bén',
+      zone: 'Nâng cao',
+      minElo,
+      nextElo,
+      nextTitle: 'Phản xạ HSG',
+      progress: Math.max(0, Math.min(1, (elo - minElo) / (nextElo - minElo))),
+    };
+  }
+  if (elo < 1900) {
+    const minElo = 1600;
+    const nextElo = 1900;
+    return {
+      title: 'Phản xạ HSG',
+      zone: 'HSG',
+      minElo,
+      nextElo,
+      nextTitle: 'Đại kiện tướng',
+      progress: Math.max(0, Math.min(1, (elo - minElo) / (nextElo - minElo))),
+    };
+  }
+  return {
+    title: 'Đại kiện tướng',
+    zone: 'HSG',
+    minElo: 1900,
+    nextElo: null,
+    nextTitle: null,
+    progress: 1,
+  };
+}
+
+export function applyEloDelta(currentElo: number, delta: number): number {
+  return Math.max(ELO_FLOOR, Math.round(currentElo + delta));
 }
 
 export const SLOW_THRESHOLD_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, number>([
@@ -147,6 +229,48 @@ export function calculateQuestionScore(params: {
   return Math.round((base + speedBonus) * comboMultiplier);
 }
 
+export type InstantEvalResult = 'pending' | 'correct' | 'wrong';
+
+export function evaluateInstantInput(
+  question: MathQuestion,
+  currentInput: string
+): InstantEvalResult {
+  if (question.inputType !== 'number') return 'pending';
+  const normInput = normalizeAnswer(currentInput);
+  if (normInput.length === 0 || normInput === '-') return 'pending';
+
+  const normExpected = normalizeAnswer(question.answer);
+  if (normInput === normExpected) return 'correct';
+
+  const targetLen = normExpected.length;
+  if (normInput.length >= targetLen) return 'wrong';
+  return 'pending';
+}
+
+export function calculateEloDelta(params: {
+  mode: SessionModeId;
+  currentRating: number;
+  accuracy: number;
+  avgResponseMs: number;
+  totalAnswered: number;
+}): number {
+  if (params.totalAnswered < 3) return 0;
+
+  const targetMs =
+    params.mode === 'adaptive' ? 4600 : (TARGET_SPEED_MS_MAP.get(params.mode) ?? 4500);
+  const isFast = params.avgResponseMs <= targetMs;
+  const isVeryFast = params.avgResponseMs <= targetMs * 0.72;
+
+  if (params.accuracy >= 90 && isVeryFast) return 28;
+  if (params.accuracy >= 80 && isFast) return 18;
+  if (params.accuracy >= 88 && params.avgResponseMs <= targetMs * 1.25) return 16;
+  if (params.accuracy < 45) return -24;
+  if (params.accuracy < 60) return -14;
+  if (params.currentRating >= 25 && params.accuracy < 70) return -10;
+  if (params.accuracy >= 70 && isFast) return 8;
+  return 0;
+}
+
 export function calculateRatingDelta(params: {
   mode: SessionModeId;
   currentRating: number;
@@ -177,10 +301,15 @@ export function applyRatingDelta(currentRating: number, delta: number): number {
 export function summarizeSession(params: {
   mode: SessionModeId;
   ratingBefore: number;
+  eloBefore?: number;
   durationSec: number | null;
   attempts: QuestionAttempt[];
 }): SessionSummary {
   const { mode, ratingBefore, durationSec, attempts } = params;
+  const eloBefore =
+    typeof params.eloBefore === 'number' && Number.isFinite(params.eloBefore)
+      ? Math.round(params.eloBefore)
+      : ratingToElo(ratingBefore);
   const totalCount = attempts.length;
   let correctCount = 0;
   let totalScore = 0;
@@ -217,6 +346,14 @@ export function summarizeSession(params: {
     totalAnswered: totalCount,
   });
   const ratingAfter = applyRatingDelta(ratingBefore, ratingDelta);
+  const eloDelta = calculateEloDelta({
+    mode,
+    currentRating: ratingBefore,
+    accuracy,
+    avgResponseMs,
+    totalAnswered: totalCount,
+  });
+  const eloAfter = applyEloDelta(eloBefore, eloDelta);
 
   return {
     mode,
@@ -230,6 +367,9 @@ export function summarizeSession(params: {
     ratingBefore,
     ratingAfter,
     ratingDelta,
+    eloBefore,
+    eloAfter,
+    eloDelta,
     reviewItems,
   };
 }

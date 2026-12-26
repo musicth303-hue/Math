@@ -5,6 +5,7 @@ import { randInt } from '../engine/rng';
 import {
   calculateQuestionScore,
   checkAnswer,
+  evaluateInstantInput,
   selectAdaptiveMode,
   summarizeSession,
   type QuestionAttempt,
@@ -13,6 +14,7 @@ import {
 import type { ModeStat } from '../engine/storage';
 import {
   LEVEL_RANGE_MAP,
+  type InputMode,
   type LevelRange,
   type MathQuestion,
   type ModeId,
@@ -31,8 +33,10 @@ interface PlayScreenProps {
   ratings: Record<ModeId, number>;
   modeStats: Record<ModeId, ModeStat>;
   ratingBefore: number;
+  eloBefore: number;
   durationSec: number | null;
   rangeId: LevelRange['id'];
+  inputMode: InputMode;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
   showFirstTimeIntro: boolean;
@@ -66,8 +70,10 @@ export function PlayScreen({
   ratings,
   modeStats,
   ratingBefore,
+  eloBefore,
   durationSec,
   rangeId,
+  inputMode,
   soundEnabled,
   hapticsEnabled,
   showFirstTimeIntro,
@@ -144,11 +150,12 @@ export function PlayScreen({
     const summary = summarizeSession({
       mode,
       ratingBefore,
+      eloBefore,
       durationSec,
       attempts: attemptsRef.current,
     });
     onFinish(summary, attemptsRef.current);
-  }, [mode, ratingBefore, durationSec, onFinish]);
+  }, [mode, ratingBefore, eloBefore, durationSec, onFinish]);
 
   const nextQuestion = useCallback(() => {
     if (advanceTimerRef.current !== null) {
@@ -160,6 +167,8 @@ export function PlayScreen({
     setQuestion(makeNextQuestion(mode, ratings, modeStats, rangeId));
     questionStartRef.current = performance.now();
   }, [mode, ratings, modeStats, rangeId]);
+
+  const isInstantNumeric = inputMode === 'instant' && question.inputType === 'number';
 
   const submitAnswer = useCallback(
     (answerRaw: string) => {
@@ -196,12 +205,31 @@ export function PlayScreen({
         setScorePop({ id: scorePopSeqRef.current, gained });
         advanceTimerRef.current = window.setTimeout(() => {
           nextQuestion();
-        }, 310);
+        }, isInstantNumeric ? 180 : 310);
       } else {
         playWrong(soundEnabled, hapticsEnabled);
+        if (isInstantNumeric) {
+          advanceTimerRef.current = window.setTimeout(() => {
+            nextQuestion();
+          }, 420);
+        }
       }
     },
-    [feedback, paused, question, combo, soundEnabled, hapticsEnabled, nextQuestion]
+    [feedback, paused, question, combo, soundEnabled, hapticsEnabled, nextQuestion, isInstantNumeric]
+  );
+
+  const handleInputChange = useCallback(
+    (next: string) => {
+      if (feedback || paused || finishedRef.current) return;
+      setInputValue(next);
+      if (isInstantNumeric) {
+        const result = evaluateInstantInput(question, next);
+        if (result === 'correct' || result === 'wrong') {
+          submitAnswer(next);
+        }
+      }
+    },
+    [feedback, paused, isInstantNumeric, question, submitAnswer]
   );
 
   const handleIntroClose = (dontShowAgain?: boolean) => {
@@ -424,7 +452,7 @@ export function PlayScreen({
 
       {/* Bottom Input Area (Thumb-friendly) */}
       <footer className="mt-auto">
-        {feedback && !feedback.correct ? (
+        {feedback && !feedback.correct && !isInstantNumeric ? (
           <button
             type="button"
             onClick={nextQuestion}
@@ -436,9 +464,10 @@ export function PlayScreen({
           <NumericKeypad
             value={inputValue}
             disabled={Boolean(feedback) || paused}
+            instantMode={isInstantNumeric}
             accentHex={activeAccent.hex}
             onTap={handleKeypadTap}
-            onChange={setInputValue}
+            onChange={handleInputChange}
             onSubmit={() => submitAnswer(inputValue)}
           />
         ) : question.inputType === 'choice' ? (

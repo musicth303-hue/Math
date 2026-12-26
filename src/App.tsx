@@ -2,7 +2,11 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { HomeScreen } from './components/HomeScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
-import type { QuestionAttempt, SessionSummary } from './engine/sessionEngine';
+import {
+  ratingToElo,
+  type QuestionAttempt,
+  type SessionSummary,
+} from './engine/sessionEngine';
 import {
   dismissGuide,
   getOverallRating,
@@ -12,7 +16,7 @@ import {
   saveState,
   type PersistedState,
 } from './engine/storage';
-import type { LevelRange, ModeId, SessionModeId } from './engine/types';
+import type { InputMode, LevelRange, ModeId, SessionModeId } from './engine/types';
 import { useServiceWorkerUpdate } from './swUpdate';
 
 type Screen =
@@ -72,6 +76,16 @@ export function App() {
     [commitState]
   );
 
+  const handleChangeInputMode = useCallback(
+    (inputMode: InputMode) => {
+      commitState((prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, inputMode },
+      }));
+    },
+    [commitState]
+  );
+
   const handleToggleSound = useCallback(() => {
     commitState((prev) => ({
       ...prev,
@@ -119,24 +133,29 @@ export function App() {
               score: summary.totalScore,
               perMode,
               ratingDelta: summary.ratingDelta,
+              eloAfter: summary.eloAfter,
             })
           );
         } else {
           const modeId = summary.mode;
           commitState((prev) =>
-            recordSession(prev, {
-              id: `${modeId}-${Date.now()}`,
-              mode: modeId,
-              playedAt: Date.now(),
-              durationSec: summary.durationSec,
-              score: summary.totalScore,
-              accuracy: summary.accuracy,
-              avgResponseMs: summary.avgResponseMs,
-              totalCount: summary.totalCount,
-              correctCount: summary.correctCount,
-              ratingBefore: summary.ratingBefore,
-              ratingAfter: summary.ratingAfter,
-            })
+            recordSession(
+              prev,
+              {
+                id: `${modeId}-${Date.now()}`,
+                mode: modeId,
+                playedAt: Date.now(),
+                durationSec: summary.durationSec,
+                score: summary.totalScore,
+                accuracy: summary.accuracy,
+                avgResponseMs: summary.avgResponseMs,
+                totalCount: summary.totalCount,
+                correctCount: summary.correctCount,
+                ratingBefore: summary.ratingBefore,
+                ratingAfter: summary.ratingAfter,
+              },
+              summary.eloAfter
+            )
           );
         }
       }
@@ -168,10 +187,10 @@ export function App() {
   ) : null;
 
   if (screen.name === 'play') {
+    const overallRating = getOverallRating(state.ratings);
     const ratingBefore =
-      screen.mode === 'adaptive'
-        ? getOverallRating(state.ratings)
-        : state.ratings[screen.mode];
+      screen.mode === 'adaptive' ? overallRating : state.ratings[screen.mode];
+    const eloBefore = state.elo ?? ratingToElo(overallRating);
     return (
       <>
         <PlayScreen
@@ -180,8 +199,10 @@ export function App() {
           ratings={state.ratings}
           modeStats={state.modeStats}
           ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
           durationSec={state.preferences.durationSec}
           rangeId={state.preferences.rangeId}
+          inputMode={state.preferences.inputMode ?? 'standard'}
           soundEnabled={state.preferences.soundEnabled}
           hapticsEnabled={state.preferences.hapticsEnabled}
           showFirstTimeIntro={screen.mode !== 'adaptive' && !dismissedSet.has(screen.mode)}
@@ -217,6 +238,7 @@ export function App() {
         onSelectMode={handleSelectMode}
         onChangeDuration={handleChangeDuration}
         onChangeRange={handleChangeRange}
+        onChangeInputMode={handleChangeInputMode}
         onToggleSound={handleToggleSound}
         onToggleHaptics={handleToggleHaptics}
         onImportState={handleImportState}

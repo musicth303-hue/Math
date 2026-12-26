@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 interface NumericKeypadProps {
   value: string;
   disabled?: boolean;
+  instantMode?: boolean;
   accentHex?: string;
   onTap?: () => void;
   onChange: (next: string) => void;
@@ -20,6 +21,7 @@ const DIGIT_ROWS = [
 export function NumericKeypad({
   value,
   disabled = false,
+  instantMode = false,
   accentHex = '#2DD4BF',
   onTap,
   onChange,
@@ -51,7 +53,7 @@ export function NumericKeypad({
   };
 
   const backspace = () => {
-    if (disabled) return;
+    if (disabled || instantMode) return;
     onTap?.();
     if (value.length === 0) return;
     onChange(value.slice(0, -1));
@@ -67,10 +69,10 @@ export function NumericKeypad({
       } else if (e.key === '-') {
         e.preventDefault();
         toggleNegative();
-      } else if (e.key === 'Backspace') {
+      } else if (!instantMode && e.key === 'Backspace') {
         e.preventDefault();
         backspace();
-      } else if (e.key === 'Enter' && value.length > 0 && value !== '-') {
+      } else if (!instantMode && e.key === 'Enter' && value.length > 0 && value !== '-') {
         e.preventDefault();
         onSubmit();
       }
@@ -79,10 +81,11 @@ export function NumericKeypad({
     return () => window.removeEventListener('keydown', handleKey);
   });
 
-  const canSubmit = !disabled && value.length > 0 && value !== '-';
+  const canSubmit = !disabled && !instantMode && value.length > 0 && value !== '-';
 
   const keyBase =
-    'min-h-[54px] rounded-xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] font-bold shadow-sm transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-45';
+    'rounded-xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] font-bold shadow-sm transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-45';
+  const keyHeight = instantMode ? 'min-h-[60px]' : 'min-h-[54px]';
 
   return (
     <div className="w-full select-none">
@@ -93,7 +96,7 @@ export function NumericKeypad({
             type="button"
             disabled={disabled}
             onClick={() => appendDigit(digit)}
-            className={`${keyBase} text-2xl text-[#F1F5F9] tabular-nums`}
+            className={`${keyBase} ${keyHeight} text-2xl text-[#F1F5F9] tabular-nums`}
           >
             {digit}
           </button>
@@ -104,7 +107,7 @@ export function NumericKeypad({
           disabled={disabled}
           onClick={toggleNegative}
           aria-label="Đổi dấu âm"
-          className={`${keyBase} text-2xl text-[#FBBF24]`}
+          className={`${keyBase} ${keyHeight} text-2xl text-[#FBBF24]`}
         >
           −
         </button>
@@ -113,42 +116,56 @@ export function NumericKeypad({
           type="button"
           disabled={disabled}
           onClick={() => appendDigit('0')}
-          className={`${keyBase} text-2xl text-[#F1F5F9] tabular-nums`}
+          className={`${keyBase} ${keyHeight} text-2xl text-[#F1F5F9] tabular-nums`}
         >
           0
         </button>
 
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={backspace}
-          aria-label="Xóa một ký tự"
-          className={`${keyBase} text-base text-[#FB7185]`}
-        >
-          Xóa
-        </button>
+        {instantMode ? (
+          <div
+            aria-label="Chế độ bấm tức thì"
+            className="flex min-h-[60px] flex-col items-center justify-center rounded-xl border border-[#A78BFA]/25 bg-[#11192C]/60 px-1 text-center opacity-70"
+          >
+            <span className="text-[10px] font-bold tracking-wide text-[#A78BFA] uppercase">
+              Tức thì
+            </span>
+            <span className="text-[9px] text-[#94A3B8]">Tự chốt</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={backspace}
+            aria-label="Xóa một ký tự"
+            className={`${keyBase} ${keyHeight} text-base text-[#FB7185]`}
+          >
+            Xóa
+          </button>
+        )}
       </div>
 
-      <button
-        type="button"
-        disabled={!canSubmit}
-        onClick={onSubmit}
-        style={
-          canSubmit
-            ? {
-                backgroundColor: accentHex,
-                borderBottomColor: 'rgba(6, 20, 32, 0.45)',
-              }
-            : undefined
-        }
-        className={`mt-2 min-h-[54px] w-full rounded-xl text-lg font-extrabold transition active:translate-y-0.5 ${
-          canSubmit
-            ? 'border-b-4 text-[#080E1A] shadow-md active:border-b-2'
-            : 'border border-white/5 bg-[#11192C]/80 text-[#64748B]'
-        }`}
-      >
-        OK
-      </button>
+      {!instantMode && (
+        <button
+          type="button"
+          disabled={!canSubmit}
+          onClick={onSubmit}
+          style={
+            canSubmit
+              ? {
+                  backgroundColor: accentHex,
+                  borderBottomColor: 'rgba(6, 20, 32, 0.45)',
+                }
+              : undefined
+          }
+          className={`mt-2 min-h-[54px] w-full rounded-xl text-lg font-extrabold transition active:translate-y-0.5 ${
+            canSubmit
+              ? 'border-b-4 text-[#080E1A] shadow-md active:border-b-2'
+              : 'border border-white/5 bg-[#11192C]/80 text-[#64748B]'
+          }`}
+        >
+          OK
+        </button>
+      )}
     </div>
   );
 }

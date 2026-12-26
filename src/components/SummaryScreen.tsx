@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
 import { getSessionGuide } from '../engine/modeGuides';
-import { getRatingTier, type SessionSummary } from '../engine/sessionEngine';
+import {
+  getEloRankInfo,
+  ratingToElo,
+  type SessionSummary,
+} from '../engine/sessionEngine';
 import { playSessionEnd } from '../utils/feedback';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 
@@ -24,16 +28,16 @@ export function SummaryScreen({
   const guide = getSessionGuide(summary.mode);
   const accent = getModeAccent(summary.mode);
   const avgSec = (summary.avgResponseMs / 1000).toFixed(1);
+  const eloBefore = summary.eloBefore ?? ratingToElo(summary.ratingBefore);
+  const eloAfter = summary.eloAfter ?? ratingToElo(summary.ratingAfter);
+  const eloDelta = summary.eloDelta ?? eloAfter - eloBefore;
+  const eloRank = getEloRankInfo(eloAfter);
   const deltaText =
-    summary.ratingDelta > 0
-      ? `+${summary.ratingDelta}`
-      : summary.ratingDelta < 0
-        ? `${summary.ratingDelta}`
-        : '0';
+    eloDelta > 0 ? `+${eloDelta}` : eloDelta < 0 ? `${eloDelta}` : '0';
 
   useEffect(() => {
     if (summary.totalCount > 0) {
-      playSessionEnd(summary.ratingDelta > 0 || isNewRecord, soundEnabled, hapticsEnabled);
+      playSessionEnd(eloDelta > 0 || summary.ratingDelta > 0 || isNewRecord, soundEnabled, hapticsEnabled);
     }
     // Play once when arriving at summary screen
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,7 +76,8 @@ export function SummaryScreen({
           {summary.totalScore}
         </p>
         <p className="mt-1 text-[11px] font-semibold text-[#94A3B8]">
-          Cấp bậc: <span className="text-[#E2E8F0]">{getRatingTier(summary.ratingAfter)}</span>
+          Hạng: <span className="text-[#E2E8F0]">{eloRank.title}</span> ·{' '}
+          <span className="text-[#CBD5E1] tabular-nums">{eloAfter} ELO</span>
         </p>
 
         <div className="mt-5 grid grid-cols-3 gap-2">
@@ -95,20 +100,20 @@ export function SummaryScreen({
             </p>
           </div>
           <div className="rounded-2xl bg-[#080E1A]/80 p-3">
-            <p className="text-[10px] text-[#94A3B8]">Rating</p>
-            <p className="mt-1 text-lg font-extrabold text-[#F1F5F9] tabular-nums">
-              {summary.ratingBefore}→{summary.ratingAfter}
+            <p className="text-[10px] text-[#94A3B8]">ELO</p>
+            <p className="mt-1 text-base font-extrabold text-[#F1F5F9] tabular-nums">
+              {eloAfter}
             </p>
             <p
-              className={`text-[10px] font-extrabold tabular-nums ${
-                summary.ratingDelta > 0
+              className={`text-[11px] font-extrabold tabular-nums ${
+                eloDelta > 0
                   ? 'text-[#34D399]'
-                  : summary.ratingDelta < 0
+                  : eloDelta < 0
                     ? 'text-[#FB7185]'
                     : 'text-[#64748B]'
               }`}
             >
-              {deltaText}
+              {deltaText} ELO
             </p>
           </div>
         </div>
