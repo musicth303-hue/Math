@@ -2,9 +2,13 @@
 
 @theme {
   --color-bg: #080E1A;
+  --color-bg-deep: #050911;
   --color-card: #11192C;
   --color-card-hover: #18233C;
+  --color-surface-raised: #141E33;
+  --color-surface-recessed: #050A13;
   --color-text: #E2E8F0;
+  --color-text-strong: #F8FAFC;
   --color-muted: #94A3B8;
   --color-accent: #2DD4BF;
   --color-amber: #FBBF24;
@@ -13,13 +17,99 @@
   --font-mono: "JetBrains Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+:root {
+  /* Atmospheric charcoal / deep navy tonal ladder */
+  --mr-bg-deep: #050911;
+  --mr-bg-base: #080E1A;
+  --mr-bg-mid: #0C1424;
+  --mr-bg-elevated: #141E33;
+
+  /* Crisp white/slate ink contrast */
+  --mr-ink-strong: #F8FAFC;
+  --mr-ink: #E2E8F0;
+  --mr-ink-muted: #94A3B8;
+  --mr-ink-dim: #64748B;
+
+  /* Subtle accent defaults (future waves can override per mode via inline var) */
+  --mr-accent: #2DD4BF;
+  --mr-accent-rgb: 45, 212, 191;
+  --mr-accent-soft: rgba(var(--mr-accent-rgb), 0.14);
+
+  /* Raised surface fills (lit from top-left with restrained specular edge) */
+  --mr-surface-raised: linear-gradient(180deg, rgba(28, 39, 60, 0.92) 0%, rgba(15, 23, 39, 0.94) 100%);
+  --mr-surface-raised-top: rgba(28, 39, 60, 0.92);
+  --mr-surface-raised-bottom: rgba(15, 23, 39, 0.94);
+  --mr-surface-raised-sm: linear-gradient(180deg, rgba(24, 34, 53, 0.9) 0%, rgba(13, 20, 35, 0.92) 100%);
+  --mr-surface-cta: linear-gradient(180deg, #F8FAFC 0%, #DCE4EE 100%);
+  --mr-surface-badge: linear-gradient(180deg, rgba(36, 48, 70, 0.92) 0%, rgba(18, 26, 42, 0.94) 100%);
+  --mr-surface-key: linear-gradient(180deg, rgba(32, 43, 64, 0.96) 0%, rgba(18, 26, 43, 0.98) 100%);
+  --mr-surface-key-active: linear-gradient(180deg, rgba(16, 23, 38, 0.98) 0%, rgba(22, 31, 49, 0.96) 100%);
+
+  /* Recessed / sunken surface fills (tracks, input wells, secondary trays) */
+  --mr-surface-recessed: rgba(4, 8, 16, 0.8);
+  --mr-surface-well: rgba(3, 7, 14, 0.88);
+  --mr-surface-track: rgba(5, 10, 19, 0.76);
+
+  /* Crisp light/dark bevel borders */
+  --mr-border-highlight: rgba(255, 255, 255, 0.16);
+  --mr-border-highlight-strong: rgba(255, 255, 255, 0.28);
+  --mr-border-subtle: rgba(255, 255, 255, 0.08);
+  --mr-border-rim-dark: rgba(0, 0, 0, 0.65);
+
+  /* Tactile 2.5D shadows */
+  --mr-shadow-raised:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 14px 32px rgba(2, 6, 14, 0.58),
+    0 3px 8px rgba(0, 0, 0, 0.42);
+  --mr-shadow-raised-sm:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.44),
+    0 8px 20px rgba(2, 6, 14, 0.46),
+    0 2px 5px rgba(0, 0, 0, 0.34);
+  --mr-shadow-cta:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 0 rgba(15, 23, 42, 0.2),
+    0 4px 0 rgba(8, 14, 26, 0.9),
+    0 14px 28px rgba(0, 0, 0, 0.55);
+  --mr-shadow-cta-active:
+    inset 0 2px 4px rgba(15, 23, 42, 0.24),
+    0 1px 0 rgba(8, 14, 26, 0.85),
+    0 6px 14px rgba(0, 0, 0, 0.45);
+  --mr-shadow-key:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 3px 0 rgba(4, 8, 16, 0.92),
+    0 7px 14px rgba(0, 0, 0, 0.42);
+  --mr-shadow-key-active:
+    inset 0 2px 5px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(4, 8, 16, 0.85);
+  --mr-shadow-recessed:
+    inset 0 2px 6px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  --mr-shadow-well:
+    inset 0 3px 10px rgba(0, 0, 0, 0.78),
+    inset 0 1px 1px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+  --mr-shadow-badge:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+
+  /* Shared radii for future v8a-2/v8a-3 components */
+  --mr-radius-card: 1.25rem;
+  --mr-radius-control: 0.875rem;
+  --mr-radius-key: 0.875rem;
+  --mr-radius-pill: 9999px;
+}
+
 @layer base {
   html {
     min-height: 100dvh;
     overflow-y: auto;
     overflow-x: clip;
-    background-color: #080E1A;
-    color: #E2E8F0;
+    background-color: var(--mr-bg-base);
+    color: var(--mr-ink);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -28,8 +118,8 @@
     overflow-x: clip;
     overflow-y: visible;
     font-family: var(--font-sans);
-    background-color: #080E1A;
-    color: #E2E8F0;
+    background-color: var(--mr-bg-base);
+    color: var(--mr-ink);
     -webkit-overflow-scrolling: touch;
   }
 
@@ -39,15 +129,18 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    background-color: #080E1A;
+    background-color: var(--mr-bg-deep);
     background-image:
-      radial-gradient(600px circle at 12% 8%, rgba(34, 211, 238, 0.11), transparent 60%),
-      radial-gradient(560px circle at 88% 18%, rgba(167, 139, 250, 0.10), transparent 62%),
-      radial-gradient(rgba(148, 163, 184, 0.11) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 24px 24px;
+      radial-gradient(760px circle at 18% 6%, rgba(255, 255, 255, 0.055), transparent 58%),
+      radial-gradient(640px circle at 84% 16%, rgba(45, 212, 191, 0.065), transparent 60%),
+      radial-gradient(720px circle at 52% 96%, rgba(15, 23, 42, 0.9), transparent 66%),
+      linear-gradient(180deg, #09101D 0%, #070C16 52%, #050911 100%),
+      radial-gradient(rgba(226, 232, 240, 0.07) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 28px 28px;
   }
 
   #root {
+    isolation: isolate;
     position: relative;
     z-index: 1;
     min-height: 100dvh;
@@ -68,18 +161,90 @@
   display: none;
 }
 
+/* Existing glass classes kept compatible while aligning with v8a-1 charcoal/navy contrast */
 .mr-glass {
-  background-color: rgba(17, 25, 44, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
+  background: var(--mr-surface-raised);
+  border: 1px solid var(--mr-border-highlight);
+  box-shadow: var(--mr-shadow-raised);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
 .mr-glass-soft {
-  background-color: rgba(17, 25, 44, 0.64);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.25);
+  background: var(--mr-surface-raised-sm);
+  border: 1px solid var(--mr-border-subtle);
+  box-shadow: var(--mr-shadow-raised-sm);
+}
+
+/* Reusable 2.5D raised & recessed surface primitives for v8a-2 / v8a-3 */
+.mr-surface-raised {
+  background: var(--mr-surface-raised);
+  border: 1px solid var(--mr-border-subtle);
+  border-top-color: var(--mr-border-highlight);
+  box-shadow: var(--mr-shadow-raised);
+}
+
+.mr-surface-raised-sm {
+  background: var(--mr-surface-raised-sm);
+  border: 1px solid var(--mr-border-subtle);
+  border-top-color: var(--mr-border-highlight);
+  box-shadow: var(--mr-shadow-raised-sm);
+}
+
+.mr-surface-recessed {
+  background: var(--mr-surface-recessed);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-color: rgba(0, 0, 0, 0.55);
+  box-shadow: var(--mr-shadow-recessed);
+}
+
+.mr-surface-well {
+  background: var(--mr-surface-well);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-color: rgba(0, 0, 0, 0.65);
+  box-shadow: var(--mr-shadow-well);
+}
+
+.mr-surface-badge {
+  background: var(--mr-surface-badge);
+  border: 1px solid var(--mr-border-subtle);
+  border-top-color: var(--mr-border-highlight);
+  box-shadow: var(--mr-shadow-badge);
+  color: var(--mr-ink-strong);
+}
+
+.mr-surface-cta {
+  background: var(--mr-surface-cta);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-bottom-color: rgba(15, 23, 42, 0.25);
+  box-shadow: var(--mr-shadow-cta);
+  color: #060B14;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), opacity 110ms ease;
+}
+
+.mr-surface-cta:active {
+  transform: translateY(2px);
+  box-shadow: var(--mr-shadow-cta-active);
+}
+
+.mr-surface-key {
+  background: var(--mr-surface-key);
+  border: 1px solid var(--mr-border-subtle);
+  border-top-color: var(--mr-border-highlight);
+  border-bottom-color: var(--mr-border-rim-dark);
+  box-shadow: var(--mr-shadow-key);
+  color: var(--mr-ink-strong);
+  transition: transform 80ms cubic-bezier(0.22, 1, 0.36, 1), opacity 80ms ease;
+}
+
+.mr-surface-key:active {
+  background: var(--mr-surface-key-active);
+  transform: translateY(2px);
+  box-shadow: var(--mr-shadow-key-active);
+}
+
+.mr-bevel-highlight {
+  box-shadow: inset 0 1px 0 var(--mr-border-highlight-strong);
 }
 
 .tabular-nums {

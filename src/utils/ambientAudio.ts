@@ -34,6 +34,13 @@ export interface AmbientSnapshot {
   pageHidden: boolean;
 }
 
+export interface AmbientBeatEvent {
+  kind: 'kick' | 'downbeat' | 'sparkle';
+  intensity: number;
+  track: PlayableTrack;
+  delayMs: number;
+}
+
 export interface AmbientModeOption {
   id: AmbientMode;
   label: string;
@@ -414,6 +421,7 @@ export function computeEffectiveMasterGain(volume: number, paused: boolean): num
 
 type TrackListener = (track: AmbientTrack) => void;
 type SnapshotListener = (snapshot: AmbientSnapshot) => void;
+type BeatListener = (event: AmbientBeatEvent) => void;
 
 const KICK_STEPS_MAP: ReadonlyMap<PlayableTrack, ReadonlySet<number>> = new Map(
   (Object.keys(TRACK_PROFILES) as PlayableTrack[]).map((k) => [k, new Set(TRACK_PROFILES[k].kickSteps)])
@@ -456,6 +464,7 @@ class MusicalGrooveEngine {
   private currentTrack: AmbientTrack = 'breeze';
   private trackListeners = new Set<TrackListener>();
   private snapshotListeners = new Set<SnapshotListener>();
+  private beatListeners = new Set<BeatListener>();
 
   private state: AmbientContext = {
     pref: DEFAULT_AMBIENT_MODE,
@@ -517,6 +526,24 @@ class MusicalGrooveEngine {
     return () => {
       this.snapshotListeners.delete(listener);
     };
+  }
+
+  subscribeBeat(listener: BeatListener): () => void {
+    this.beatListeners.add(listener);
+    return () => {
+      this.beatListeners.delete(listener);
+    };
+  }
+
+  private emitBeat(event: AmbientBeatEvent) {
+    if (this.beatListeners.size === 0) return;
+    for (const listener of this.beatListeners) {
+      try {
+        listener(event);
+      } catch {
+        // Never allow visual beat subscribers to interrupt audio scheduling
+      }
+    }
   }
 
   private emitState() {
@@ -1065,6 +1092,15 @@ class MusicalGrooveEngine {
 
     if (KICK_STEPS_MAP.get(track)?.has(stepInBar)) {
       this.playKick(ctx, bus, time, profile.kickGain);
+      if (this.beatListeners.size > 0) {
+        const isDownbeat = stepInBar === 0;
+        this.emitBeat({
+          kind: isDownbeat ? 'downbeat' : 'kick',
+          intensity: isDownbeat ? 0.85 : 0.52,
+          track,
+          delayMs: Math.max(0, (time - ctx.currentTime) * 1000),
+        });
+      }
     }
 
     if (RIM_STEPS_MAP.get(track)?.has(stepInBar)) {
@@ -1138,6 +1174,14 @@ class MusicalGrooveEngine {
     try {
       this.playPluck(this.ctx, this.trackBus, now, f1, 'dew', 0.11);
       this.playPluck(this.ctx, this.trackBus, now + 0.075, f2, 'dew', 0.12);
+      if (this.beatListeners.size > 0) {
+        this.emitBeat({
+          kind: 'sparkle',
+          intensity: 0.9,
+          track: active,
+          delayMs: 0,
+        });
+      }
     } catch {
       // Ignore sparkle errors
     }

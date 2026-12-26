@@ -1,5 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HomeScreen } from './components/HomeScreen';
+import { MathBackdrop } from './components/MathBackdrop';
+import { MODE_ACCENT_MAP } from './components/ModeIcon';
 import { PlayScreen } from './components/PlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import type { CalcudokuSize } from './engine/calcudokuEngine';
@@ -373,18 +375,29 @@ export function App() {
     </div>
   ) : null;
 
+  const backdropAccent =
+    screen.name === 'play'
+      ? MODE_ACCENT_MAP.get(screen.mode)?.hex
+      : screen.name === 'summary'
+        ? MODE_ACCENT_MAP.get(screen.summary.mode)?.hex
+        : '#2DD4BF';
+
+  const renderShell = (node: ReactNode) => (
+    <>
+      <MathBackdrop screen={screen.name} accentRgb={backdropAccent} />
+      {node}
+      {updateBanner}
+    </>
+  );
+
   if (screen.name === 'play') {
     const overallRating = getOverallRating(state.ratings);
     const ratingBefore =
       screen.mode === 'adaptive' ? overallRating : state.ratings[screen.mode];
     const eloBefore = state.elo ?? ratingToElo(overallRating);
 
-    const wrapLazy = (node: ReactNode) => (
-      <>
-        <Suspense fallback={<GameLoadingFallback />}>{node}</Suspense>
-        {updateBanner}
-      </>
-    );
+    const wrapLazy = (node: ReactNode) =>
+      renderShell(<Suspense fallback={<GameLoadingFallback />}>{node}</Suspense>);
 
     if (screen.mode === 'prime') {
       return wrapLazy(
@@ -577,63 +590,54 @@ export function App() {
       );
     }
 
-    return (
-      <>
-        <PlayScreen
-          key={screen.sessionKey}
-          mode={screen.mode}
-          ratings={state.ratings}
-          modeStats={state.modeStats}
-          ratingBefore={ratingBefore}
-          eloBefore={eloBefore}
-          durationSec={state.preferences.durationSec}
-          rangeId={state.preferences.rangeId}
-          inputMode={state.preferences.inputMode ?? 'standard'}
-          soundEnabled={state.preferences.soundEnabled}
-          hapticsEnabled={state.preferences.hapticsEnabled}
-          showFirstTimeIntro={screen.mode !== 'adaptive' && !dismissedSet.has(screen.mode)}
-          onDismissGuide={handleDismissGuide}
-          onFinish={handleFinishSession}
-          onExit={() => setScreen({ name: 'home' })}
-        />
-        {updateBanner}
-      </>
+    return renderShell(
+      <PlayScreen
+        key={screen.sessionKey}
+        mode={screen.mode}
+        ratings={state.ratings}
+        modeStats={state.modeStats}
+        ratingBefore={ratingBefore}
+        eloBefore={eloBefore}
+        durationSec={state.preferences.durationSec}
+        rangeId={state.preferences.rangeId}
+        inputMode={state.preferences.inputMode ?? 'standard'}
+        soundEnabled={state.preferences.soundEnabled}
+        hapticsEnabled={state.preferences.hapticsEnabled}
+        showFirstTimeIntro={screen.mode !== 'adaptive' && !dismissedSet.has(screen.mode)}
+        onDismissGuide={handleDismissGuide}
+        onFinish={handleFinishSession}
+        onExit={() => setScreen({ name: 'home' })}
+      />
     );
   }
 
   if (screen.name === 'summary') {
-    return (
-      <>
-        <SummaryScreen
-          summary={screen.summary}
-          isNewRecord={screen.isNewRecord}
-          soundEnabled={state.preferences.soundEnabled}
-          hapticsEnabled={state.preferences.hapticsEnabled}
-          onReplay={() => handleSelectMode(screen.summary.mode)}
-          onHome={() => setScreen({ name: 'home' })}
-        />
-        {updateBanner}
-      </>
+    return renderShell(
+      <SummaryScreen
+        summary={screen.summary}
+        isNewRecord={screen.isNewRecord}
+        soundEnabled={state.preferences.soundEnabled}
+        hapticsEnabled={state.preferences.hapticsEnabled}
+        onReplay={() => handleSelectMode(screen.summary.mode)}
+        onHome={() => setScreen({ name: 'home' })}
+      />
     );
   }
 
-  return (
-    <>
-      <HomeScreen
-        state={state}
-        onSelectMode={handleSelectMode}
-        onChangeDuration={handleChangeDuration}
-        onChangeRange={handleChangeRange}
-        onChangeInputMode={handleChangeInputMode}
-        onChangeAmbientMode={handleChangeAmbientMode}
-        onChangeAmbientVolume={handleChangeAmbientVolume}
-        onToggleSound={handleToggleSound}
-        onToggleHaptics={handleToggleHaptics}
-        onCompleteOnboarding={handleCompleteOnboarding}
-        onImportState={handleImportState}
-      />
-      {updateBanner}
-    </>
+  return renderShell(
+    <HomeScreen
+      state={state}
+      onSelectMode={handleSelectMode}
+      onChangeDuration={handleChangeDuration}
+      onChangeRange={handleChangeRange}
+      onChangeInputMode={handleChangeInputMode}
+      onChangeAmbientMode={handleChangeAmbientMode}
+      onChangeAmbientVolume={handleChangeAmbientVolume}
+      onToggleSound={handleToggleSound}
+      onToggleHaptics={handleToggleHaptics}
+      onCompleteOnboarding={handleCompleteOnboarding}
+      onImportState={handleImportState}
+    />
   );
 }
 export default App;
