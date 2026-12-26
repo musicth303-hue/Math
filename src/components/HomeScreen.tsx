@@ -315,7 +315,7 @@ export function HomeScreen({
       </header>
 
       {/* Hero Progress Ring Card */}
-      <section className="mr-glass relative overflow-hidden rounded-3xl p-4">
+      <section data-tour="hero-elo" className="mr-glass relative overflow-hidden rounded-3xl p-4">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[#22D3EE]/12 blur-2xl"
@@ -415,6 +415,7 @@ export function HomeScreen({
       <div className="relative flex items-stretch gap-2">
         <button
           type="button"
+          data-tour="adaptive-cta"
           onClick={() => onSelectMode('adaptive')}
           className="flex min-h-[60px] flex-1 items-center justify-between rounded-2xl border-b-4 border-[#0E7490] bg-gradient-to-r from-[#2DD4BF] via-[#22D3EE] to-[#38BDF8] px-4 py-3 text-left text-[#06202B] shadow-lg transition active:translate-y-0.5 active:border-b-2"
         >
@@ -447,7 +448,10 @@ export function HomeScreen({
       {/* Segmented Controls: Duration, Input Mode & Difficulty */}
       <section className="mr-glass-soft space-y-2.5 rounded-2xl p-3">
         <div className="flex items-center gap-2">
-          <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-[#080E1A]/80 p-1">
+          <div
+            data-tour="duration-picker"
+            className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-[#080E1A]/80 p-1"
+          >
             {DURATION_OPTIONS.map((opt) => {
               const active = state.preferences.durationSec === opt.value;
               return (
@@ -468,6 +472,7 @@ export function HomeScreen({
           </div>
 
           <div
+            data-tour="input-mode"
             role="group"
             aria-label="Cách bấm"
             className="grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-[#080E1A]/80 p-1"
@@ -656,6 +661,7 @@ export function HomeScreen({
 
       {/* Horizontal Hub Filter Tabs */}
       <nav
+        data-tour="category-tabs"
         aria-label="Nhóm bài luyện"
         className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5"
       >
@@ -681,7 +687,7 @@ export function HomeScreen({
 
       {/* Mode Cards — 2-column mobile-first grid */}
       <section className="grid grid-cols-2 gap-2.5">
-        {visibleModes.map((mode) => {
+        {visibleModes.map((mode, modeIdx) => {
           const guide = MODE_GUIDE_MAP.get(mode)!;
           const accent = getModeAccent(mode);
           const level = state.ratings[mode];
@@ -720,6 +726,7 @@ export function HomeScreen({
                   )}
                   <button
                     type="button"
+                    data-tour={modeIdx === 0 ? 'mode-guide-btn' : undefined}
                     aria-label={`Cách rèn đúng cho ${guide.title}`}
                     onClick={(e) => {
                       e.stopPropagation();

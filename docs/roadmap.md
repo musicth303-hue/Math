@@ -57,3 +57,9 @@
 - [x] Mưa số Raindrops (`raindropsEngine.ts` + `RaindropsPlayScreen.tsx`: giọt rơi 60fps bằng CSS `transform: translate3d(...)` + `requestAnimationFrame`, 3 tim, tốc độ tăng dần theo điểm, dùng lại `NumericKeypad` Thường/Tức thì).
 - [x] Calcudoku / KenKen (`calcudokuEngine.ts` + `CalcudokuPlayScreen.tsx`: lưới Latin `3×3`/`4×4` + lồng liên thông 1–3 ô khớp `solution`, cảnh báo đỏ trùng hàng/cột, Hoàn tác/Đặt lại/Kiểm tra/Bàn mới, lưu `calcudokuBestTimes`).
 - [x] Tích hợp Hub (19 chế độ), `ModeIcon`, `modeGuides`, `CACHE_VERSION = 'mathreflex-v7'` (runtime-cache toàn bộ lazy chunk `.js`/`.css`), và bộ unit test TDD (`v7.test.ts`).
+
+## Đợt 7.2 — Interactive Spotlight Guided Tour (Hoàn thành)
+- [x] Tách hàm thuần `computeTooltipPlacement` và 6 mốc `TOUR_STEPS` vào `src/engine/tour.ts`, kèm unit test TDD (`tour.test.ts`).
+- [x] Gắn 6 mốc `data-tour` trên `HomeScreen.tsx` (`hero-elo`, `adaptive-cta`, `duration-picker`, `input-mode`, `category-tabs`, `mode-guide-btn`).
+- [x] Thay thế bảng tĩnh trong `OnboardingModal.tsx` bằng `SpotlightTour.tsx`: khoét sáng `box-shadow` + viền `#22D3EE`, tự cuộn `scrollIntoView`, tự bỏ qua bước thiếu phần tử, hỗ trợ `Quay lại` / `Tiếp` / `Bỏ qua` / `Escape`, và xem lại từ bước 1 qua nút `?` trên header.
+- [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v7.2'`.
