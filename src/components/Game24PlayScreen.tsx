@@ -15,6 +15,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import type { LevelRange, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -95,6 +96,10 @@ export function Game24PlayScreen({
   const solvedRef = useRef(false);
 
   const paused = introOpen || helpOpen;
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused, combo });
+  }, [paused, combo]);
 
   useEffect(() => {
     if (paused) {

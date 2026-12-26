@@ -71,3 +71,11 @@
 - [x] Lưu `ambientMode` (mặc định `'off'`) & `ambientVolume` (mặc định `0.35`, clamp `0..1`) tương thích ngược trong `storage.ts`, gắn popover `AmbientControl.tsx` lên header `HomeScreen.tsx`.
 - [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v7.4'`, bổ sung unit test TDD (`ambient.test.ts`).
 
+## Đợt 7.5 — Musical Groove Engine & Mastering loa nhỏ Android (Hoàn thành)
+- [x] Thiết kế lại toàn diện `src/utils/ambientAudio.ts` thành **Musical Groove Engine** 100% Web Audio API thuần (loại bỏ hoàn toàn pink noise/hiss, sóng `sawtooth`/`square`, drone trầm tĩnh và oscillator chạy ngầm):
+  - 4 track giọng trưởng tươi sáng, vòng lặp 4 ô nhịp: `breeze` (*Nắng Nhẹ* · 96 BPM swing chill-hop), `marimba` (*Marimba Tươi* · 106 BPM gỗ bật), `groove` (*Đà Phản Xạ* · 118 BPM arcade/nu-disco), `dew` (*Giọt Sương* · 84 BPM celesta trí nhớ).
+  - Bộ lập lịch lookahead theo `AudioContext.currentTime` (25ms / 120ms horizon) chuẩn nhịp trên Android.
+  - Chuỗi mastering chống rè cho loa nhỏ: `highpass 115Hz` + `peaking +1.5dB @320Hz` + `peaking -3.5dB @2.9kHz` + `lowpass` động + `DynamicsCompressor` + slap delay lọc ấm + bass thiếu âm cơ bản (`fundamental + 2×`).
+  - Thích ứng trực tiếp: tầng giai điệu combo (`>= 3`/`>= 6`), chime đúng thang âm, tăng BPM + woodblock `<= 15s`/`<= 10s`/`<= 5s`, muffle `520Hz` khi tạm dừng/`?` ở toàn bộ 19 chế độ, dừng hẳn khi ẩn tab/`pagehide`.
+- [x] Chuyển mặc định `ambientMode` sang `'auto'` trong `storage.ts` (giữ nguyên `'off'` cho save cũ đã chủ động tắt, migrate an toàn ID cũ `lofi→breeze`, `rain→dew`, `pulse→groove`, `focus→marimba`), mở khóa autoplay đa sự kiện trên Android/iOS.
+- [x] Nâng cấp `AmbientControl.tsx` với icon equalizer 3 thanh (`transform: scaleY`), badge trạng thái trực tiếp (`Tự động · đang phát: ... · BPM`), lưới chọn 2×3 rõ nghĩa; nâng `CACHE_VERSION = 'mathreflex-v7.5'` và mở rộng unit test TDD (`ambient.test.ts`).

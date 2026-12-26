@@ -18,6 +18,7 @@ import {
   type SumpleteSize,
 } from '../engine/sumpleteEngine';
 import type { LevelRange, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -84,6 +85,10 @@ export function SumpletePlayScreen({
 
   const paused = introOpen || helpOpen;
   const bestForSize = sumpleteBestTimes?.[String(size) as '3' | '4' | '5'];
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused });
+  }, [paused]);
 
   const evaluation = useMemo(
     () => evaluateSumpleteState(puzzle, marks),

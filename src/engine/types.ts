@@ -24,7 +24,7 @@ export type InputType = 'number' | 'choice' | 'operator';
 
 export type InputMode = 'standard' | 'instant';
 
-export type AmbientTrack = 'off' | 'lofi' | 'rain' | 'pulse' | 'focus';
+export type AmbientTrack = 'off' | 'breeze' | 'marimba' | 'groove' | 'dew';
 
 export type AmbientMode = AmbientTrack | 'auto';
 

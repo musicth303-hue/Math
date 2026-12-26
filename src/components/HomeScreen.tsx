@@ -267,7 +267,7 @@ export function HomeScreen({
           </button>
 
           <AmbientControl
-            ambientMode={state.preferences.ambientMode ?? 'off'}
+            ambientMode={state.preferences.ambientMode ?? 'auto'}
             ambientVolume={state.preferences.ambientVolume ?? DEFAULT_AMBIENT_VOLUME}
             soundEnabled={state.preferences.soundEnabled}
             onChangeMode={onChangeAmbientMode}

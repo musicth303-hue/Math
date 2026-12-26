@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AmbientMode, AmbientTrack } from '../engine/types';
+import type { AmbientMode } from '../engine/types';
 import {
   AMBIENT_MODE_OPTIONS,
+  AMBIENT_TRACK_ACCENT_MAP,
   AMBIENT_TRACK_LABEL_MAP,
   DEFAULT_AMBIENT_VOLUME,
   ambientAudio,
+  type AmbientSnapshot,
 } from '../utils/ambientAudio';
 
 interface AmbientControlProps {
@@ -23,14 +25,14 @@ export function AmbientControl({
   onChangeVolume,
 }: AmbientControlProps) {
   const [open, setOpen] = useState(false);
-  const [activeTrack, setActiveTrack] = useState<AmbientTrack>(() =>
-    ambientAudio.getCurrentTrack()
+  const [snapshot, setSnapshot] = useState<AmbientSnapshot>(() =>
+    ambientAudio.getSnapshot()
   );
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    return ambientAudio.subscribe((track) => {
-      setActiveTrack(track);
+    return ambientAudio.subscribeState((next) => {
+      setSnapshot(next);
     });
   }, []);
 
@@ -56,45 +58,119 @@ export function AmbientControl({
   const safeVolume = Number.isFinite(ambientVolume)
     ? Math.max(0, Math.min(1, ambientVolume))
     : DEFAULT_AMBIENT_VOLUME;
+  const activeTrack = snapshot.track;
   const activeLabel = AMBIENT_TRACK_LABEL_MAP.get(activeTrack) ?? 'Đang tắt';
+  const activeAccent =
+    ambientMode === 'auto'
+      ? '#2DD4BF'
+      : (AMBIENT_TRACK_ACCENT_MAP.get(ambientMode) ?? '#2DD4BF');
+  const isPlayingLive = isActive && snapshot.playing && !snapshot.paused;
+  const isPausedSoft = isActive && snapshot.playing && snapshot.paused;
+  const waitingForTap = isActive && !snapshot.unlocked && safeVolume > 0.001;
+
+  const buttonAriaLabel = !soundEnabled
+    ? 'Nhạc nền (âm thanh tổng đang tắt)'
+    : ambientMode === 'off'
+      ? 'Điều khiển nhạc nền (đang tắt)'
+      : ambientMode === 'auto'
+        ? waitingForTap
+          ? `Nhạc nền tự động · sẵn sàng ${activeLabel}, chạm để bật`
+          : `Nhạc nền tự động · đang phát ${activeLabel}`
+        : `Nhạc nền · ${activeLabel}`;
+
+  const statusText = !soundEnabled
+    ? 'Âm thanh tổng đang tắt — bật biểu tượng loa để nghe.'
+    : ambientMode === 'off'
+      ? 'Đã tắt nhạc nền.'
+      : safeVolume <= 0.001
+        ? 'Âm lượng nền đang ở 0%.'
+        : ambientMode === 'auto'
+          ? waitingForTap
+            ? `Tự động · sẵn sàng: ${activeLabel} (chạm để phát)`
+            : isPausedSoft
+              ? `Tự động · tạm dịu: ${activeLabel}`
+              : `Tự động · đang phát: ${activeLabel}${snapshot.bpm > 0 ? ` · ${snapshot.bpm} BPM` : ''}`
+          : waitingForTap
+            ? `Đã chọn: ${activeLabel} (chạm để phát)`
+            : isPausedSoft
+              ? `Tạm dịu: ${activeLabel}`
+              : `Đang phát: ${activeLabel}${snapshot.bpm > 0 ? ` · ${snapshot.bpm} BPM` : ''}`;
 
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Điều khiển nhạc nền thích ứng"
+        onClick={() => {
+          if (isActive) {
+            ambientAudio.unlock();
+          }
+          setOpen((v) => !v);
+        }}
+        aria-label={buttonAriaLabel}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`flex h-8 w-8 items-center justify-center rounded-xl border transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
+        style={
           isActive
-            ? 'border-[#2DD4BF]/45 bg-[#2DD4BF]/14 text-[#2DD4BF]'
+            ? {
+                borderColor: `${activeAccent}70`,
+                backgroundColor: `${activeAccent}22`,
+                color: activeAccent,
+              }
+            : undefined
+        }
+        className={`relative flex h-8 w-8 items-center justify-center rounded-xl border transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
+          isActive
+            ? ''
             : open
               ? 'border-white/25 bg-[#18233C] text-[#E2E8F0]'
               : 'border-white/10 bg-[#11192C]/80 text-[#64748B]'
         }`}
       >
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
-          <path
-            d="M9 18V6L19 4V16"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {isPlayingLive ? (
+          <span className="flex h-3.5 items-end justify-center gap-[2px]" aria-hidden="true">
+            <span className="mr-eq-bar mr-eq-1 h-3 w-[2.5px] rounded-full bg-current" />
+            <span className="mr-eq-bar mr-eq-2 h-3.5 w-[2.5px] rounded-full bg-current" />
+            <span className="mr-eq-bar mr-eq-3 h-2.5 w-[2.5px] rounded-full bg-current" />
+          </span>
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
+            <path
+              d="M9 18V6L19 4V16"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="6.5" cy="18" r="2.5" stroke="currentColor" strokeWidth="2" />
+            <circle cx="16.5" cy="16" r="2.5" stroke="currentColor" strokeWidth="2" />
+            {!isActive && (
+              <path
+                d="M4 4L20 20"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+              />
+            )}
+          </svg>
+        )}
+        {isActive && ambientMode === 'auto' && (
+          <span
+            aria-hidden="true"
+            className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#080E1A] ${
+              isPlayingLive ? 'bg-[#2DD4BF]' : 'bg-[#FBBF24]'
+            }`}
           />
-          <circle cx="6.5" cy="18" r="2.5" stroke="currentColor" strokeWidth="2" />
-          <circle cx="16.5" cy="16" r="2.5" stroke="currentColor" strokeWidth="2" />
-        </svg>
+        )}
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Âm thanh thích ứng"
-          className="mr-glass animate-mr-pop absolute top-11 right-0 z-40 w-[264px] max-w-[calc(100vw-24px)] rounded-2xl p-3 shadow-2xl"
+          className="mr-glass animate-mr-pop absolute top-11 right-0 z-40 w-[278px] max-w-[calc(100vw-24px)] rounded-2xl p-3 shadow-2xl"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-bold text-[#F1F5F9]">Nhạc nền thích ứng</p>
+            <p className="text-xs font-bold text-[#F1F5F9]">Nhạc nền nhịp điệu</p>
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -105,7 +181,21 @@ export function AmbientControl({
             </button>
           </div>
 
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+          <div
+            role="status"
+            className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#080E1A]/80 px-2.5 py-1.5"
+          >
+            <span
+              aria-hidden="true"
+              style={{ backgroundColor: isActive ? activeAccent : '#475569' }}
+              className={`h-2 w-2 shrink-0 rounded-full ${isPlayingLive ? 'animate-pulse' : ''}`}
+            />
+            <span className="min-w-0 truncate text-[10.5px] font-semibold text-[#E2E8F0]">
+              {statusText}
+            </span>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
             {AMBIENT_MODE_OPTIONS.map((opt) => {
               const selected = ambientMode === opt.id;
               return (
@@ -119,15 +209,39 @@ export function AmbientControl({
                     }
                     onChangeMode(opt.id);
                   }}
-                  className={`min-h-[34px] rounded-xl border text-[11px] font-bold transition active:scale-95 ${
+                  style={
+                    selected && opt.id !== 'off'
+                      ? {
+                          borderColor: `${opt.accent}99`,
+                          backgroundColor: `${opt.accent}24`,
+                          color: '#F8FAFC',
+                        }
+                      : undefined
+                  }
+                  className={`flex min-h-[44px] flex-col items-start justify-center rounded-xl border px-2.5 py-1.5 text-left transition active:scale-[0.97] ${
                     selected
                       ? opt.id === 'off'
                         ? 'border-white/25 bg-[#334155] text-[#F1F5F9]'
-                        : 'border-[#2DD4BF]/60 bg-[#2DD4BF] text-[#06202B]'
-                      : 'border-white/10 bg-[#080E1A]/80 text-[#94A3B8] active:text-[#E2E8F0]'
+                        : ''
+                      : 'border-white/10 bg-[#080E1A]/80 text-[#CBD5E1] active:text-[#F8FAFC]'
                   }`}
                 >
-                  {opt.label}
+                  <span className="flex w-full items-center justify-between gap-1 text-[11px] font-bold">
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        style={{ backgroundColor: opt.accent }}
+                        className="h-1.5 w-1.5 rounded-full"
+                      />
+                      {opt.label}
+                    </span>
+                    {selected && opt.id === 'auto' && isPlayingLive && (
+                      <span className="text-[9px] font-extrabold text-[#2DD4BF]">LIVE</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 text-[9.5px] font-medium text-[#94A3B8]">
+                    {opt.subtitle}
+                  </span>
                 </button>
               );
             })}
@@ -158,14 +272,8 @@ export function AmbientControl({
             />
           </div>
 
-          <p className="mt-2.5 text-[10px] leading-snug text-[#94A3B8]">
-            {!soundEnabled
-              ? 'Âm thanh tổng đang tắt — bật lại biểu tượng loa để nghe.'
-              : ambientMode === 'auto'
-                ? `Tự động · đang phát: ${activeLabel}`
-                : ambientMode === 'off'
-                  ? '100% Web Audio offline, không dùng MP3.'
-                  : `Đang khóa: ${AMBIENT_TRACK_LABEL_MAP.get(ambientMode) ?? ambientMode}`}
+          <p className="mt-2 text-[10px] leading-snug text-[#94A3B8]">
+            100% Web Audio sạch tiếng rè · Offline · Tự tăng nhiệt theo combo &amp; dịu lại khi tạm dừng.
           </p>
         </div>
       )}

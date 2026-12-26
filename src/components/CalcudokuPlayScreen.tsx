@@ -17,6 +17,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import type { LevelRange, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -82,6 +83,10 @@ export function CalcudokuPlayScreen({
 
   const paused = introOpen || helpOpen;
   const bestForSize = calcudokuBestTimes?.[String(size) as '3' | '4'];
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused });
+  }, [paused]);
 
   const cageById = useMemo(() => {
     const map = new Map<number, CalcudokuCage>();

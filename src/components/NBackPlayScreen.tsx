@@ -15,6 +15,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import type { LevelRange, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -77,6 +78,10 @@ export function NBackPlayScreen({
 
   const paused = introOpen || helpOpen;
   const currentStep = sequence.steps[stepIdx];
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused, combo });
+  }, [paused, combo]);
   const isWarmup = stepIdx < nLevel;
   const totalDecisions = sequence.length - nLevel;
 

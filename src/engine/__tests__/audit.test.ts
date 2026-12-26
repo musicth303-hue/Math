@@ -412,9 +412,9 @@ describe('audit 4: service worker lazy chunk & offline safety', () => {
     return { listeners, cacheStore, swSource };
   }
 
-  it('uses CACHE_VERSION mathreflex-v7.4 and does not call skipWaiting during install', async () => {
+  it('uses CACHE_VERSION mathreflex-v7.5 and does not call skipWaiting during install', async () => {
     const swSource = readRepoFile('public/sw.js');
-    expect(swSource).toContain("const CACHE_VERSION = 'mathreflex-v7.4';");
+    expect(swSource).toContain("const CACHE_VERSION = 'mathreflex-v7.5';");
 
     let skipWaitingCalled = 0;
     const listeners = new Map<string, (event: unknown) => void>();

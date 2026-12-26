@@ -72,14 +72,27 @@ const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
 ]);
 const VALID_SCHULTE_KEYS: readonly ('3' | '4' | '5')[] = ['3', '4', '5'];
 const VALID_CALCUDOKU_KEYS: readonly ('3' | '4')[] = ['3', '4'];
+export const DEFAULT_AMBIENT_MODE: AmbientMode = 'auto';
 const VALID_AMBIENT_MODES: ReadonlySet<string> = new Set([
   'off',
   'auto',
-  'lofi',
-  'rain',
-  'pulse',
-  'focus',
+  'breeze',
+  'marimba',
+  'groove',
+  'dew',
 ]);
+const LEGACY_AMBIENT_MODE_MAP: ReadonlyMap<string, AmbientMode> = new Map<string, AmbientMode>([
+  ['lofi', 'breeze'],
+  ['rain', 'dew'],
+  ['pulse', 'groove'],
+  ['focus', 'marimba'],
+]);
+
+export function normalizeAmbientMode(value: unknown): AmbientMode {
+  if (typeof value !== 'string') return DEFAULT_AMBIENT_MODE;
+  if (VALID_AMBIENT_MODES.has(value)) return value as AmbientMode;
+  return LEGACY_AMBIENT_MODE_MAP.get(value) ?? DEFAULT_AMBIENT_MODE;
+}
 
 function createEmptyModeStat(): ModeStat {
   return {
@@ -129,7 +142,7 @@ export function createDefaultState(): PersistedState {
       soundEnabled: true,
       hapticsEnabled: true,
       inputMode: 'standard',
-      ambientMode: 'off',
+      ambientMode: DEFAULT_AMBIENT_MODE,
       ambientVolume: DEFAULT_AMBIENT_VOLUME,
     },
   };
@@ -322,8 +335,8 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     if (p.inputMode === 'standard' || p.inputMode === 'instant') {
       preferences.inputMode = p.inputMode;
     }
-    if (typeof p.ambientMode === 'string' && VALID_AMBIENT_MODES.has(p.ambientMode)) {
-      preferences.ambientMode = p.ambientMode as AmbientMode;
+    if (typeof p.ambientMode === 'string') {
+      preferences.ambientMode = normalizeAmbientMode(p.ambientMode);
     }
     if (typeof p.ambientVolume === 'number' && Number.isFinite(p.ambientVolume)) {
       preferences.ambientVolume = Math.max(0, Math.min(1, p.ambientVolume));

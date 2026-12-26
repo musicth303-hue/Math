@@ -18,6 +18,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import type { LevelRange, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -117,6 +118,10 @@ export function MathlerPlayScreen({
   const endedRef = useRef(false);
 
   const paused = introOpen || helpOpen;
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused });
+  }, [paused]);
 
   useEffect(() => {
     if (paused) {

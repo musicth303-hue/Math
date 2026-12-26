@@ -158,3 +158,34 @@
 .animate-mr-combo {
   animation: mr-combo-pulse 1100ms ease-in-out infinite;
 }
+
+@keyframes mr-eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.mr-eq-bar {
+  transform-origin: bottom center;
+  animation: mr-eq-bounce 860ms ease-in-out infinite;
+}
+
+.mr-eq-1 {
+  animation-delay: 0ms;
+}
+
+.mr-eq-2 {
+  animation-delay: 190ms;
+  animation-duration: 740ms;
+}
+
+.mr-eq-3 {
+  animation-delay: 360ms;
+  animation-duration: 920ms;
+}

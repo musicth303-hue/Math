@@ -15,6 +15,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import type { LevelRange, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -78,6 +79,10 @@ export function SchultePlayScreen({
 
   const paused = introOpen || helpOpen;
   const bestForSize = schulteBestTimes?.[String(size) as '3' | '4' | '5'];
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused });
+  }, [paused]);
 
   // Stopwatch loop (stops when paused or completed)
   useEffect(() => {

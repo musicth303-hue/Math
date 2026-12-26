@@ -185,23 +185,44 @@ export function App() {
     }));
   }, [commitState]);
 
-  // Respect Android/iOS autoplay policy: unlock AudioContext only after first user interaction
+  // Respect Android/iOS autoplay policy: keep listening across gesture types until AudioContext runs
   useEffect(() => {
-    const unlockOnce = () => {
-      ambientAudio.unlock();
+    const events: (keyof WindowEventMap)[] = ['pointerdown', 'touchend', 'click', 'keydown'];
+    let removed = false;
+    const removeListeners = () => {
+      if (removed) return;
+      removed = true;
+      for (const evt of events) {
+        window.removeEventListener(evt, handleFirstGesture);
+      }
     };
-    window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
-    window.addEventListener('keydown', unlockOnce, { once: true });
+    const handleFirstGesture = () => {
+      const running = ambientAudio.unlock();
+      if (running || (stateRef.current.preferences.ambientMode ?? 'auto') === 'off') {
+        removeListeners();
+      }
+    };
+    const handlePageHide = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        ambientAudio.stop();
+      } else {
+        ambientAudio.dispose();
+      }
+    };
+    for (const evt of events) {
+      window.addEventListener(evt, handleFirstGesture, { passive: true });
+    }
+    window.addEventListener('pagehide', handlePageHide);
     return () => {
-      window.removeEventListener('pointerdown', unlockOnce);
-      window.removeEventListener('keydown', unlockOnce);
+      removeListeners();
+      window.removeEventListener('pagehide', handlePageHide);
       ambientAudio.stop();
     };
   }, []);
 
   // Keep adaptive ambient engine synchronized with app screen, category, and user prefs
   const activePlayMode = screen.name === 'play' ? screen.mode : null;
-  const ambientModePref: AmbientMode = state.preferences.ambientMode ?? 'off';
+  const ambientModePref: AmbientMode = state.preferences.ambientMode ?? 'auto';
   const ambientVolumePref = state.preferences.ambientVolume ?? DEFAULT_AMBIENT_VOLUME;
   const inputModePref: InputMode = state.preferences.inputMode ?? 'standard';
   const soundEnabledPref = state.preferences.soundEnabled;
