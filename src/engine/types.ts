@@ -24,6 +24,10 @@ export type InputType = 'number' | 'choice' | 'operator';
 
 export type InputMode = 'standard' | 'instant';
 
+export type AmbientTrack = 'off' | 'lofi' | 'rain' | 'pulse' | 'focus';
+
+export type AmbientMode = AmbientTrack | 'auto';
+
 export type VisualSpec =
   | { kind: 'angle'; degrees: number; startDeg: number }
   | { kind: 'bar'; percent: number }

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HomeScreen } from './components/HomeScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
@@ -22,8 +22,13 @@ import {
   type PersistedState,
 } from './engine/storage';
 import type { SumpleteSize } from './engine/sumpleteEngine';
-import type { InputMode, LevelRange, ModeId, SessionModeId } from './engine/types';
+import type { AmbientMode, InputMode, LevelRange, ModeId, SessionModeId } from './engine/types';
 import { useServiceWorkerUpdate } from './swUpdate';
+import {
+  DEFAULT_AMBIENT_VOLUME,
+  ambientAudio,
+  getAmbientCategoryForMode,
+} from './utils/ambientAudio';
 
 // Lazy-load heavy mini-game screens to keep initial Android bundle fast
 const PrimePlayScreen = lazy(() =>
@@ -140,6 +145,32 @@ export function App() {
     [commitState]
   );
 
+  const handleChangeAmbientMode = useCallback(
+    (ambientMode: AmbientMode) => {
+      if (ambientMode !== 'off') {
+        ambientAudio.unlock();
+      }
+      commitState((prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, ambientMode },
+      }));
+    },
+    [commitState]
+  );
+
+  const handleChangeAmbientVolume = useCallback(
+    (ambientVolume: number) => {
+      const clamped = Number.isFinite(ambientVolume)
+        ? Math.max(0, Math.min(1, ambientVolume))
+        : DEFAULT_AMBIENT_VOLUME;
+      commitState((prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, ambientVolume: clamped },
+      }));
+    },
+    [commitState]
+  );
+
   const handleToggleSound = useCallback(() => {
     commitState((prev) => ({
       ...prev,
@@ -153,6 +184,59 @@ export function App() {
       preferences: { ...prev.preferences, hapticsEnabled: !prev.preferences.hapticsEnabled },
     }));
   }, [commitState]);
+
+  // Respect Android/iOS autoplay policy: unlock AudioContext only after first user interaction
+  useEffect(() => {
+    const unlockOnce = () => {
+      ambientAudio.unlock();
+    };
+    window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+    window.addEventListener('keydown', unlockOnce, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+      ambientAudio.stop();
+    };
+  }, []);
+
+  // Keep adaptive ambient engine synchronized with app screen, category, and user prefs
+  const activePlayMode = screen.name === 'play' ? screen.mode : null;
+  const ambientModePref: AmbientMode = state.preferences.ambientMode ?? 'off';
+  const ambientVolumePref = state.preferences.ambientVolume ?? DEFAULT_AMBIENT_VOLUME;
+  const inputModePref: InputMode = state.preferences.inputMode ?? 'standard';
+  const soundEnabledPref = state.preferences.soundEnabled;
+  const durationSecPref = state.preferences.durationSec;
+
+  useEffect(() => {
+    const category =
+      screen.name === 'play'
+        ? getAmbientCategoryForMode(activePlayMode, inputModePref, durationSecPref)
+        : 'all';
+    const isZen =
+      screen.name === 'play'
+        ? activePlayMode === 'raindrops'
+          ? false
+          : durationSecPref === null
+        : false;
+
+    ambientAudio.updateContext({
+      pref: ambientModePref,
+      volume: ambientVolumePref,
+      soundEnabled: soundEnabledPref,
+      screen: screen.name,
+      category,
+      isZen,
+      ...(screen.name !== 'play' ? { paused: false, combo: 0, remainingSec: null } : {}),
+    });
+  }, [
+    screen.name,
+    activePlayMode,
+    ambientModePref,
+    ambientVolumePref,
+    inputModePref,
+    soundEnabledPref,
+    durationSecPref,
+  ]);
 
   const handleDismissGuide = useCallback(
     (mode: ModeId) => {
@@ -520,6 +604,8 @@ export function App() {
         onChangeDuration={handleChangeDuration}
         onChangeRange={handleChangeRange}
         onChangeInputMode={handleChangeInputMode}
+        onChangeAmbientMode={handleChangeAmbientMode}
+        onChangeAmbientVolume={handleChangeAmbientVolume}
         onToggleSound={handleToggleSound}
         onToggleHaptics={handleToggleHaptics}
         onCompleteOnboarding={handleCompleteOnboarding}

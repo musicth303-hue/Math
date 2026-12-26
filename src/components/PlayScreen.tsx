@@ -20,6 +20,7 @@ import {
   type MathQuestion,
   type ModeId,
 } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
 import { EstimationVisual } from './EstimationVisual';
 import { GuideModal } from './GuideModal';
@@ -120,6 +121,14 @@ export function PlayScreen({
   const handleKeypadTap = useCallback(() => {
     playTap(soundEnabled, hapticsEnabled);
   }, [soundEnabled, hapticsEnabled]);
+
+  const handleTickRemaining = useCallback((remainingSec: number) => {
+    ambientAudio.updateRemaining(remainingSec);
+  }, []);
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused, combo });
+  }, [paused, combo]);
 
   // Preserve response time accurately across guide pauses
   useEffect(() => {
@@ -256,28 +265,29 @@ export function PlayScreen({
       : null;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-3 pb-16">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-3 pt-3 pb-16 min-[420px]:px-4">
       {/* Top Bar */}
-      <header className="flex items-center justify-between gap-2">
+      <header className="flex items-center justify-between gap-1.5 min-[420px]:gap-2">
         <button
           type="button"
           onClick={onExit}
-          aria-label="Thoát về trang chủ"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          aria-label="Thoát"
+          className="mr-glass-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold text-[#CBD5E1] active:scale-95 min-[420px]:h-10 min-[420px]:w-auto min-[420px]:px-3 min-[420px]:text-xs"
         >
-          ← Thoát
+          <span aria-hidden="true">←</span>
+          <span className="hidden min-[420px]:inline">&nbsp;Thoát</span>
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1 min-[420px]:gap-1.5">
           <span
-            className="rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+            className="shrink-0 rounded-lg px-1.5 py-1 text-[11px] font-bold tabular-nums min-[420px]:px-2 min-[420px]:text-xs"
             style={{ backgroundColor: activeAccent.softBg, color: activeAccent.hex }}
           >
             Lv.{question.level}
           </span>
           {combo >= 2 && (
             <span
-              className={`rounded-lg px-2 py-1 text-xs font-extrabold tabular-nums ${
+              className={`shrink-0 rounded-lg px-1.5 py-1 text-[11px] font-extrabold tabular-nums min-[420px]:px-2 min-[420px]:text-xs ${
                 combo >= 3
                   ? 'animate-mr-combo border border-[#FBBF24]/50 bg-[#FBBF24]/20 text-[#FBBF24]'
                   : 'bg-[#FBBF24]/15 text-[#FBBF24]'
@@ -286,18 +296,18 @@ export function PlayScreen({
               {combo}×
             </span>
           )}
-          <span className="mr-glass-soft rounded-lg px-2.5 py-1 text-xs font-bold text-[#F1F5F9] tabular-nums">
+          <span className="mr-glass-soft truncate rounded-lg px-2 py-1 text-[11px] font-bold text-[#F1F5F9] tabular-nums min-[420px]:px-2.5 min-[420px]:text-xs">
             {score}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 min-[420px]:gap-1.5">
           <button
             type="button"
             onClick={() => setScratchOpen((v) => !v)}
             aria-label="Mở hoặc đóng bảng nháp tay"
             aria-pressed={scratchOpen}
-            className={`relative flex h-10 items-center justify-center rounded-xl border px-2.5 text-xs font-semibold transition active:scale-95 ${
+            className={`relative flex h-9 shrink-0 items-center justify-center rounded-xl border px-2 text-[11px] font-semibold transition active:scale-95 min-[420px]:h-10 min-[420px]:px-2.5 min-[420px]:text-xs ${
               scratchOpen
                 ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/20 text-[#2DD4BF]'
                 : question.level >= 30
@@ -317,14 +327,14 @@ export function PlayScreen({
             type="button"
             onClick={() => setHelpOpen(true)}
             aria-label="Xem cách rèn đúng"
-            className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95 active:text-[#2DD4BF]"
+            className="mr-glass-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95 active:text-[#2DD4BF] min-[420px]:h-10 min-[420px]:w-10"
           >
             ?
           </button>
           <button
             type="button"
             onClick={finishSession}
-            className="flex h-10 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#2DD4BF]/15 px-2.5 text-xs font-bold text-[#2DD4BF] active:scale-95"
+            className="flex h-9 shrink-0 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#2DD4BF]/15 px-2.5 text-[11px] font-bold whitespace-nowrap text-[#2DD4BF] active:scale-95 min-[420px]:h-10 min-[420px]:text-xs"
           >
             Xong
           </button>
@@ -338,6 +348,7 @@ export function PlayScreen({
           paused={paused}
           resetToken={resetToken}
           onExpire={finishSession}
+          onTickRemaining={handleTickRemaining}
         />
       </div>
 

@@ -63,3 +63,11 @@
 - [x] Gắn 6 mốc `data-tour` trên `HomeScreen.tsx` (`hero-elo`, `adaptive-cta`, `duration-picker`, `input-mode`, `category-tabs`, `mode-guide-btn`).
 - [x] Thay thế bảng tĩnh trong `OnboardingModal.tsx` bằng `SpotlightTour.tsx`: khoét sáng `box-shadow` + viền `#22D3EE`, tự cuộn `scrollIntoView`, tự bỏ qua bước thiếu phần tử, hỗ trợ `Quay lại` / `Tiếp` / `Bỏ qua` / `Escape`, và xem lại từ bước 1 qua nút `?` trên header.
 - [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v7.2'`.
+
+## Đợt 7.4 — Adaptive Web Audio Engine & Vá Timer/Header Android (Hoàn thành)
+- [x] Vá `Timer.tsx`: tách `useEffect([durationSec, remainingSec, paused])` riêng với `hasExpiredRef` và `shouldTriggerTimerExpire` (`src/utils/timerGuard.ts`) để cleanup interval không nuốt `onExpire` ở `0s`; bổ sung `onTickRemaining?(remainingSec)` không gây re-render cha.
+- [x] Vá header `PlayScreen.tsx` trên màn `< 420px`: thu gọn nút thoát thành icon `←` (`aria-label="Thoát"`), giảm padding/gap để nút `Xong` luôn hiển thị trọn vẹn không bị cắt mép phải.
+- [x] Xây dựng `src/utils/ambientAudio.ts` (100% Web Audio API thuần, offline, không MP3, không thư viện ngoài): hàm thuần `resolveAmbientTrack(pref, screen, category, isZen)`, 4 chất âm `lofi` (`Fmaj7 → Em7 → Dm7 → Cmaj7`), `rain` (pink noise lọc dịu), `pulse` (108→122 BPM), `focus` (arpeggio thủy tinh quãng 5/9); chuyển mượt bằng `setTargetAtTime`/linear ramp; shimmer khi `combo >= 3`, wood tick `<= 15s`/`<= 5s`, muffle `~380Hz` khi tạm dừng/`?`, tự tạm ngưng theo `visibilitychange`.
+- [x] Lưu `ambientMode` (mặc định `'off'`) & `ambientVolume` (mặc định `0.35`, clamp `0..1`) tương thích ngược trong `storage.ts`, gắn popover `AmbientControl.tsx` lên header `HomeScreen.tsx`.
+- [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v7.4'`, bổ sung unit test TDD (`ambient.test.ts`).
+

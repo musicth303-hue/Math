@@ -16,6 +16,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import type { InputMode, LevelRange, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -87,6 +88,10 @@ export function RaindropsPlayScreen({
 
   const paused = introOpen || helpOpen || gameOver;
   const isInstant = inputMode === 'instant';
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused, combo });
+  }, [paused, combo]);
 
   useEffect(() => {
     return () => {

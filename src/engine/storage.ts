@@ -4,12 +4,13 @@ import { clampLevel } from './rng';
 import type { SchulteSize } from './schulteEngine';
 import { ELO_FLOOR, ratingToElo } from './sessionEngine';
 import type { SumpleteSize } from './sumpleteEngine';
-import type { InputMode, LevelRange, ModeId } from './types';
+import type { AmbientMode, InputMode, LevelRange, ModeId } from './types';
 
 export const STORAGE_KEY = 'mathreflex40_state';
 export const SCHEMA_VERSION = 1 as const;
 export const MAX_HISTORY = 20;
 const DEFAULT_RATING = 8;
+const DEFAULT_AMBIENT_VOLUME = 0.35;
 
 export interface SessionRecord {
   id: string;
@@ -51,6 +52,8 @@ export interface PersistedState {
     soundEnabled: boolean;
     hapticsEnabled: boolean;
     inputMode?: InputMode;
+    ambientMode?: AmbientMode;
+    ambientVolume?: number;
   };
 }
 
@@ -69,6 +72,14 @@ const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
 ]);
 const VALID_SCHULTE_KEYS: readonly ('3' | '4' | '5')[] = ['3', '4', '5'];
 const VALID_CALCUDOKU_KEYS: readonly ('3' | '4')[] = ['3', '4'];
+const VALID_AMBIENT_MODES: ReadonlySet<string> = new Set([
+  'off',
+  'auto',
+  'lofi',
+  'rain',
+  'pulse',
+  'focus',
+]);
 
 function createEmptyModeStat(): ModeStat {
   return {
@@ -118,6 +129,8 @@ export function createDefaultState(): PersistedState {
       soundEnabled: true,
       hapticsEnabled: true,
       inputMode: 'standard',
+      ambientMode: 'off',
+      ambientVolume: DEFAULT_AMBIENT_VOLUME,
     },
   };
 }
@@ -308,6 +321,12 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     }
     if (p.inputMode === 'standard' || p.inputMode === 'instant') {
       preferences.inputMode = p.inputMode;
+    }
+    if (typeof p.ambientMode === 'string' && VALID_AMBIENT_MODES.has(p.ambientMode)) {
+      preferences.ambientMode = p.ambientMode as AmbientMode;
+    }
+    if (typeof p.ambientVolume === 'number' && Number.isFinite(p.ambientVolume)) {
+      preferences.ambientVolume = Math.max(0, Math.min(1, p.ambientVolume));
     }
   }
 

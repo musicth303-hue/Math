@@ -15,6 +15,7 @@ import type {
   MathQuestion,
   ModeId,
 } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -93,6 +94,14 @@ export function FlashPlayScreen({
 
   const paused = introOpen || helpOpen;
   const isInstant = inputMode === 'instant';
+
+  const handleTickRemaining = useCallback((remainingSec: number) => {
+    ambientAudio.updateRemaining(remainingSec);
+  }, []);
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused, combo });
+  }, [paused, combo]);
 
   const currentQuestion: MathQuestion = useMemo(
     () => ({
@@ -310,6 +319,7 @@ export function FlashPlayScreen({
           paused={paused}
           resetToken={resetToken}
           onExpire={finishSession}
+          onTickRemaining={handleTickRemaining}
         />
       </div>
 

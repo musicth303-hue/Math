@@ -14,6 +14,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import type { InputMode, LevelRange, MathQuestion, ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -296,6 +297,14 @@ export function AnglesPlayScreen({
   const paused = introOpen || helpOpen;
   const isInstant = inputMode === 'instant';
 
+  const handleTickRemaining = useCallback((remainingSec: number) => {
+    ambientAudio.updateRemaining(remainingSec);
+  }, []);
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused, combo });
+  }, [paused, combo]);
+
   useEffect(() => {
     if (paused) {
       if (pausedAtRef.current === null) pausedAtRef.current = performance.now();
@@ -434,6 +443,7 @@ export function AnglesPlayScreen({
           paused={paused}
           resetToken={resetToken}
           onExpire={finishSession}
+          onTickRemaining={handleTickRemaining}
         />
         <button
           type="button"

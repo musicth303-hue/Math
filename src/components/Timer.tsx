@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { shouldTriggerTimerExpire } from '../utils/timerGuard';
 
 interface SessionTimerProps {
   durationSec: number | null;
   paused: boolean;
   resetToken: number;
   onExpire: () => void;
+  onTickRemaining?: (remainingSec: number) => void;
 }
 
 /**
@@ -16,16 +18,21 @@ export function SessionTimer({
   paused,
   resetToken,
   onExpire,
+  onTickRemaining,
 }: SessionTimerProps) {
   const [elapsedMs, setElapsedMs] = useState(0);
-  const expiredRef = useRef(false);
+  const hasExpiredRef = useRef(false);
   const expireTimeoutRef = useRef<number | null>(null);
+  const lastReportedSecRef = useRef<number | null>(null);
   const onExpireRef = useRef(onExpire);
   onExpireRef.current = onExpire;
+  const onTickRemainingRef = useRef(onTickRemaining);
+  onTickRemainingRef.current = onTickRemaining;
 
   useEffect(() => {
     setElapsedMs(0);
-    expiredRef.current = false;
+    hasExpiredRef.current = false;
+    lastReportedSecRef.current = null;
     if (expireTimeoutRef.current !== null) {
       window.clearTimeout(expireTimeoutRef.current);
       expireTimeoutRef.current = null;
@@ -41,38 +48,58 @@ export function SessionTimer({
       const delta = now - lastTick;
       lastTick = now;
 
-      let shouldExpire = false;
       setElapsedMs((prev) => {
         const next = prev + delta;
         if (durationSec !== null && next >= durationSec * 1000) {
-          if (!expiredRef.current) {
-            expiredRef.current = true;
-            shouldExpire = true;
-          }
           return durationSec * 1000;
         }
         return next;
       });
-      if (shouldExpire && expireTimeoutRef.current === null) {
-        expireTimeoutRef.current = window.setTimeout(() => {
-          expireTimeoutRef.current = null;
-          onExpireRef.current();
-        }, 0);
-      }
     }, 100);
 
     return () => {
       window.clearInterval(id);
-      if (expireTimeoutRef.current !== null) {
-        window.clearTimeout(expireTimeoutRef.current);
-        expireTimeoutRef.current = null;
-      }
     };
   }, [durationSec, paused, resetToken]);
 
   const elapsedSec = Math.floor(elapsedMs / 1000);
   const remainingSec =
     durationSec !== null ? Math.max(0, Math.ceil((durationSec * 1000 - elapsedMs) / 1000)) : null;
+
+  useEffect(() => {
+    if (durationSec === null || remainingSec === null || paused) return;
+    if (lastReportedSecRef.current !== remainingSec) {
+      lastReportedSecRef.current = remainingSec;
+      onTickRemainingRef.current?.(remainingSec);
+    }
+  }, [durationSec, remainingSec, paused]);
+
+  // Dedicated expire effect so interval cleanups or pause toggles cannot swallow onExpire
+  useEffect(() => {
+    if (
+      !shouldTriggerTimerExpire({
+        durationSec,
+        remainingSec,
+        paused,
+        hasExpired: hasExpiredRef.current,
+      })
+    ) {
+      return;
+    }
+    expireTimeoutRef.current = window.setTimeout(() => {
+      expireTimeoutRef.current = null;
+      if (!hasExpiredRef.current) {
+        hasExpiredRef.current = true;
+        onExpireRef.current();
+      }
+    }, 0);
+    return () => {
+      if (expireTimeoutRef.current !== null) {
+        window.clearTimeout(expireTimeoutRef.current);
+        expireTimeoutRef.current = null;
+      }
+    };
+  }, [durationSec, remainingSec, paused]);
 
   const progressPct =
     durationSec !== null

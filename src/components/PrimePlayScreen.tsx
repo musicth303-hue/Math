@@ -15,6 +15,7 @@ import {
   type SessionSummary,
 } from '../engine/sessionEngine';
 import { LEVEL_RANGE_MAP, type LevelRange, type ModeId } from '../engine/types';
+import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playWrong } from '../utils/feedback';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -82,6 +83,14 @@ export function PrimePlayScreen({
   const popSeqRef = useRef(0);
 
   const paused = introOpen || helpOpen;
+
+  const handleTickRemaining = useCallback((remainingSec: number) => {
+    ambientAudio.updateRemaining(remainingSec);
+  }, []);
+
+  useEffect(() => {
+    ambientAudio.updateContext({ paused, combo });
+  }, [paused, combo]);
 
   useEffect(() => {
     if (paused) {
@@ -269,6 +278,7 @@ export function PrimePlayScreen({
           paused={paused}
           resetToken={resetToken}
           onExpire={finishSession}
+          onTickRemaining={handleTickRemaining}
         />
       </div>
 

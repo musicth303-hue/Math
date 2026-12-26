@@ -26,12 +26,15 @@ import { formatSumpleteTime } from '../engine/sumpleteEngine';
 import {
   DURATION_OPTIONS,
   LEVEL_RANGES,
+  type AmbientMode,
   type HubCategoryId,
   type InputMode,
   type LevelRange,
   type ModeId,
   type SessionModeId,
 } from '../engine/types';
+import { DEFAULT_AMBIENT_VOLUME } from '../utils/ambientAudio';
+import { AmbientControl } from './AmbientControl';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 import { OnboardingModal } from './OnboardingModal';
@@ -83,6 +86,8 @@ interface HomeScreenProps {
   onChangeDuration: (durationSec: number | null) => void;
   onChangeRange: (rangeId: LevelRange['id']) => void;
   onChangeInputMode: (inputMode: InputMode) => void;
+  onChangeAmbientMode: (mode: AmbientMode) => void;
+  onChangeAmbientVolume: (volume: number) => void;
   onToggleSound: () => void;
   onToggleHaptics: () => void;
   onCompleteOnboarding: () => void;
@@ -95,6 +100,8 @@ export function HomeScreen({
   onChangeDuration,
   onChangeRange,
   onChangeInputMode,
+  onChangeAmbientMode,
+  onChangeAmbientVolume,
   onToggleSound,
   onToggleHaptics,
   onCompleteOnboarding,
@@ -196,26 +203,26 @@ export function HomeScreen({
   }, [state.calcudokuBestTimes]);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-4 pt-4 pb-24">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-3 pt-4 pb-24 min-[400px]:px-4">
       {/* Header */}
-      <header className="flex items-center justify-between gap-2">
+      <header className="flex items-center justify-between gap-1.5 min-[400px]:gap-2">
         <div className="min-w-0">
-          <h1 className="text-xl font-extrabold tracking-tight text-[#F1F5F9]">
+          <h1 className="text-lg font-extrabold tracking-tight text-[#F1F5F9] min-[400px]:text-xl">
             <span className="bg-gradient-to-r from-[#22D3EE] to-[#2DD4BF] bg-clip-text text-transparent">
               MathReflex
             </span>
           </h1>
-          <p className="text-[11px] text-[#94A3B8]">
+          <p className="truncate text-[10px] text-[#94A3B8] min-[400px]:text-[11px]">
             Phản xạ toán nhanh · {ALL_HUB_MODE_IDS.length} chế độ
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 min-[400px]:gap-1.5">
           <button
             type="button"
             onClick={() => setShowOnboarding(true)}
             aria-label="Hướng dẫn nhanh"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11192C]/80 text-sm font-bold text-[#94A3B8] transition active:scale-95 active:text-[#2DD4BF]"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#11192C]/80 text-sm font-bold text-[#94A3B8] transition active:scale-95 active:text-[#2DD4BF] min-[400px]:h-9 min-[400px]:w-9"
           >
             ?
           </button>
@@ -225,7 +232,7 @@ export function HomeScreen({
             onClick={onToggleSound}
             aria-label={state.preferences.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
             aria-pressed={state.preferences.soundEnabled}
-            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-sm transition active:scale-95 ${
+            className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
               state.preferences.soundEnabled
                 ? 'border-[#22D3EE]/40 bg-[#22D3EE]/12 text-[#22D3EE]'
                 : 'border-white/10 bg-[#11192C]/80 text-[#64748B]'
@@ -259,12 +266,20 @@ export function HomeScreen({
             )}
           </button>
 
+          <AmbientControl
+            ambientMode={state.preferences.ambientMode ?? 'off'}
+            ambientVolume={state.preferences.ambientVolume ?? DEFAULT_AMBIENT_VOLUME}
+            soundEnabled={state.preferences.soundEnabled}
+            onChangeMode={onChangeAmbientMode}
+            onChangeVolume={onChangeAmbientVolume}
+          />
+
           <button
             type="button"
             onClick={onToggleHaptics}
             aria-label={state.preferences.hapticsEnabled ? 'Tắt rung' : 'Bật rung'}
             aria-pressed={state.preferences.hapticsEnabled}
-            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-sm transition active:scale-95 ${
+            className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
               state.preferences.hapticsEnabled
                 ? 'border-[#A78BFA]/40 bg-[#A78BFA]/12 text-[#A78BFA]'
                 : 'border-white/10 bg-[#11192C]/80 text-[#64748B]'
@@ -283,17 +298,31 @@ export function HomeScreen({
 
           <button
             type="button"
+            aria-label="Thống kê"
             onClick={() => {
               setShowStats((v) => !v);
               setShowBackup(false);
             }}
-            className={`h-9 rounded-xl border px-2.5 text-xs font-semibold transition active:scale-95 ${
+            className={`flex h-8 items-center justify-center rounded-xl border px-2 text-[11px] font-semibold transition active:scale-95 min-[400px]:h-9 min-[400px]:px-2.5 min-[400px]:text-xs ${
               showStats
                 ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/15 text-[#2DD4BF]'
                 : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
             }`}
           >
-            Thống kê
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              className="h-4 w-4 min-[400px]:hidden"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 19V11M12 19V5M19 19V14"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="hidden min-[400px]:inline">Thống kê</span>
           </button>
 
           <button
@@ -303,7 +332,7 @@ export function HomeScreen({
               setShowStats(false);
               setBackupMsg(null);
             }}
-            className={`h-9 rounded-xl border px-2.5 text-xs font-semibold transition active:scale-95 ${
+            className={`h-8 rounded-xl border px-2 text-[11px] font-semibold transition active:scale-95 min-[400px]:h-9 min-[400px]:px-2.5 min-[400px]:text-xs ${
               showBackup
                 ? 'border-[#FBBF24]/50 bg-[#FBBF24]/15 text-[#FBBF24]'
                 : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
