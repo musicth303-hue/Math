@@ -18,6 +18,7 @@ import {
 import type { InputMode, LevelRange, ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 import { NumericKeypad } from './NumericKeypad';
@@ -223,6 +224,7 @@ export function RaindropsPlayScreen({
   const triggerWrongFlash = useCallback(() => {
     setFlashWrong(true);
     playWrong(soundEnabled, hapticsEnabled);
+    emitBackdropReaction({ kind: 'wrong', accent: '#EF4444' });
     if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
     flashTimerRef.current = window.setTimeout(() => {
       flashTimerRef.current = null;
@@ -273,8 +275,13 @@ export function RaindropsPlayScreen({
         text: `+${gained}`,
       });
       playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+      emitBackdropReaction({
+        kind: nextCombo >= 3 ? 'combo' : 'correct',
+        combo: nextCombo,
+        accent: accent.hex,
+      });
     },
-    [hapticsEnabled, soundEnabled]
+    [hapticsEnabled, soundEnabled, accent.hex]
   );
 
   const handleInputChange = (nextVal: string) => {
@@ -339,16 +346,16 @@ export function RaindropsPlayScreen({
           type="button"
           onClick={attemptsRef.current.length > 0 ? finishGame : onExit}
           aria-label="Kết thúc phiên"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           {attemptsRef.current.length > 0 ? '← Xong' : '← Thoát'}
         </button>
 
-        <div className="flex items-center gap-1" aria-label={`Còn ${lives} tim`}>
+        <div className="mr-surface-recessed flex items-center gap-1 rounded-full px-3 py-1" aria-label={`Còn ${lives} tim`}>
           {Array.from({ length: RAINDROPS_MAX_LIVES }, (_, i) => (
             <span
               key={i}
-              className={`text-lg transition-opacity ${
+              className={`text-lg leading-none transition-opacity ${
                 i < lives ? 'opacity-100 text-[#EF4444]' : 'opacity-20 text-[#64748B]'
               }`}
             >
@@ -361,13 +368,13 @@ export function RaindropsPlayScreen({
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="Xem cách rèn đúng"
-          className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          className="mr-surface-key flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
         >
           ?
         </button>
       </header>
 
-      <section className="mt-2 flex items-center justify-between px-1 text-xs tabular-nums">
+      <section className="mr-surface-recessed mt-2 flex items-center justify-between rounded-xl px-3 py-1.5 text-xs tabular-nums">
         <div className="flex items-center gap-1.5 font-bold" style={{ color: accent.hex }}>
           <ModeIcon mode="raindrops" className="h-4 w-4" />
           <span>Mưa số · {poppedCount} giọt</span>
@@ -381,10 +388,12 @@ export function RaindropsPlayScreen({
       {/* Falling Drops Field */}
       <section
         ref={fieldRef}
-        className={`mr-glass relative mt-2 h-[265px] w-full overflow-hidden rounded-3xl ${
-          flashWrong ? 'animate-mr-shake border-[#EF4444]' : ''
+        className={`mr-surface-well relative mt-2 h-[265px] w-full overflow-hidden rounded-[24px] ${
+          flashWrong ? 'animate-mr-shake' : ''
         }`}
-        style={!flashWrong ? { borderColor: accent.border } : undefined}
+        style={{
+          borderColor: flashWrong ? 'rgba(239, 68, 68, 0.8)' : accent.border,
+        }}
       >
         {/* Danger line near bottom */}
         <div
@@ -404,8 +413,8 @@ export function RaindropsPlayScreen({
               }}
               className={`will-change-transform absolute top-1 rounded-2xl border px-3 py-1.5 text-sm font-extrabold whitespace-nowrap tabular-nums ${
                 urgent
-                  ? 'border-[#EF4444] bg-[#EF4444]/25 text-[#FEE2E2]'
-                  : 'border-[#38BDF8]/60 bg-[#14253D]/95 text-[#F8FAFC]'
+                  ? 'border-[#EF4444] bg-[#EF4444]/28 text-[#FEE2E2]'
+                  : 'mr-surface-badge border-[#38BDF8]/55 text-[#F8FAFC]'
               }`}
             >
               {drop.prompt}
@@ -427,33 +436,38 @@ export function RaindropsPlayScreen({
         )}
 
         {gameOver && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#080E1A]/85 p-4 text-center backdrop-blur-sm">
-            <p className="text-xs font-bold tracking-wider text-[#EF4444] uppercase">Hết tim</p>
-            <p className="mt-1 text-3xl font-extrabold text-[#F8FAFC] tabular-nums">{score} điểm</p>
-            <p className="mt-1 text-xs text-[#CBD5E1] tabular-nums">Đã phá {poppedCount} giọt</p>
-            <div className="mt-4 grid w-full max-w-[260px] grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleRestart}
-                className="mr-glass-soft min-h-[44px] rounded-xl text-xs font-bold text-[#CBD5E1] active:scale-[0.98]"
-              >
-                Chơi lại
-              </button>
-              <button
-                type="button"
-                onClick={finishGame}
-                style={{ backgroundColor: accent.hex }}
-                className="min-h-[44px] rounded-xl text-xs font-extrabold text-white active:scale-[0.98]"
-              >
-                Tổng kết
-              </button>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060B14]/88 p-4 text-center backdrop-blur-sm">
+            <div className="mr-surface-raised w-full max-w-[280px] rounded-[24px] p-4" style={{ borderColor: 'rgba(239, 68, 68, 0.4)' }}>
+              <p className="text-xs font-bold tracking-wider text-[#EF4444] uppercase">Hết tim</p>
+              <p className="mt-1 text-3xl font-extrabold text-[#F8FAFC] tabular-nums">{score} điểm</p>
+              <p className="mt-1 text-xs text-[#CBD5E1] tabular-nums">Đã phá {poppedCount} giọt</p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  className="mr-surface-key min-h-[44px] rounded-xl text-xs font-bold text-[#E2E8F0]"
+                >
+                  Chơi lại
+                </button>
+                <button
+                  type="button"
+                  onClick={finishGame}
+                  style={{
+                    backgroundColor: accent.hex,
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 3px 0 #7F1D1D',
+                  }}
+                  className="min-h-[44px] rounded-xl text-xs font-extrabold text-white transition-transform active:translate-y-[2px]"
+                >
+                  Tổng kết
+                </button>
+              </div>
             </div>
           </div>
         )}
       </section>
 
       {/* Current typed readout */}
-      <div className="mt-2.5 flex items-center justify-between rounded-2xl bg-[#080E1A]/85 px-4 py-2">
+      <div className="mr-surface-well mt-2.5 flex items-center justify-between rounded-2xl px-4 py-2">
         <span className="text-xs font-bold text-[#94A3B8]">
           {isInstant ? 'Tự vỡ khi khớp' : 'Nhập đáp án'}
         </span>

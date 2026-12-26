@@ -84,11 +84,11 @@ export function NumericKeypad({
   const canSubmit = !disabled && !instantMode && value.length > 0 && value !== '-';
 
   const keyBase =
-    'rounded-xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] font-bold shadow-sm transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-45';
+    'mr-surface-key rounded-[14px] font-extrabold select-none disabled:opacity-45 disabled:active:translate-y-0';
   const keyHeight = instantMode ? 'min-h-[60px]' : 'min-h-[54px]';
 
   return (
-    <div className="w-full select-none">
+    <div className="mr-surface-recessed w-full rounded-[22px] p-2 select-none">
       <div className="grid grid-cols-3 gap-2">
         {DIGIT_ROWS.flat().map((digit) => (
           <button
@@ -96,7 +96,7 @@ export function NumericKeypad({
             type="button"
             disabled={disabled}
             onClick={() => appendDigit(digit)}
-            className={`${keyBase} ${keyHeight} text-2xl text-[#F1F5F9] tabular-nums`}
+            className={`${keyBase} ${keyHeight} text-2xl tracking-tight text-[#F8FAFC] tabular-nums`}
           >
             {digit}
           </button>
@@ -116,7 +116,7 @@ export function NumericKeypad({
           type="button"
           disabled={disabled}
           onClick={() => appendDigit('0')}
-          className={`${keyBase} ${keyHeight} text-2xl text-[#F1F5F9] tabular-nums`}
+          className={`${keyBase} ${keyHeight} text-2xl tracking-tight text-[#F8FAFC] tabular-nums`}
         >
           0
         </button>
@@ -124,12 +124,13 @@ export function NumericKeypad({
         {instantMode ? (
           <div
             aria-label="Chế độ bấm tức thì"
-            className="flex min-h-[60px] flex-col items-center justify-center rounded-xl border border-[#A78BFA]/25 bg-[#11192C]/60 px-1 text-center opacity-70"
+            className="mr-surface-recessed flex min-h-[60px] flex-col items-center justify-center rounded-[14px] px-1 text-center opacity-80"
+            style={{ borderColor: 'rgba(167, 139, 250, 0.24)' }}
           >
-            <span className="text-[10px] font-bold tracking-wide text-[#A78BFA] uppercase">
+            <span className="text-[10px] font-extrabold tracking-wide text-[#A78BFA] uppercase">
               Tức thì
             </span>
-            <span className="text-[9px] text-[#94A3B8]">Tự chốt</span>
+            <span className="text-[9px] font-medium text-[#94A3B8]">Tự chốt</span>
           </div>
         ) : (
           <button
@@ -137,7 +138,7 @@ export function NumericKeypad({
             disabled={disabled}
             onClick={backspace}
             aria-label="Xóa một ký tự"
-            className={`${keyBase} ${keyHeight} text-base text-[#FB7185]`}
+            className={`${keyBase} ${keyHeight} text-[15px] font-extrabold text-[#FB7185]`}
           >
             Xóa
           </button>
@@ -152,15 +153,18 @@ export function NumericKeypad({
           style={
             canSubmit
               ? {
-                  backgroundColor: accentHex,
-                  borderBottomColor: 'rgba(6, 20, 32, 0.45)',
+                  backgroundImage: `linear-gradient(180deg, ${accentHex} 0%, ${accentHex} 100%)`,
+                  borderColor: 'rgba(255, 255, 255, 0.35)',
+                  borderBottomColor: 'rgba(4, 8, 16, 0.48)',
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.48), inset 0 -2px 0 rgba(4, 8, 16, 0.26), 0 4px 0 rgba(4, 8, 16, 0.92), 0 9px 18px rgba(0, 0, 0, 0.42)',
                 }
               : undefined
           }
-          className={`mt-2 min-h-[54px] w-full rounded-xl text-lg font-extrabold transition active:translate-y-0.5 ${
+          className={`mt-2 min-h-[54px] w-full rounded-[14px] text-lg font-extrabold tracking-wide transition-[transform,opacity] duration-100 ease-out ${
             canSubmit
-              ? 'border-b-4 text-[#080E1A] shadow-md active:border-b-2'
-              : 'border border-white/5 bg-[#11192C]/80 text-[#64748B]'
+              ? 'border text-[#060B14] active:translate-y-[2px]'
+              : 'mr-surface-recessed text-[#64748B]'
           }`}
         >
           OK

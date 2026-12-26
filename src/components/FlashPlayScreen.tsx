@@ -17,6 +17,7 @@ import type {
 } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 import { NumericKeypad } from './NumericKeypad';
@@ -228,8 +229,14 @@ export function FlashPlayScreen({
 
       if (correct) {
         playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+        emitBackdropReaction({
+          kind: nextCombo >= 3 ? 'combo' : 'correct',
+          combo: nextCombo,
+          accent: accent.hex,
+        });
       } else {
         playWrong(soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
       }
     },
     [
@@ -241,6 +248,7 @@ export function FlashPlayScreen({
       currentQuestion,
       soundEnabled,
       hapticsEnabled,
+      accent.hex,
     ]
   );
 
@@ -272,48 +280,49 @@ export function FlashPlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát về trang chủ"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           ← Thoát
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="mr-surface-recessed flex items-center gap-1.5 rounded-xl px-2 py-1">
           <span
-            className="rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+            className="mr-bevel-highlight rounded-lg px-2 py-0.5 text-xs font-extrabold tabular-nums"
             style={{ backgroundColor: accent.softBg, color: accent.hex }}
           >
             Lv.{sequence.level}
           </span>
           {combo >= 2 && (
-            <span className="animate-mr-combo rounded-lg border border-[#FBBF24]/50 bg-[#FBBF24]/20 px-2 py-1 text-xs font-extrabold text-[#FBBF24] tabular-nums">
+            <span className="mr-bevel-highlight animate-mr-combo rounded-lg border border-[#FBBF24]/50 bg-[#FBBF24]/20 px-2 py-0.5 text-xs font-extrabold text-[#FDE68A] tabular-nums">
               {combo}×
             </span>
           )}
-          <span className="mr-glass-soft rounded-lg px-2.5 py-1 text-xs font-bold text-[#F1F5F9] tabular-nums">
+          <span className="px-1 text-xs font-extrabold text-[#F8FAFC] tabular-nums">
             {score}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
             aria-label="Xem cách rèn đúng"
-            className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+            className="mr-surface-key flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
           >
             ?
           </button>
           <button
             type="button"
             onClick={finishSession}
-            className="flex h-10 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#2DD4BF]/15 px-2.5 text-xs font-bold text-[#2DD4BF] active:scale-95"
+            className="mr-surface-badge flex h-10 items-center justify-center rounded-xl px-2.5 text-xs font-extrabold whitespace-nowrap active:translate-y-[1px]"
+            style={{ borderColor: 'rgba(45, 212, 191, 0.45)', color: '#2DD4BF' }}
           >
             Xong
           </button>
         </div>
       </header>
 
-      <div className="mt-3">
+      <div className="mr-surface-recessed mt-3 rounded-2xl px-3 py-2">
         <SessionTimer
           durationSec={durationSec}
           paused={paused}
@@ -330,33 +339,39 @@ export function FlashPlayScreen({
             borderColor:
               phase === 'feedback' && lastFeedback
                 ? lastFeedback.correct
-                  ? 'rgba(52, 211, 153, 0.7)'
-                  : 'rgba(251, 113, 133, 0.7)'
+                  ? 'rgba(52, 211, 153, 0.72)'
+                  : 'rgba(251, 113, 133, 0.72)'
                 : accent.border,
           }}
-          className={`mr-glass relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl p-6 text-center transition-colors ${
-            phase === 'feedback' && lastFeedback
-              ? lastFeedback.correct
-                ? 'bg-[#34D399]/10'
-                : 'animate-mr-shake bg-[#FB7185]/10'
+          className={`mr-surface-raised relative flex min-h-[228px] flex-col items-center justify-center overflow-hidden rounded-[26px] p-6 text-center transition-colors ${
+            phase === 'feedback' && lastFeedback && !lastFeedback.correct
+              ? 'animate-mr-shake'
               : ''
           }`}
         >
+          {phase === 'feedback' && lastFeedback && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 ${
+                lastFeedback.correct ? 'bg-[#34D399]/10' : 'bg-[#FB7185]/10'
+              }`}
+            />
+          )}
           <div
             aria-hidden="true"
             className="absolute inset-x-0 top-0 h-[3px]"
             style={{ backgroundColor: accent.hex }}
           />
 
-          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: accent.hex }}>
-            <ModeIcon mode="flash" className="h-4 w-4" />
+          <div className="mr-surface-badge relative inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold" style={{ color: accent.hex }}>
+            <ModeIcon mode="flash" className="h-3.5 w-3.5" />
             <span>
               {sequence.numbers.length} số · {(sequence.displayMs / 1000).toFixed(2)}s/số
             </span>
           </div>
 
           {phase === 'ready' && (
-            <p className="mt-6 text-2xl font-extrabold text-[#94A3B8]">
+            <p className="relative mt-6 text-2xl font-extrabold text-[#CBD5E1]">
               Sẵn sàng…
             </p>
           )}
@@ -364,37 +379,37 @@ export function FlashPlayScreen({
           {phase === 'flashing' && (
             <p
               key={`${seqCountRef.current}-${flashIndex}`}
-              className="animate-mr-pop mt-4 text-7xl font-extrabold text-[#F8FAFC] tabular-nums sm:text-8xl"
+              className="animate-mr-pop relative mt-4 text-7xl font-extrabold text-[#F8FAFC] tabular-nums sm:text-8xl"
             >
               {sequence.numbers[flashIndex]}
             </p>
           )}
 
           {phase === 'gap' && (
-            <div className="mt-6 h-16" aria-hidden="true" />
+            <div className="relative mt-6 h-16" aria-hidden="true" />
           )}
 
           {phase === 'answer' && (
-            <>
-              <p className="mt-3 text-base font-bold text-[#CBD5E1]">
+            <div className="relative w-full">
+              <p className="mt-3 text-base font-bold text-[#E2E8F0]">
                 Nhập tổng vừa nháy
               </p>
               <div
-                className="mt-3 flex min-h-[58px] w-full items-center justify-center rounded-2xl border bg-[#080E1A]/85 px-4"
+                className="mr-surface-well mt-3 flex min-h-[60px] w-full items-center justify-center rounded-2xl px-4"
                 style={{ borderColor: inputValue.length > 0 ? accent.border : 'rgba(255,255,255,0.08)' }}
               >
                 <span
                   className="text-4xl font-extrabold tabular-nums"
-                  style={{ color: inputValue.length > 0 ? accent.hex : '#475569' }}
+                  style={{ color: inputValue.length > 0 ? accent.hex : '#64748B' }}
                 >
                   {inputValue.length > 0 ? inputValue.replace('-', '−') : '…'}
                 </span>
               </div>
-            </>
+            </div>
           )}
 
           {phase === 'feedback' && lastFeedback && (
-            <div className="mt-3 w-full space-y-2">
+            <div className="relative mt-3 w-full space-y-2">
               <p
                 className={`text-lg font-extrabold ${
                   lastFeedback.correct ? 'text-[#34D399]' : 'text-[#FB7185]'
@@ -404,7 +419,7 @@ export function FlashPlayScreen({
                   ? 'Chính xác!'
                   : `Chưa đúng (bạn nhập: ${lastFeedback.userAnswer})`}
               </p>
-              <div className="rounded-2xl bg-[#080E1A]/85 px-3 py-2.5 text-sm font-bold text-[#E2E8F0] tabular-nums">
+              <div className="mr-surface-well rounded-2xl px-3 py-2.5 text-sm font-bold text-[#F8FAFC] tabular-nums">
                 {sequence.numbers.join(' + ')} ={' '}
                 <span style={{ color: accent.hex }}>{sequence.sum}</span>
               </div>
@@ -413,7 +428,7 @@ export function FlashPlayScreen({
 
           {/* Progress dots */}
           {(phase === 'flashing' || phase === 'gap') && (
-            <div className="mt-6 flex items-center gap-1.5">
+            <div className="relative mt-6 flex items-center gap-1.5">
               {sequence.numbers.map((_, idx) => (
                 <span
                   key={idx}
@@ -440,8 +455,11 @@ export function FlashPlayScreen({
           <button
             type="button"
             onClick={() => startRound()}
-            style={{ backgroundColor: accent.hex }}
-            className="min-h-[58px] w-full rounded-2xl border-b-4 border-black/30 text-lg font-extrabold text-[#080E1A] transition active:translate-y-0.5 active:border-b-2"
+            style={{
+              backgroundColor: accent.hex,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(4,8,16,0.9)',
+            }}
+            className="min-h-[58px] w-full rounded-2xl text-lg font-extrabold text-[#060B14] transition-transform active:translate-y-[2px]"
           >
             Chuỗi tiếp theo →
           </button>
@@ -464,7 +482,7 @@ export function FlashPlayScreen({
               setFlashIndex(0);
             }}
             disabled={phase === 'flashing' || phase === 'gap' || phase === 'feedback'}
-            className="mr-glass-soft min-h-[54px] w-full rounded-2xl text-sm font-bold text-[#94A3B8] disabled:opacity-50"
+            className="mr-surface-recessed min-h-[54px] w-full rounded-2xl text-sm font-bold text-[#94A3B8] disabled:opacity-65"
           >
             {phase === 'ready'
               ? 'Đang chuẩn bị chuỗi số…'

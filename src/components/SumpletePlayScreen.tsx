@@ -20,6 +20,7 @@ import {
 import type { LevelRange, ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 
@@ -170,11 +171,13 @@ export function SumpletePlayScreen({
       isNewTimeBestRef.current = bestForSize === undefined || totalMs < bestForSize;
       onRecordBestTime(size, totalMs);
       playSessionEnd(isNewTimeBestRef.current, soundEnabled, hapticsEnabled);
+      emitBackdropReaction({ kind: 'combo', combo: 6, accent: accent.hex });
     } else if (
       (nextEval.rowMatched[r] && !evaluation.rowMatched[r]) ||
       (nextEval.colMatched[c] && !evaluation.colMatched[c])
     ) {
       playCorrect(2, soundEnabled, hapticsEnabled);
+      emitBackdropReaction({ kind: 'correct', combo: 2, accent: accent.hex });
     }
   };
 
@@ -222,12 +225,12 @@ export function SumpletePlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát về trang chủ"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           ← Thoát
         </button>
 
-        <div className="flex rounded-xl bg-[#080E1A]/85 p-1">
+        <div className="mr-surface-recessed flex rounded-xl p-1">
           {SUMPLETE_SIZES.map((s) => (
             <button
               key={s}
@@ -235,8 +238,8 @@ export function SumpletePlayScreen({
               onClick={() => startNewBoard(s)}
               className={`min-h-[30px] rounded-lg px-2.5 text-xs font-bold transition ${
                 size === s
-                  ? 'bg-[#14B8A6] text-[#080E1A]'
-                  : 'text-[#94A3B8] active:text-[#F1F5F9]'
+                  ? 'mr-bevel-highlight bg-[#14B8A6] text-[#060B14]'
+                  : 'text-[#94A3B8] active:text-[#F8FAFC]'
               }`}
             >
               {s}×{s}
@@ -248,28 +251,28 @@ export function SumpletePlayScreen({
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="Xem cách rèn đúng"
-          className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          className="mr-surface-key flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
         >
           ?
         </button>
       </header>
 
       {/* Status Bar */}
-      <section className="mr-glass-soft mt-3 grid grid-cols-3 gap-2 rounded-2xl p-2.5 text-center tabular-nums">
+      <section className="mr-surface-recessed mt-3 grid grid-cols-3 gap-2 rounded-2xl p-2.5 text-center tabular-nums">
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Khớp tổng</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Khớp tổng</p>
           <p className="text-lg font-extrabold" style={{ color: accent.hex }}>
             {matchedCount}/{size * 2}
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Thời gian</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Thời gian</p>
           <p className="text-lg font-extrabold text-[#F8FAFC]">
             {formatSumpleteTime(completedMs ?? elapsedMs)}
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Kỷ lục {size}×{size}</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Kỷ lục {size}×{size}</p>
           <p className="text-base font-extrabold text-[#FBBF24]">
             {bestForSize !== undefined ? formatSumpleteTime(bestForSize) : '—'}
           </p>
@@ -278,99 +281,101 @@ export function SumpletePlayScreen({
 
       {/* Board */}
       <main className="mt-4 flex flex-1 flex-col items-center justify-center">
-        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
-          <ModeIcon mode="sumplete" className="h-4 w-4" />
-          <span>Chạm ô: Trống → Gạch đỏ → Giữ xanh ngọc</span>
+        <div className="mr-surface-badge mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-[#CBD5E1]">
+          <ModeIcon mode="sumplete" className="h-3.5 w-3.5" />
+          <span>Chạm: Trống → Gạch đỏ → Giữ xanh ngọc</span>
         </div>
 
-        <div
-          className="grid w-full max-w-[390px] gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr)) 46px` }}
-        >
-          {puzzle.grid.map((row, r) => (
-            <div key={`r-${r}`} className="contents">
-              {row.map((val, c) => {
-                const mark = marks[r][c];
-                const isCross = mark === 1;
-                const isKeep = mark === 2;
-                return (
-                  <button
-                    key={`cell-${r}-${c}`}
-                    type="button"
-                    disabled={paused || completedMs !== null}
-                    onClick={() => handleCellTap(r, c)}
-                    aria-label={`Ô hàng ${r + 1} cột ${c + 1} giá trị ${val} trạng thái ${
-                      isCross ? 'gạch' : isKeep ? 'giữ' : 'trống'
-                    }`}
-                    className={`relative flex aspect-square items-center justify-center rounded-xl border font-extrabold tabular-nums transition select-none active:scale-95 ${cellTextClass} ${
-                      isCross
-                        ? 'border-[#FB7185]/35 bg-[#FB7185]/12 text-[#FB7185]/45 line-through'
-                        : isKeep
-                          ? 'border-[#14B8A6] bg-[#14B8A6]/22 text-[#5EEAD4] shadow-sm'
-                          : 'border-white/12 border-b-4 border-b-[#050914] bg-[#141F36] text-[#F8FAFC]'
-                    }`}
-                  >
-                    {val}
-                    {isKeep && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-1 rounded-lg border-2 border-[#2DD4BF]/80 pointer-events-none"
-                      />
-                    )}
-                    {isCross && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-light text-[#FB7185]/70"
-                      >
-                        ×
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+        <div className="mr-surface-raised w-full max-w-[404px] rounded-[24px] p-2.5">
+          <div
+            className="grid w-full gap-1.5"
+            style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr)) 46px` }}
+          >
+            {puzzle.grid.map((row, r) => (
+              <div key={`r-${r}`} className="contents">
+                {row.map((val, c) => {
+                  const mark = marks[r][c];
+                  const isCross = mark === 1;
+                  const isKeep = mark === 2;
+                  return (
+                    <button
+                      key={`cell-${r}-${c}`}
+                      type="button"
+                      disabled={paused || completedMs !== null}
+                      onClick={() => handleCellTap(r, c)}
+                      aria-label={`Ô hàng ${r + 1} cột ${c + 1} giá trị ${val} trạng thái ${
+                        isCross ? 'gạch' : isKeep ? 'giữ' : 'trống'
+                      }`}
+                      className={`relative flex aspect-square items-center justify-center rounded-xl font-extrabold tabular-nums transition select-none active:scale-95 ${cellTextClass} ${
+                        isCross
+                          ? 'mr-surface-well text-[#FB7185]/45 line-through'
+                          : isKeep
+                            ? 'border border-[#14B8A6] bg-[#14B8A6]/22 text-[#5EEAD4] shadow-sm'
+                            : 'mr-surface-key text-[#F8FAFC]'
+                      }`}
+                    >
+                      {val}
+                      {isKeep && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-1 rounded-lg border-2 border-[#2DD4BF]/80"
+                        />
+                      )}
+                      {isCross && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-light text-[#FB7185]/70"
+                        >
+                          ×
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
 
-              {/* Row target */}
+                {/* Row target */}
+                <div
+                  className={`flex aspect-square items-center justify-center rounded-xl border font-extrabold tabular-nums transition ${targetTextClass} ${
+                    evaluation.rowMatched[r]
+                      ? 'border-[#34D399]/60 bg-[#34D399]/20 text-[#34D399]'
+                      : evaluation.rowSums[r] < puzzle.rowTargets[r]
+                        ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FBBF24]'
+                        : 'mr-surface-well text-[#CBD5E1]'
+                  }`}
+                >
+                  {puzzle.rowTargets[r]}
+                </div>
+              </div>
+            ))}
+
+            {/* Column targets */}
+            {puzzle.colTargets.map((target, c) => (
               <div
-                className={`flex aspect-square items-center justify-center rounded-xl border font-extrabold tabular-nums transition ${targetTextClass} ${
-                  evaluation.rowMatched[r]
+                key={`col-${c}`}
+                className={`flex min-h-[42px] items-center justify-center rounded-xl border font-extrabold tabular-nums transition ${targetTextClass} ${
+                  evaluation.colMatched[c]
                     ? 'border-[#34D399]/60 bg-[#34D399]/20 text-[#34D399]'
-                    : evaluation.rowSums[r] < puzzle.rowTargets[r]
-                      ? 'border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]'
-                      : 'border-white/8 bg-[#080E1A]/85 text-[#CBD5E1]'
+                    : evaluation.colSums[c] < target
+                      ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FBBF24]'
+                      : 'mr-surface-well text-[#CBD5E1]'
                 }`}
               >
-                {puzzle.rowTargets[r]}
+                {target}
               </div>
+            ))}
+            <div aria-hidden="true" className="flex items-center justify-center text-[10px] font-bold text-[#64748B]">
+              Σ
             </div>
-          ))}
-
-          {/* Column targets */}
-          {puzzle.colTargets.map((target, c) => (
-            <div
-              key={`col-${c}`}
-              className={`flex min-h-[42px] items-center justify-center rounded-xl border font-extrabold tabular-nums transition ${targetTextClass} ${
-                evaluation.colMatched[c]
-                  ? 'border-[#34D399]/60 bg-[#34D399]/20 text-[#34D399]'
-                  : evaluation.colSums[c] < target
-                    ? 'border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]'
-                    : 'border-white/8 bg-[#080E1A]/85 text-[#CBD5E1]'
-              }`}
-            >
-              {target}
-            </div>
-          ))}
-          <div aria-hidden="true" className="flex items-center justify-center text-[10px] font-bold text-[#475569]">
-            Σ
           </div>
         </div>
 
         {/* Action controls */}
-        <div className="mt-4 grid w-full max-w-[390px] grid-cols-3 gap-2">
+        <div className="mt-4 grid w-full max-w-[404px] grid-cols-3 gap-2">
           <button
             type="button"
             disabled={paused || completedMs !== null || undoStack.length === 0}
             onClick={handleUndo}
-            className="mr-glass-soft min-h-[46px] rounded-xl text-xs font-bold text-[#CBD5E1] active:scale-[0.98] disabled:opacity-40"
+            className="mr-surface-key min-h-[46px] rounded-xl text-xs font-bold text-[#E2E8F0] disabled:opacity-40"
           >
             ↶ Hoàn tác
           </button>
@@ -378,7 +383,7 @@ export function SumpletePlayScreen({
             type="button"
             disabled={paused || completedMs !== null}
             onClick={handleResetMarks}
-            className="mr-glass-soft min-h-[46px] rounded-xl text-xs font-bold text-[#FBBF24] active:scale-[0.98] disabled:opacity-40"
+            className="mr-surface-key min-h-[46px] rounded-xl text-xs font-bold text-[#FBBF24] disabled:opacity-40"
           >
             Đặt lại
           </button>
@@ -386,7 +391,7 @@ export function SumpletePlayScreen({
             type="button"
             disabled={paused}
             onClick={() => startNewBoard(size)}
-            className="mr-glass-soft min-h-[46px] rounded-xl text-xs font-bold text-[#14B8A6] active:scale-[0.98]"
+            className="mr-surface-key min-h-[46px] rounded-xl text-xs font-bold text-[#14B8A6]"
           >
             Bàn mới
           </button>
@@ -394,11 +399,11 @@ export function SumpletePlayScreen({
 
         {completedMs !== null && (
           <div
-            className="mr-glass animate-mr-pop mt-5 w-full rounded-3xl p-4 text-center"
+            className="mr-surface-raised animate-mr-pop mt-5 w-full rounded-[26px] p-4 text-center"
             style={{ borderColor: accent.border }}
           >
             {isNewTimeBestRef.current && (
-              <span className="mb-1.5 inline-block rounded-full border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-3 py-0.5 text-[11px] font-extrabold text-[#FBBF24]">
+              <span className="mr-surface-badge mb-1.5 inline-block rounded-full px-3 py-0.5 text-[11px] font-extrabold text-[#FBBF24]" style={{ borderColor: 'rgba(251, 191, 36, 0.5)', color: '#FBBF24' }}>
                 ★ Kỷ lục thời gian mới!
               </span>
             )}
@@ -410,15 +415,18 @@ export function SumpletePlayScreen({
               <button
                 type="button"
                 onClick={() => startNewBoard(size)}
-                className="mr-glass-soft min-h-[48px] rounded-2xl text-sm font-bold text-[#CBD5E1] active:scale-[0.98]"
+                className="mr-surface-key min-h-[48px] rounded-2xl text-sm font-bold text-[#E2E8F0]"
               >
                 Bàn tiếp
               </button>
               <button
                 type="button"
                 onClick={handleFinishSummary}
-                style={{ backgroundColor: accent.hex }}
-                className="min-h-[48px] rounded-2xl border-b-4 border-black/30 text-sm font-extrabold text-[#080E1A] active:translate-y-0.5 active:border-b-2"
+                style={{
+                  backgroundColor: accent.hex,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(4,8,16,0.9)',
+                }}
+                className="min-h-[48px] rounded-2xl text-sm font-extrabold text-[#060B14] transition-transform active:translate-y-[2px]"
               >
                 Lưu &amp; Tổng kết
               </button>

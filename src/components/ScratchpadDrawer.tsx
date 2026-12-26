@@ -142,21 +142,21 @@ export const ScratchpadDrawer = memo(function ScratchpadDrawer({
   return (
     <section
       aria-label="Bảng nháp tay"
-      className="mt-2 rounded-2xl border border-[#2DD4BF]/30 bg-[#0B1120] p-2.5 shadow-lg"
+      className="mr-surface-raised-sm mt-2.5 rounded-2xl p-2.5"
+      style={{ borderColor: 'rgba(45, 212, 191, 0.32)' }}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[#2DD4BF]">
+        <span className="text-xs font-bold text-[#2DD4BF]">
           Bảng nháp tay
         </span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setKeepOnNext((v) => !v)}
-            className={`min-h-[30px] rounded-lg px-2 text-[11px] font-medium transition ${
-              keepOnNext
-                ? 'bg-[#FBBF24]/20 text-[#FBBF24]'
-                : 'bg-[#131C31] text-[#94A3B8]'
+            className={`mr-surface-key min-h-[30px] rounded-lg px-2 text-[11px] font-semibold ${
+              keepOnNext ? 'text-[#FBBF24]' : 'text-[#CBD5E1]'
             }`}
+            style={keepOnNext ? { borderColor: 'rgba(251, 191, 36, 0.45)' } : undefined}
           >
             {keepOnNext ? 'Giữ khi đổi câu' : 'Tự xóa khi đổi câu'}
           </button>
@@ -164,7 +164,7 @@ export const ScratchpadDrawer = memo(function ScratchpadDrawer({
             type="button"
             onClick={handleUndo}
             disabled={strokeCount === 0}
-            className="min-h-[30px] rounded-lg bg-[#131C31] px-2.5 text-[11px] font-medium text-[#CBD5E1] disabled:opacity-40"
+            className="mr-surface-key min-h-[30px] rounded-lg px-2.5 text-[11px] font-semibold text-[#E2E8F0] disabled:opacity-40"
           >
             Hoàn tác
           </button>
@@ -172,7 +172,7 @@ export const ScratchpadDrawer = memo(function ScratchpadDrawer({
             type="button"
             onClick={handleClear}
             disabled={strokeCount === 0}
-            className="min-h-[30px] rounded-lg bg-[#131C31] px-2.5 text-[11px] font-medium text-[#FB7185] disabled:opacity-40"
+            className="mr-surface-key min-h-[30px] rounded-lg px-2.5 text-[11px] font-semibold text-[#FB7185] disabled:opacity-40"
           >
             Xóa hết
           </button>
@@ -180,7 +180,7 @@ export const ScratchpadDrawer = memo(function ScratchpadDrawer({
             type="button"
             onClick={onClose}
             aria-label="Đóng bảng nháp"
-            className="min-h-[30px] rounded-lg bg-[#131C31] px-2.5 text-[11px] font-semibold text-[#CBD5E1]"
+            className="mr-surface-key min-h-[30px] rounded-lg px-2.5 text-[11px] font-bold text-[#E2E8F0]"
           >
             Ẩn
           </button>
@@ -194,7 +194,7 @@ export const ScratchpadDrawer = memo(function ScratchpadDrawer({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerUp}
-        className="h-[150px] w-full touch-none rounded-xl border border-white/10 bg-[#131C31]"
+        className="mr-surface-well h-[150px] w-full touch-none rounded-xl"
       />
     </section>
   );

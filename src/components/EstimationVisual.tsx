@@ -29,7 +29,7 @@ export function EstimationVisual({ visual }: EstimationVisualProps) {
       <div className="mt-3 flex justify-center">
         <svg
           viewBox="0 0 220 130"
-          className="h-32 w-full max-w-[240px] rounded-xl bg-[#0B1120] p-1"
+          className="h-32 w-full max-w-[240px] rounded-xl mr-surface-well p-1"
           role="img"
           aria-label="Hình góc cần ước lượng"
         >
@@ -70,7 +70,7 @@ export function EstimationVisual({ visual }: EstimationVisualProps) {
       <div className="mt-4 flex justify-center">
         <svg
           viewBox="0 0 240 60"
-          className="h-16 w-full max-w-[260px] rounded-xl bg-[#0B1120]"
+          className="h-16 w-full max-w-[260px] rounded-xl mr-surface-well"
           role="img"
           aria-label="Thanh tỉ lệ cần ước lượng phần trăm"
         >
@@ -120,7 +120,7 @@ export function EstimationVisual({ visual }: EstimationVisualProps) {
       <div className="mt-3 flex justify-center">
         <svg
           viewBox="0 0 140 130"
-          className="h-32 w-36 rounded-xl bg-[#0B1120]"
+          className="h-32 w-36 rounded-xl mr-surface-well"
           role="img"
           aria-label="Hình tròn chia phần cần ước lượng"
         >
@@ -146,7 +146,7 @@ export function EstimationVisual({ visual }: EstimationVisualProps) {
     <div className="mt-3 flex justify-center">
       <svg
         viewBox="0 0 220 124"
-        className="h-32 w-full max-w-[240px] rounded-xl bg-[#0B1120]"
+        className="h-32 w-full max-w-[240px] rounded-xl mr-surface-well"
         role="img"
         aria-label="So sánh diện tích tương đối giữa hai hình vuông"
       >

@@ -22,6 +22,7 @@ import {
 } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { EstimationVisual } from './EstimationVisual';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
@@ -218,6 +219,11 @@ export function PlayScreen({
 
       if (correct) {
         playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+        emitBackdropReaction({
+          kind: nextCombo >= 3 ? 'combo' : 'correct',
+          combo: nextCombo,
+          accent: activeAccent.hex,
+        });
         scorePopSeqRef.current += 1;
         setScorePop({ id: scorePopSeqRef.current, gained });
         advanceTimerRef.current = window.setTimeout(() => {
@@ -225,6 +231,7 @@ export function PlayScreen({
         }, isInstantNumeric ? 180 : 310);
       } else {
         playWrong(soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
         if (isInstantNumeric) {
           advanceTimerRef.current = window.setTimeout(() => {
             nextQuestion();
@@ -232,7 +239,7 @@ export function PlayScreen({
         }
       }
     },
-    [feedback, paused, question, combo, soundEnabled, hapticsEnabled, nextQuestion, isInstantNumeric]
+    [feedback, paused, question, combo, soundEnabled, hapticsEnabled, nextQuestion, isInstantNumeric, activeAccent.hex]
   );
 
   const handleInputChange = useCallback(
@@ -272,31 +279,31 @@ export function PlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát"
-          className="mr-glass-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold text-[#CBD5E1] active:scale-95 min-[420px]:h-10 min-[420px]:w-auto min-[420px]:px-3 min-[420px]:text-xs"
+          className="mr-surface-key flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-[#E2E8F0] min-[420px]:h-10 min-[420px]:w-auto min-[420px]:px-3 min-[420px]:text-xs"
         >
           <span aria-hidden="true">←</span>
           <span className="hidden min-[420px]:inline">&nbsp;Thoát</span>
         </button>
 
-        <div className="flex min-w-0 items-center gap-1 min-[420px]:gap-1.5">
+        <div className="mr-surface-recessed flex min-w-0 items-center gap-1 rounded-xl px-1.5 py-1 min-[420px]:gap-1.5 min-[420px]:px-2">
           <span
-            className="shrink-0 rounded-lg px-1.5 py-1 text-[11px] font-bold tabular-nums min-[420px]:px-2 min-[420px]:text-xs"
+            className="mr-bevel-highlight shrink-0 rounded-lg px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums min-[420px]:px-2 min-[420px]:text-xs"
             style={{ backgroundColor: activeAccent.softBg, color: activeAccent.hex }}
           >
             Lv.{question.level}
           </span>
           {combo >= 2 && (
             <span
-              className={`shrink-0 rounded-lg px-1.5 py-1 text-[11px] font-extrabold tabular-nums min-[420px]:px-2 min-[420px]:text-xs ${
+              className={`mr-bevel-highlight shrink-0 rounded-lg px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums min-[420px]:px-2 min-[420px]:text-xs ${
                 combo >= 3
-                  ? 'animate-mr-combo border border-[#FBBF24]/50 bg-[#FBBF24]/20 text-[#FBBF24]'
-                  : 'bg-[#FBBF24]/15 text-[#FBBF24]'
+                  ? 'animate-mr-combo border border-[#FBBF24]/55 bg-[#FBBF24]/22 text-[#FDE68A]'
+                  : 'bg-[#FBBF24]/18 text-[#FBBF24]'
               }`}
             >
               {combo}×
             </span>
           )}
-          <span className="mr-glass-soft truncate rounded-lg px-2 py-1 text-[11px] font-bold text-[#F1F5F9] tabular-nums min-[420px]:px-2.5 min-[420px]:text-xs">
+          <span className="truncate px-1 text-[11px] font-extrabold text-[#F8FAFC] tabular-nums min-[420px]:px-1.5 min-[420px]:text-xs">
             {score}
           </span>
         </div>
@@ -307,13 +314,20 @@ export function PlayScreen({
             onClick={() => setScratchOpen((v) => !v)}
             aria-label="Mở hoặc đóng bảng nháp tay"
             aria-pressed={scratchOpen}
-            className={`relative flex h-9 shrink-0 items-center justify-center rounded-xl border px-2 text-[11px] font-semibold transition active:scale-95 min-[420px]:h-10 min-[420px]:px-2.5 min-[420px]:text-xs ${
+            className={`mr-surface-key relative flex h-9 shrink-0 items-center justify-center rounded-xl px-2 text-[11px] font-bold min-[420px]:h-10 min-[420px]:px-2.5 min-[420px]:text-xs ${
               scratchOpen
-                ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/20 text-[#2DD4BF]'
+                ? 'text-[#2DD4BF]'
                 : question.level >= 30
-                  ? 'border-[#FBBF24]/50 bg-[#11192C]/85 text-[#FBBF24]'
-                  : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
+                  ? 'text-[#FBBF24]'
+                  : 'text-[#E2E8F0]'
             }`}
+            style={
+              scratchOpen
+                ? { borderColor: 'rgba(45, 212, 191, 0.55)' }
+                : question.level >= 30
+                  ? { borderColor: 'rgba(251, 191, 36, 0.5)' }
+                  : undefined
+            }
           >
             Nháp
             {!scratchOpen && question.level >= 30 && (
@@ -327,14 +341,18 @@ export function PlayScreen({
             type="button"
             onClick={() => setHelpOpen(true)}
             aria-label="Xem cách rèn đúng"
-            className="mr-glass-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95 active:text-[#2DD4BF] min-[420px]:h-10 min-[420px]:w-10"
+            className="mr-surface-key flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1] active:text-[#2DD4BF] min-[420px]:h-10 min-[420px]:w-10"
           >
             ?
           </button>
           <button
             type="button"
             onClick={finishSession}
-            className="flex h-9 shrink-0 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#2DD4BF]/15 px-2.5 text-[11px] font-bold whitespace-nowrap text-[#2DD4BF] active:scale-95 min-[420px]:h-10 min-[420px]:text-xs"
+            className="mr-surface-badge flex h-9 shrink-0 items-center justify-center rounded-xl px-2.5 text-[11px] font-extrabold whitespace-nowrap text-[#2DD4BF] transition-[transform,opacity] duration-100 active:translate-y-[1px] min-[420px]:h-10 min-[420px]:text-xs"
+            style={{
+              borderColor: 'rgba(45, 212, 191, 0.45)',
+              color: '#2DD4BF',
+            }}
           >
             Xong
           </button>
@@ -342,7 +360,7 @@ export function PlayScreen({
       </header>
 
       {/* Isolated Timer */}
-      <div className="mt-3">
+      <div className="mr-surface-recessed mt-3 rounded-2xl px-3 py-2">
         <SessionTimer
           durationSec={durationSec}
           paused={paused}
@@ -358,7 +376,8 @@ export function PlayScreen({
           <div
             key={scorePop.id}
             aria-hidden="true"
-            className="animate-mr-float-up pointer-events-none absolute top-5 left-1/2 z-20 rounded-full border border-[#34D399]/50 bg-[#080E1A]/90 px-3 py-0.5 text-sm font-extrabold text-[#34D399] tabular-nums shadow-lg"
+            className="mr-surface-badge animate-mr-float-up pointer-events-none absolute top-5 left-1/2 z-20 rounded-full px-3 py-0.5 text-sm font-extrabold text-[#34D399] tabular-nums"
+            style={{ borderColor: 'rgba(52, 211, 153, 0.6)', color: '#34D399' }}
           >
             +{scorePop.gained}
           </div>
@@ -369,18 +388,24 @@ export function PlayScreen({
           style={{
             borderColor: feedback
               ? feedback.correct
-                ? 'rgba(52, 211, 153, 0.65)'
-                : 'rgba(251, 113, 133, 0.65)'
+                ? 'rgba(52, 211, 153, 0.72)'
+                : 'rgba(251, 113, 133, 0.72)'
               : activeAccent.border,
           }}
-          className={`mr-glass animate-mr-pop relative overflow-hidden rounded-3xl p-5 text-center transition-colors ${
-            feedback
-              ? feedback.correct
-                ? 'bg-[#34D399]/10'
-                : 'animate-mr-shake bg-[#FB7185]/10'
-              : ''
+          className={`mr-surface-raised animate-mr-pop relative overflow-hidden rounded-[26px] p-5 text-center transition-colors ${
+            feedback && !feedback.correct ? 'animate-mr-shake' : ''
           }`}
         >
+          {/* Subtle feedback tint overlay preserving 2.5D bevel & specular contrast */}
+          {feedback && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 ${
+                feedback.correct ? 'bg-[#34D399]/10' : 'bg-[#FB7185]/10'
+              }`}
+            />
+          )}
+
           {/* Top Accent Strip */}
           <div
             aria-hidden="true"
@@ -388,78 +413,94 @@ export function PlayScreen({
             style={{ backgroundColor: activeAccent.hex }}
           />
 
-          <div className="flex items-center justify-center gap-1.5">
-            <ModeIcon mode={question.mode} className="h-4 w-4" />
-            <p className="text-xs font-semibold" style={{ color: activeAccent.hex }}>
-              {mode === 'adaptive' ? `Thích ứng · ${activeAccent.shortTitle}` : activeGuide.title}
-            </p>
+          <div className="relative flex items-center justify-center">
+            <div className="mr-surface-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+              <ModeIcon mode={question.mode} className="h-3.5 w-3.5" />
+              <p className="text-[11px] font-bold tracking-wide" style={{ color: activeAccent.hex }}>
+                {mode === 'adaptive' ? `Thích ứng · ${activeAccent.shortTitle}` : activeGuide.title}
+              </p>
+            </div>
           </div>
 
-          {compareParts ? (
-            <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-              <div className="rounded-2xl border border-white/5 bg-[#080E1A]/80 px-2 py-4">
-                <p className="text-[11px] font-bold text-[#22D3EE]">A</p>
-                <p className="mt-1 text-xl font-extrabold text-[#F1F5F9] tabular-nums sm:text-2xl">
-                  {compareParts[0]}
-                </p>
-              </div>
-              <span className="text-sm font-bold text-[#64748B]">vs</span>
-              <div className="rounded-2xl border border-white/5 bg-[#080E1A]/80 px-2 py-4">
-                <p className="text-[11px] font-bold text-[#FBBF24]">B</p>
-                <p className="mt-1 text-xl font-extrabold text-[#F1F5F9] tabular-nums sm:text-2xl">
-                  {compareParts[1]}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <>
-              <p
-                className={`mt-3 font-extrabold tracking-tight text-[#F8FAFC] tabular-nums ${
-                  question.visual ? 'text-lg sm:text-xl' : 'text-3xl sm:text-4xl'
-                }`}
-              >
-                {question.prompt}
-              </p>
-              {question.visual && <EstimationVisual visual={question.visual} />}
-              {question.subPrompt && (
-                <p className="mt-2 text-xs text-[#94A3B8]">{question.subPrompt}</p>
-              )}
-            </>
-          )}
-
-          {/* Numeric Display */}
-          {question.inputType === 'number' && (
-            <div
-              className="mt-4 flex min-h-[56px] items-center justify-center rounded-2xl border bg-[#080E1A]/85 px-4"
-              style={{ borderColor: inputValue.length > 0 ? activeAccent.border : 'rgba(255,255,255,0.06)' }}
-            >
-              <span
-                className="text-3xl font-extrabold tabular-nums"
-                style={{ color: inputValue.length > 0 ? activeAccent.hex : '#475569' }}
-              >
-                {inputValue.length > 0 ? inputValue.replace('-', '−') : '…'}
-              </span>
-            </div>
-          )}
-
-          {/* Feedback line */}
-          {feedback && (
-            <div className="mt-3 rounded-2xl bg-[#080E1A]/85 px-3 py-2 text-left text-xs leading-relaxed">
-              {feedback.correct ? (
-                <p className="font-semibold text-[#34D399]">
-                  Chính xác! {feedback.explain}
-                </p>
-              ) : (
-                <div className="flex flex-col gap-1">
-                  <p className="font-semibold text-[#FB7185]">
-                    Chưa đúng (bạn chọn: {feedback.userAnswer}) · Đáp án:{' '}
-                    <span className="text-[#2DD4BF]">{question.answer}</span>
+          <div className="relative">
+            {compareParts ? (
+              <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="mr-surface-well rounded-2xl px-2 py-4">
+                  <p className="text-[11px] font-extrabold text-[#22D3EE]">A</p>
+                  <p className="mt-1 text-xl font-extrabold text-[#F8FAFC] tabular-nums sm:text-2xl">
+                    {compareParts[0]}
                   </p>
-                  <p className="text-[#CBD5E1]">{feedback.explain}</p>
                 </div>
-              )}
-            </div>
-          )}
+                <span className="mr-surface-badge flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-extrabold text-[#CBD5E1]">
+                  vs
+                </span>
+                <div className="mr-surface-well rounded-2xl px-2 py-4">
+                  <p className="text-[11px] font-extrabold text-[#FBBF24]">B</p>
+                  <p className="mt-1 text-xl font-extrabold text-[#F8FAFC] tabular-nums sm:text-2xl">
+                    {compareParts[1]}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p
+                  className={`mt-4 font-extrabold tracking-tight text-[#F8FAFC] tabular-nums ${
+                    question.visual ? 'text-lg sm:text-xl' : 'text-[34px] leading-tight sm:text-[40px]'
+                  }`}
+                >
+                  {question.prompt}
+                </p>
+                {question.visual && <EstimationVisual visual={question.visual} />}
+                {question.subPrompt && (
+                  <p className="mt-2 text-xs font-medium text-[#CBD5E1]">{question.subPrompt}</p>
+                )}
+              </>
+            )}
+
+            {/* Numeric Display */}
+            {question.inputType === 'number' && (
+              <div
+                className="mr-surface-well mt-4 flex min-h-[60px] items-center justify-center rounded-2xl px-4"
+                style={{
+                  borderColor:
+                    inputValue.length > 0 ? activeAccent.border : 'rgba(255,255,255,0.08)',
+                }}
+              >
+                <span
+                  className="text-3xl font-extrabold tracking-tight tabular-nums"
+                  style={{ color: inputValue.length > 0 ? activeAccent.hex : '#64748B' }}
+                >
+                  {inputValue.length > 0 ? inputValue.replace('-', '−') : '…'}
+                </span>
+              </div>
+            )}
+
+            {/* Feedback line */}
+            {feedback && (
+              <div
+                className="mr-surface-recessed mt-3 rounded-2xl px-3.5 py-2.5 text-left text-xs leading-relaxed"
+                style={{
+                  borderColor: feedback.correct
+                    ? 'rgba(52, 211, 153, 0.35)'
+                    : 'rgba(251, 113, 133, 0.35)',
+                }}
+              >
+                {feedback.correct ? (
+                  <p className="font-bold text-[#34D399]">
+                    Chính xác! {feedback.explain}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    <p className="font-bold text-[#FB7185]">
+                      Chưa đúng (bạn chọn: {feedback.userAnswer}) · Đáp án:{' '}
+                      <span className="text-[#2DD4BF]">{question.answer}</span>
+                    </p>
+                    <p className="text-[#E2E8F0]">{feedback.explain}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <ScratchpadDrawer
@@ -475,7 +516,7 @@ export function PlayScreen({
           <button
             type="button"
             onClick={nextQuestion}
-            className="min-h-[58px] w-full rounded-2xl border-b-4 border-[#0E7490] bg-[#2DD4BF] text-lg font-extrabold text-[#080E1A] transition active:translate-y-0.5 active:border-b-2"
+            className="mr-surface-cta min-h-[58px] w-full rounded-2xl text-lg font-extrabold tracking-wide"
           >
             Tiếp tục →
           </button>
@@ -491,33 +532,33 @@ export function PlayScreen({
           />
         ) : question.inputType === 'choice' ? (
           question.options && question.options.length === 4 ? (
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="mr-surface-recessed grid grid-cols-2 gap-2.5 rounded-[22px] p-2">
               {question.options.map((opt) => (
                 <button
                   key={opt}
                   type="button"
                   disabled={Boolean(feedback) || paused}
                   onClick={() => submitAnswer(opt)}
-                  className="min-h-[64px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-xl font-extrabold text-[#F1F5F9] tabular-nums transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50"
+                  className="mr-surface-key min-h-[64px] rounded-[14px] text-xl font-extrabold text-[#F8FAFC] tabular-nums disabled:opacity-50"
                 >
                   {opt}
                 </button>
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="mr-surface-recessed grid grid-cols-3 gap-2.5 rounded-[22px] p-2">
               {(question.options ?? ['A', '=', 'B']).map((opt) => (
                 <button
                   key={opt}
                   type="button"
                   disabled={Boolean(feedback) || paused}
                   onClick={() => submitAnswer(opt)}
-                  className={`min-h-[72px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-2xl font-extrabold transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50 ${
+                  className={`mr-surface-key min-h-[72px] rounded-[14px] text-2xl font-extrabold disabled:opacity-50 ${
                     opt === 'A'
                       ? 'text-[#22D3EE]'
                       : opt === 'B'
                         ? 'text-[#FBBF24]'
-                        : 'text-[#F1F5F9]'
+                        : 'text-[#F8FAFC]'
                   }`}
                 >
                   {opt}
@@ -526,14 +567,14 @@ export function PlayScreen({
             </div>
           )
         ) : (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="mr-surface-recessed grid grid-cols-2 gap-2.5 rounded-[22px] p-2">
             {(question.options ?? []).map((opt) => (
               <button
                 key={opt}
                 type="button"
                 disabled={Boolean(feedback) || paused}
                 onClick={() => submitAnswer(opt)}
-                className="min-h-[68px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-2xl font-extrabold text-[#F1F5F9] tabular-nums transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50"
+                className="mr-surface-key min-h-[68px] rounded-[14px] text-2xl font-extrabold text-[#F8FAFC] tabular-nums disabled:opacity-50"
               >
                 {opt}
               </button>
