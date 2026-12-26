@@ -1,9 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { BalancePlayScreen } from './components/BalancePlayScreen';
 import { FlashPlayScreen } from './components/FlashPlayScreen';
+import { Game24PlayScreen } from './components/Game24PlayScreen';
 import { HomeScreen } from './components/HomeScreen';
+import { MathlerPlayScreen } from './components/MathlerPlayScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { PrimePlayScreen } from './components/PrimePlayScreen';
 import { SchultePlayScreen } from './components/SchultePlayScreen';
+import { SumpletePlayScreen } from './components/SumpletePlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import type { SchulteSize } from './engine/schulteEngine';
 import {
@@ -18,9 +22,11 @@ import {
   recordAdaptiveSession,
   recordSchulteBestTime,
   recordSession,
+  recordSumpleteBestTime,
   saveState,
   type PersistedState,
 } from './engine/storage';
+import type { SumpleteSize } from './engine/sumpleteEngine';
 import type { InputMode, LevelRange, ModeId, SessionModeId } from './engine/types';
 import { useServiceWorkerUpdate } from './swUpdate';
 
@@ -176,6 +182,13 @@ export function App() {
     [commitState]
   );
 
+  const handleRecordSumpleteTime = useCallback(
+    (size: SumpleteSize, elapsedMs: number) => {
+      commitState((prev) => recordSumpleteBestTime(prev, size, elapsedMs));
+    },
+    [commitState]
+  );
+
   const handleImportState = useCallback((next: PersistedState) => {
     stateRef.current = next;
     saveState(next);
@@ -260,6 +273,90 @@ export function App() {
             soundEnabled={state.preferences.soundEnabled}
             hapticsEnabled={state.preferences.hapticsEnabled}
             showFirstTimeIntro={!dismissedSet.has('flash')}
+            onDismissGuide={handleDismissGuide}
+            onFinish={handleFinishSession}
+            onExit={() => setScreen({ name: 'home' })}
+          />
+          {updateBanner}
+        </>
+      );
+    }
+
+    if (screen.mode === 'game24') {
+      return (
+        <>
+          <Game24PlayScreen
+            key={screen.sessionKey}
+            ratingBefore={ratingBefore}
+            eloBefore={eloBefore}
+            rangeId={state.preferences.rangeId}
+            soundEnabled={state.preferences.soundEnabled}
+            hapticsEnabled={state.preferences.hapticsEnabled}
+            showFirstTimeIntro={!dismissedSet.has('game24')}
+            onDismissGuide={handleDismissGuide}
+            onFinish={handleFinishSession}
+            onExit={() => setScreen({ name: 'home' })}
+          />
+          {updateBanner}
+        </>
+      );
+    }
+
+    if (screen.mode === 'sumplete') {
+      return (
+        <>
+          <SumpletePlayScreen
+            key={screen.sessionKey}
+            ratingBefore={ratingBefore}
+            eloBefore={eloBefore}
+            rangeId={state.preferences.rangeId}
+            sumpleteBestTimes={state.sumpleteBestTimes}
+            soundEnabled={state.preferences.soundEnabled}
+            hapticsEnabled={state.preferences.hapticsEnabled}
+            showFirstTimeIntro={!dismissedSet.has('sumplete')}
+            onDismissGuide={handleDismissGuide}
+            onRecordBestTime={handleRecordSumpleteTime}
+            onFinish={handleFinishSession}
+            onExit={() => setScreen({ name: 'home' })}
+          />
+          {updateBanner}
+        </>
+      );
+    }
+
+    if (screen.mode === 'mathler') {
+      return (
+        <>
+          <MathlerPlayScreen
+            key={screen.sessionKey}
+            ratingBefore={ratingBefore}
+            eloBefore={eloBefore}
+            rangeId={state.preferences.rangeId}
+            soundEnabled={state.preferences.soundEnabled}
+            hapticsEnabled={state.preferences.hapticsEnabled}
+            showFirstTimeIntro={!dismissedSet.has('mathler')}
+            onDismissGuide={handleDismissGuide}
+            onFinish={handleFinishSession}
+            onExit={() => setScreen({ name: 'home' })}
+          />
+          {updateBanner}
+        </>
+      );
+    }
+
+    if (screen.mode === 'balance') {
+      return (
+        <>
+          <BalancePlayScreen
+            key={screen.sessionKey}
+            ratingBefore={ratingBefore}
+            eloBefore={eloBefore}
+            durationSec={state.preferences.durationSec}
+            rangeId={state.preferences.rangeId}
+            inputMode={state.preferences.inputMode ?? 'standard'}
+            soundEnabled={state.preferences.soundEnabled}
+            hapticsEnabled={state.preferences.hapticsEnabled}
+            showFirstTimeIntro={!dismissedSet.has('balance')}
             onDismissGuide={handleDismissGuide}
             onFinish={handleFinishSession}
             onExit={() => setScreen({ name: 'home' })}

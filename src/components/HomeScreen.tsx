@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ADAPTIVE_GUIDE,
-  ALL_MODE_IDS,
+  HUB_MODE_IDS,
   MODE_GUIDE_MAP,
   MODE_IDS,
   getSessionGuide,
@@ -21,6 +21,7 @@ import {
   importStateJson,
   type PersistedState,
 } from '../engine/storage';
+import { formatSumpleteTime } from '../engine/sumpleteEngine';
 import {
   DURATION_OPTIONS,
   LEVEL_RANGES,
@@ -48,15 +49,23 @@ interface HubTab {
 }
 
 const HUB_TABS: readonly HubTab[] = [
-  { id: 'all', label: 'Tất cả', modes: ALL_MODE_IDS },
+  { id: 'all', label: 'Tất cả', modes: HUB_MODE_IDS },
   { id: 'reflex', label: 'Phản xạ', modes: ['arithmetic', 'fractions'] },
-  { id: 'visual', label: 'Giải mắt', modes: ['compare', 'estimation'] },
-  { id: 'logic', label: 'Logic', modes: ['sequence', 'operators'] },
+  { id: 'visual', label: 'Giải mắt', modes: ['compare', 'estimation', 'balance'] },
+  { id: 'logic', label: 'Logic', modes: ['sequence', 'operators', 'game24', 'sumplete', 'mathler'] },
   { id: 'hsg', label: 'HSG & Tin', modes: ['algebra', 'numtheory', 'prime'] },
   { id: 'memory', label: 'Trí nhớ', modes: ['schulte', 'flash'] },
 ];
 
-const MINI_GAME_SET: ReadonlySet<ModeId> = new Set<ModeId>(['prime', 'schulte', 'flash']);
+const MINI_GAME_SET: ReadonlySet<ModeId> = new Set<ModeId>([
+  'prime',
+  'schulte',
+  'flash',
+  'game24',
+  'sumplete',
+  'mathler',
+  'balance',
+]);
 
 interface HomeScreenProps {
   state: PersistedState;
@@ -149,6 +158,18 @@ export function HomeScreen({
     return entries[0];
   }, [state.schulteBestTimes]);
 
+  const bestSumpleteTime = useMemo(() => {
+    const times = state.sumpleteBestTimes;
+    if (!times) return null;
+    const entries: { size: string; ms: number }[] = [];
+    for (const k of ['3', '4', '5'] as const) {
+      const val = times[k];
+      if (typeof val === 'number' && val > 0) entries.push({ size: k, ms: val });
+    }
+    if (entries.length === 0) return null;
+    return entries[0];
+  }, [state.sumpleteBestTimes]);
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-4 pt-4 pb-24">
       {/* Header */}
@@ -160,7 +181,7 @@ export function HomeScreen({
             </span>
           </h1>
           <p className="text-[11px] text-[#94A3B8]">
-            Phản xạ toán nhanh · {ALL_MODE_IDS.length} chế độ
+            Phản xạ toán nhanh · {HUB_MODE_IDS.length} chế độ
           </p>
         </div>
 
@@ -484,7 +505,7 @@ export function HomeScreen({
             Màu vàng: chậm hơn mục tiêu · màu đỏ: chính xác dưới 75%.
           </p>
           <div className="mt-3 space-y-2">
-            {ALL_MODE_IDS.map((mode) => {
+            {HUB_MODE_IDS.map((mode) => {
               const accent = getModeAccent(mode);
               const stat = getModeSummaryStats(state, mode);
               const targetMs = TARGET_SPEED_MS_MAP.get(mode) ?? 4500;
@@ -695,6 +716,10 @@ export function HomeScreen({
                   {mode === 'schulte' && bestSchulteTime ? (
                     <span className="truncate text-[10px] font-semibold text-[#4ADE80]">
                       ⏱ {formatSchulteTime(bestSchulteTime.ms)}
+                    </span>
+                  ) : mode === 'sumplete' && bestSumpleteTime ? (
+                    <span className="truncate text-[10px] font-semibold text-[#14B8A6]">
+                      ⏱ {formatSumpleteTime(bestSumpleteTime.ms)}
                     </span>
                   ) : best > 0 ? (
                     <span className="truncate text-[10px] font-semibold text-[#FBBF24]">

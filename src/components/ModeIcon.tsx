@@ -111,6 +111,42 @@ export const MODE_ACCENT_MAP: ReadonlyMap<SessionModeId, ModeAccent> = new Map<
     },
   ],
   [
+    'game24',
+    {
+      hex: '#F472B6',
+      softBg: 'rgba(244, 114, 182, 0.15)',
+      border: 'rgba(244, 114, 182, 0.36)',
+      shortTitle: 'Game 24',
+    },
+  ],
+  [
+    'sumplete',
+    {
+      hex: '#14B8A6',
+      softBg: 'rgba(20, 184, 166, 0.15)',
+      border: 'rgba(20, 184, 166, 0.36)',
+      shortTitle: 'Sumplete',
+    },
+  ],
+  [
+    'mathler',
+    {
+      hex: '#F97316',
+      softBg: 'rgba(249, 115, 22, 0.15)',
+      border: 'rgba(249, 115, 22, 0.36)',
+      shortTitle: 'Mathler',
+    },
+  ],
+  [
+    'balance',
+    {
+      hex: '#38BDF8',
+      softBg: 'rgba(56, 189, 248, 0.15)',
+      border: 'rgba(56, 189, 248, 0.36)',
+      shortTitle: 'Cân thăng bằng',
+    },
+  ],
+  [
     'adaptive',
     {
       hex: '#2DD4BF',
@@ -247,6 +283,44 @@ export function ModeIcon({ mode, className = 'h-5 w-5' }: ModeIconProps) {
         <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
           <rect x="4" y="6" width="16" height="12" rx="3" stroke={accent} strokeWidth="1.9" />
           <path d="M13 8.5L9.5 12.5H12L11 15.5L14.5 11.5H12L13 8.5Z" fill={accent} />
+        </svg>
+      );
+    case 'game24':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2" stroke={accent} strokeWidth="1.9" />
+          <rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2" stroke={accent} strokeWidth="1.9" />
+          <rect x="3.5" y="13.3" width="7.2" height="7.2" rx="2" stroke={accent} strokeWidth="1.9" />
+          <rect x="13.3" y="13.3" width="7.2" height="7.2" rx="2" fill={accent} fillOpacity="0.25" stroke={accent} strokeWidth="1.9" />
+        </svg>
+      );
+    case 'sumplete':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke={accent} strokeWidth="1.9" />
+          <path d="M9.2 3.5V20.5M14.8 3.5V20.5M3.5 9.2H20.5M3.5 14.8H20.5" stroke={accent} strokeWidth="1.35" strokeOpacity="0.65" />
+          <path d="M5.2 5.2L7.7 7.7M7.7 5.2L5.2 7.7" stroke={accent} strokeWidth="1.7" strokeLinecap="round" />
+          <circle cx="17.6" cy="17.6" r="1.7" fill={accent} />
+        </svg>
+      );
+    case 'mathler':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="2.5" y="4.5" width="5.5" height="6.2" rx="1.3" fill={accent} />
+          <rect x="9.25" y="4.5" width="5.5" height="6.2" rx="1.3" stroke={accent} strokeWidth="1.7" />
+          <rect x="16" y="4.5" width="5.5" height="6.2" rx="1.3" stroke={accent} strokeWidth="1.7" strokeOpacity="0.55" />
+          <rect x="2.5" y="13.3" width="5.5" height="6.2" rx="1.3" stroke={accent} strokeWidth="1.7" strokeOpacity="0.55" />
+          <rect x="9.25" y="13.3" width="5.5" height="6.2" rx="1.3" fill={accent} fillOpacity="0.45" stroke={accent} strokeWidth="1.7" />
+          <rect x="16" y="13.3" width="5.5" height="6.2" rx="1.3" fill={accent} />
+        </svg>
+      );
+    case 'balance':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M12 4.5V19.5M8.5 19.5H15.5M5 8H19" stroke={accent} strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M5 8L3 13.5H7L5 8Z" stroke={accent} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M19 8L17 13.5H21L19 8Z" stroke={accent} strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="12" cy="4.5" r="1.4" fill={accent} />
         </svg>
       );
     case 'adaptive':

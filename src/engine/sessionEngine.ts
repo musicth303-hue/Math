@@ -126,6 +126,10 @@ export const SLOW_THRESHOLD_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId
   ['prime', 2500],
   ['schulte', 2000],
   ['flash', 9000],
+  ['game24', 28000],
+  ['sumplete', 60000],
+  ['mathler', 25000],
+  ['balance', 12000],
 ]);
 
 export const TARGET_SPEED_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, number>([
@@ -140,6 +144,10 @@ export const TARGET_SPEED_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, 
   ['prime', 1600],
   ['schulte', 1200],
   ['flash', 5500],
+  ['game24', 18000],
+  ['sumplete', 38000],
+  ['mathler', 15000],
+  ['balance', 8000],
 ]);
 
 export function getRatingTier(rawRating: number): string {

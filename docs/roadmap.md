@@ -43,8 +43,9 @@
 - [x] Bổ sung 3 mini-game tương tác: `prime` (Chẻ Nguyên Tố), `schulte` (Bảng Schulte 3×3/4×4/5×5 kèm lưu kỷ lục giây), `flash` (Flash Anzan dùng lại `NumericKeypad` Thường/Tức thì).
 - [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v5'` và bổ sung unit test TDD (`v5.test.ts`).
 
-## Đợt 6 — MathReflex v6: Mini-game Suy luận nâng cao (Dự kiến)
-- [ ] Nerdle / Mathler (đoán phương trình mục tiêu).
-- [ ] Game 24 (tạo 24 từ 4 số bằng `+, −, ×, ÷` và ngoặc).
-- [ ] Sumplete (gạch số trên ma trận để khớp tổng hàng & cột).
-- [ ] Balance Scale (cân thăng bằng suy luận ẩn số).
+## Đợt 6 — MathReflex v6: Mini-game Suy luận nâng cao (Hoàn thành)
+- [x] Mathler / Wordle Toán (`mathlerEngine.ts` + `MathlerPlayScreen.tsx`: đoán biểu thức cố định 5/6 ký tự khớp số đích trong 6 lượt, chuẩn 2-pass ký tự lặp, tái sử dụng `safeEvaluateExpression`).
+- [x] Game 24 (`game24Engine.ts` + `Game24PlayScreen.tsx`: parser số học recursive-descent an toàn không dùng `eval`/`new Function`, kho 34 bộ 4 số kèm nghiệm mẫu từ dễ tới phân số khó kiểu `8/(3-8/3)`).
+- [x] Sumplete (`sumpleteEngine.ts` + `SumpletePlayScreen.tsx`: lưới 3×3/4×4/5×5 đảm bảo có nghiệm, chạm xoay vòng Trống → Gạch → Giữ, Hoàn tác/Đặt lại/Bàn mới, lưu `sumpleteBestTimes`).
+- [x] Balance Scale / Cân thăng bằng (`balanceEngine.ts` + `BalancePlayScreen.tsx`: cân 2 đĩa SVG 1 ẩn/hệ 2 cân nghiệm nguyên dương duy nhất, dùng lại `NumericKeypad` Thường/Tức thì).
+- [x] Tích hợp Hub (`Logic` & `Giải mắt`), `ModeIcon`, `modeGuides`, ELO/`SummaryScreen`, `CACHE_VERSION = 'mathreflex-v6'` và bộ unit test TDD (`v6.test.ts`).

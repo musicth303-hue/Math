@@ -1,4 +1,11 @@
-import type { GeneratorModeId, MiniGameModeId, ModeGuide, ModeId, SessionModeId } from './types';
+import type {
+  GeneratorModeId,
+  MiniGameModeId,
+  ModeGuide,
+  ModeId,
+  SessionModeId,
+  V6GameModeId,
+} from './types';
 
 export const MODE_IDS: readonly GeneratorModeId[] = [
   'arithmetic',
@@ -18,6 +25,15 @@ export const MINI_GAME_IDS: readonly MiniGameModeId[] = [
 ];
 
 export const ALL_MODE_IDS: readonly ModeId[] = [...MODE_IDS, ...MINI_GAME_IDS];
+
+export const V6_GAME_IDS: readonly V6GameModeId[] = [
+  'game24',
+  'sumplete',
+  'mathler',
+  'balance',
+];
+
+export const HUB_MODE_IDS: readonly ModeId[] = [...ALL_MODE_IDS, ...V6_GAME_IDS];
 
 export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
   arithmetic: {
@@ -185,10 +201,70 @@ export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
     ],
     quickTip: 'Chỉ lưu 1 con số running sum: số mới hiện ra là cộng gộp và quên ngay số cũ.',
   },
+  game24: {
+    mode: 'game24',
+    title: 'Game 24',
+    shortDesc: 'Tạo số 24 từ đúng 4 số bằng + − × ÷ và ngoặc',
+    goal: 'Kết hợp đủ 4 thẻ số (mỗi số đúng 1 lần) với các phép tính + − × ÷ và ngoặc để thu được kết quả bằng đúng 24.',
+    doList: [
+      'Nhắm tới các cặp nhân quen thuộc của 24: 3×8, 4×6, 2×12 hoặc cộng/trừ quanh 24.',
+      'Ở mức khó, mạnh dạn tạo phân số trung gian như 8/(3 − 8/3) hoặc 5×(5 − 1/5).',
+    ],
+    avoidList: [
+      'Đừng ghép 2 thẻ thành số có 2 chữ số (vd: ghép 2 và 4 thành 24).',
+      'Đừng bấm Gợi ý quá sớm trước khi thử đủ 3 cách ghép cặp.',
+    ],
+    quickTip: 'Giữ 1 số lớn (6 hoặc 8) làm nhân tử ngoài, dùng 3 số còn lại tạo 4 hoặc 3!',
+  },
+  sumplete: {
+    mode: 'sumplete',
+    title: 'Sumplete',
+    shortDesc: 'Gạch số dư trên lưới 3×3 / 4×4 / 5×5 để khớp tổng hàng & cột',
+    goal: 'Chạm gạch bỏ các số thừa sao cho tổng những số còn lại trên MỌI hàng và MỌI cột khớp đúng số đích ở viền.',
+    doList: [
+      'Tìm hàng/cột dễ trước: đích bằng tổng cả hàng (giữ hết) hoặc nhỏ (gạch ngay số lớn hơn đích).',
+      'Đánh dấu Giữ (xanh ngọc) cho số chắc chắn cần dùng để thu hẹp nhanh các ô còn lại.',
+    ],
+    avoidList: [
+      'Đừng đoán mò ngẫu nhiên — mỗi lượt gạch/giữ ở hàng sẽ tạo manh mối cho cột giao nhau.',
+      'Đừng bỏ qua tính chênh lệch: (tổng hiện tại − đích) chính là tổng các số cần gạch!',
+    ],
+    quickTip: 'Tính nhanh số "dư" = (tổng hàng − đích hàng): chỉ cần tìm 1–2 số có tổng đúng bằng phần dư.',
+  },
+  mathler: {
+    mode: 'mathler',
+    title: 'Mathler',
+    shortDesc: 'Wordle Toán: đoán biểu thức ẩn khớp kết quả mục tiêu trong 6 lượt',
+    goal: 'Tìm ra đúng biểu thức ẩn có độ dài cố định (5 hoặc 6 ký tự) sao cho giá trị bằng số đích trong tối đa 6 lượt đoán.',
+    doList: [
+      'Mọi lượt đoán phải là biểu thức hợp lệ bằng ĐÚNG số đích (vd: đích 47 có thể thử 12+35).',
+      'Dùng màu xanh lá (đúng chỗ), vàng (có mặt sai chỗ), xám (không có) để khoanh vùng cả chữ số lẫn phép toán.',
+    ],
+    avoidList: [
+      'Đừng quên thứ tự ưu tiên × ÷ trước + − khi nhẩm kiểm tra biểu thức.',
+      'Đừng dùng lại ký tự đã bị tô xám hoàn toàn ở lượt sau.',
+    ],
+    quickTip: 'Lượt 1 nên chọn biểu thức có nhiều chữ số khác nhau và thử ngay phép + hoặc ×.',
+  },
+  balance: {
+    mode: 'balance',
+    title: 'Cân thăng bằng',
+    shortDesc: 'Suy luận giá trị ● và ▲ từ cân 2 đĩa SVG',
+    goal: 'Quan sát trực quan các vật trên cân 2 đĩa để tìm nhanh giá trị nguyên dương của hình tròn ● hoặc tam giác ▲.',
+    doList: [
+      'Với 1 cân: bớt cùng một nhóm vật hoặc quả cân ở hai đĩa để cô lập ●.',
+      'Với 2 cân: thay thế quan hệ (vd: ● = ▲ + 3) hoặc trừ hai cân cho nhau để khử nhanh 1 ẩn.',
+    ],
+    avoidList: [
+      'Đừng nhầm giữa số lượng hình (2●) và trọng lượng ghi trên quả cân.',
+      'Đừng quên đọc kỹ câu hỏi đang hỏi ● hay ▲ ở bài 2 cân!',
+    ],
+    quickTip: 'Nhìn hai đĩa giống nhau ở điểm nào thì gạch bỏ phần trùng đó trước khi chia.',
+  },
 };
 
 export const MODE_GUIDE_MAP: ReadonlyMap<ModeId, ModeGuide> = new Map(
-  ALL_MODE_IDS.map((mode) => [mode, MODE_GUIDES[mode]])
+  HUB_MODE_IDS.map((mode) => [mode, MODE_GUIDES[mode]])
 );
 
 export const ADAPTIVE_GUIDE: ModeGuide = {

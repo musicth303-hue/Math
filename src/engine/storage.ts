@@ -1,7 +1,8 @@
-import { ALL_MODE_IDS, MODE_IDS } from './modeGuides';
+import { HUB_MODE_IDS, MODE_IDS } from './modeGuides';
 import { clampLevel } from './rng';
 import type { SchulteSize } from './schulteEngine';
 import { ELO_FLOOR, ratingToElo } from './sessionEngine';
+import type { SumpleteSize } from './sumpleteEngine';
 import type { InputMode, LevelRange, ModeId } from './types';
 
 export const STORAGE_KEY = 'mathreflex40_state';
@@ -36,6 +37,7 @@ export interface PersistedState {
   elo?: number;
   bestScores: Record<ModeId, number>;
   schulteBestTimes?: Partial<Record<'3' | '4' | '5', number>>;
+  sumpleteBestTimes?: Partial<Record<'3' | '4' | '5', number>>;
   adaptiveBestScore?: number;
   modeStats: Record<ModeId, ModeStat>;
   history: SessionRecord[];
@@ -54,7 +56,7 @@ export interface StorageAdapter {
   setItem(key: string, value: string): void;
 }
 
-const VALID_MODE_SET: ReadonlySet<string> = new Set(ALL_MODE_IDS);
+const VALID_MODE_SET: ReadonlySet<string> = new Set(HUB_MODE_IDS);
 const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
   'auto',
   '0-10',
@@ -75,7 +77,7 @@ function createEmptyModeStat(): ModeStat {
 
 function createRecordForModes<T>(factory: (mode: ModeId) => T): Record<ModeId, T> {
   const out = {} as Record<ModeId, T>;
-  for (const mode of ALL_MODE_IDS) {
+  for (const mode of HUB_MODE_IDS) {
     out[mode] = factory(mode);
   }
   return out;
@@ -99,6 +101,7 @@ export function createDefaultState(): PersistedState {
     elo: ratingToElo(DEFAULT_RATING),
     bestScores: createRecordForModes(() => 0),
     schulteBestTimes: {},
+    sumpleteBestTimes: {},
     adaptiveBestScore: 0,
     modeStats: createRecordForModes(() => createEmptyModeStat()),
     history: [],
@@ -143,7 +146,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   const presentRatingModes: ModeId[] = [];
   if (obj.ratings && typeof obj.ratings === 'object') {
     const r = obj.ratings as Record<string, unknown>;
-    for (const mode of ALL_MODE_IDS) {
+    for (const mode of HUB_MODE_IDS) {
       if (typeof r[mode] === 'number' && Number.isFinite(r[mode])) {
         presentRatingModes.push(mode);
       }
@@ -154,7 +157,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   const bestScores: Record<ModeId, number> = { ...base.bestScores };
   if (obj.bestScores && typeof obj.bestScores === 'object') {
     const b = obj.bestScores as Record<string, unknown>;
-    for (const mode of ALL_MODE_IDS) {
+    for (const mode of HUB_MODE_IDS) {
       bestScores[mode] = Math.max(0, Math.round(sanitizeNumber(b[mode], base.bestScores[mode])));
     }
   }
@@ -167,6 +170,18 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     for (const k of VALID_SCHULTE_KEYS) {
       if (typeof st[k] === 'number' && Number.isFinite(st[k]) && st[k] > 0) {
         schulteBestTimes[k] = Math.round(st[k]);
+      }
+    }
+  }
+
+  const sumpleteBestTimes: Partial<Record<'3' | '4' | '5', number>> = {
+    ...(base.sumpleteBestTimes ?? {}),
+  };
+  if (obj.sumpleteBestTimes && typeof obj.sumpleteBestTimes === 'object') {
+    const smt = obj.sumpleteBestTimes as Record<string, unknown>;
+    for (const k of VALID_SCHULTE_KEYS) {
+      if (typeof smt[k] === 'number' && Number.isFinite(smt[k]) && smt[k] > 0) {
+        sumpleteBestTimes[k] = Math.round(smt[k]);
       }
     }
   }
@@ -206,7 +221,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   if (obj.modeStats && typeof obj.modeStats === 'object') {
     const ms = obj.modeStats as Record<string, unknown>;
     modeStats = createRecordForModes(() => createEmptyModeStat());
-    for (const mode of ALL_MODE_IDS) {
+    for (const mode of HUB_MODE_IDS) {
       const rawEntry = ms[mode];
       const fallback = base.modeStats[mode] ?? createEmptyModeStat();
       if (rawEntry && typeof rawEntry === 'object') {
@@ -276,6 +291,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     elo,
     bestScores,
     schulteBestTimes,
+    sumpleteBestTimes,
     adaptiveBestScore,
     modeStats,
     history,
@@ -472,6 +488,26 @@ export function recordSchulteBestTime(
   };
 }
 
+export function recordSumpleteBestTime(
+  state: PersistedState,
+  size: SumpleteSize,
+  elapsedMs: number
+): PersistedState {
+  const safeMs = Math.max(1, Math.round(elapsedMs));
+  const key = String(size) as '3' | '4' | '5';
+  const prev = state.sumpleteBestTimes?.[key];
+  if (typeof prev === 'number' && prev <= safeMs) {
+    return state;
+  }
+  return {
+    ...state,
+    sumpleteBestTimes: {
+      ...(state.sumpleteBestTimes ?? {}),
+      [key]: safeMs,
+    },
+  };
+}
+
 export function getOverallStats(state: PersistedState): {
   totalSessions: number;
   totalCount: number;
@@ -479,7 +515,7 @@ export function getOverallStats(state: PersistedState): {
 } {
   let totalCount = 0;
   let correctCount = 0;
-  for (const mode of ALL_MODE_IDS) {
+  for (const mode of HUB_MODE_IDS) {
     const s = state.modeStats[mode];
     if (!s) continue;
     totalCount += s.totalCount;

@@ -10,7 +10,9 @@ export type GeneratorModeId =
 
 export type MiniGameModeId = 'prime' | 'schulte' | 'flash';
 
-export type ModeId = GeneratorModeId | MiniGameModeId;
+export type V6GameModeId = 'game24' | 'sumplete' | 'mathler' | 'balance';
+
+export type ModeId = GeneratorModeId | MiniGameModeId | V6GameModeId;
 
 export type SessionModeId = ModeId | 'adaptive';
 
