@@ -34,6 +34,7 @@ import {
 } from '../engine/types';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
+import { OnboardingModal } from './OnboardingModal';
 
 const RANGE_DISPLAY_LABEL_MAP: ReadonlyMap<LevelRange['id'], string> = new Map([
   ['auto', 'Theo ELO'],
@@ -84,6 +85,7 @@ interface HomeScreenProps {
   onChangeInputMode: (inputMode: InputMode) => void;
   onToggleSound: () => void;
   onToggleHaptics: () => void;
+  onCompleteOnboarding: () => void;
   onImportState: (next: PersistedState) => void;
 }
 
@@ -95,10 +97,14 @@ export function HomeScreen({
   onChangeInputMode,
   onToggleSound,
   onToggleHaptics,
+  onCompleteOnboarding,
   onImportState,
 }: HomeScreenProps) {
   const [activeTab, setActiveTab] = useState<HubCategoryId>('all');
   const [guideMode, setGuideMode] = useState<SessionModeId | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(
+    () => state.onboardingSeen !== true
+  );
   const [showStats, setShowStats] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [backupText, setBackupText] = useState('');
@@ -205,6 +211,15 @@ export function HomeScreen({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowOnboarding(true)}
+            aria-label="Hướng dẫn nhanh"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11192C]/80 text-sm font-bold text-[#94A3B8] transition active:scale-95 active:text-[#2DD4BF]"
+          >
+            ?
+          </button>
+
           <button
             type="button"
             onClick={onToggleSound}
@@ -766,6 +781,17 @@ export function HomeScreen({
           guide={activeGuide}
           variant="info"
           onClose={() => setGuideMode(null)}
+        />
+      )}
+
+      {showOnboarding && (
+        <OnboardingModal
+          onComplete={() => {
+            setShowOnboarding(false);
+            if (state.onboardingSeen !== true) {
+              onCompleteOnboarding();
+            }
+          }}
         />
       )}
     </div>

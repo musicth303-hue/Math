@@ -44,6 +44,7 @@ export interface PersistedState {
   modeStats: Record<ModeId, ModeStat>;
   history: SessionRecord[];
   dismissedGuides: ModeId[];
+  onboardingSeen?: boolean;
   preferences: {
     durationSec: number | null;
     rangeId: LevelRange['id'];
@@ -110,6 +111,7 @@ export function createDefaultState(): PersistedState {
     modeStats: createRecordForModes(() => createEmptyModeStat()),
     history: [],
     dismissedGuides: [],
+    onboardingSeen: false,
     preferences: {
       durationSec: 60,
       rangeId: 'auto',
@@ -313,6 +315,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     modeStats,
     history,
     dismissedGuides: Array.from(dismissedSet),
+    onboardingSeen: typeof obj.onboardingSeen === 'boolean' ? obj.onboardingSeen : false,
     preferences,
   };
 }

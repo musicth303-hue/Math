@@ -239,6 +239,13 @@ export function App() {
     [commitState]
   );
 
+  const handleCompleteOnboarding = useCallback(() => {
+    commitState((prev) => ({
+      ...prev,
+      onboardingSeen: true,
+    }));
+  }, [commitState]);
+
   const handleImportState = useCallback((next: PersistedState) => {
     stateRef.current = next;
     saveState(next);
@@ -515,6 +522,7 @@ export function App() {
         onChangeInputMode={handleChangeInputMode}
         onToggleSound={handleToggleSound}
         onToggleHaptics={handleToggleHaptics}
+        onCompleteOnboarding={handleCompleteOnboarding}
         onImportState={handleImportState}
       />
       {updateBanner}
