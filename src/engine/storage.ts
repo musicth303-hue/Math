@@ -1,4 +1,5 @@
-import { HUB_MODE_IDS, MODE_IDS } from './modeGuides';
+import type { CalcudokuSize } from './calcudokuEngine';
+import { ALL_HUB_MODE_IDS, MODE_IDS } from './modeGuides';
 import { clampLevel } from './rng';
 import type { SchulteSize } from './schulteEngine';
 import { ELO_FLOOR, ratingToElo } from './sessionEngine';
@@ -38,6 +39,7 @@ export interface PersistedState {
   bestScores: Record<ModeId, number>;
   schulteBestTimes?: Partial<Record<'3' | '4' | '5', number>>;
   sumpleteBestTimes?: Partial<Record<'3' | '4' | '5', number>>;
+  calcudokuBestTimes?: Partial<Record<'3' | '4', number>>;
   adaptiveBestScore?: number;
   modeStats: Record<ModeId, ModeStat>;
   history: SessionRecord[];
@@ -56,7 +58,7 @@ export interface StorageAdapter {
   setItem(key: string, value: string): void;
 }
 
-const VALID_MODE_SET: ReadonlySet<string> = new Set(HUB_MODE_IDS);
+const VALID_MODE_SET: ReadonlySet<string> = new Set(ALL_HUB_MODE_IDS);
 const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
   'auto',
   '0-10',
@@ -65,6 +67,7 @@ const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
   '31-40',
 ]);
 const VALID_SCHULTE_KEYS: readonly ('3' | '4' | '5')[] = ['3', '4', '5'];
+const VALID_CALCUDOKU_KEYS: readonly ('3' | '4')[] = ['3', '4'];
 
 function createEmptyModeStat(): ModeStat {
   return {
@@ -77,7 +80,7 @@ function createEmptyModeStat(): ModeStat {
 
 function createRecordForModes<T>(factory: (mode: ModeId) => T): Record<ModeId, T> {
   const out = {} as Record<ModeId, T>;
-  for (const mode of HUB_MODE_IDS) {
+  for (const mode of ALL_HUB_MODE_IDS) {
     out[mode] = factory(mode);
   }
   return out;
@@ -102,6 +105,7 @@ export function createDefaultState(): PersistedState {
     bestScores: createRecordForModes(() => 0),
     schulteBestTimes: {},
     sumpleteBestTimes: {},
+    calcudokuBestTimes: {},
     adaptiveBestScore: 0,
     modeStats: createRecordForModes(() => createEmptyModeStat()),
     history: [],
@@ -146,7 +150,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   const presentRatingModes: ModeId[] = [];
   if (obj.ratings && typeof obj.ratings === 'object') {
     const r = obj.ratings as Record<string, unknown>;
-    for (const mode of HUB_MODE_IDS) {
+    for (const mode of ALL_HUB_MODE_IDS) {
       if (typeof r[mode] === 'number' && Number.isFinite(r[mode])) {
         presentRatingModes.push(mode);
       }
@@ -157,7 +161,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   const bestScores: Record<ModeId, number> = { ...base.bestScores };
   if (obj.bestScores && typeof obj.bestScores === 'object') {
     const b = obj.bestScores as Record<string, unknown>;
-    for (const mode of HUB_MODE_IDS) {
+    for (const mode of ALL_HUB_MODE_IDS) {
       bestScores[mode] = Math.max(0, Math.round(sanitizeNumber(b[mode], base.bestScores[mode])));
     }
   }
@@ -182,6 +186,18 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     for (const k of VALID_SCHULTE_KEYS) {
       if (typeof smt[k] === 'number' && Number.isFinite(smt[k]) && smt[k] > 0) {
         sumpleteBestTimes[k] = Math.round(smt[k]);
+      }
+    }
+  }
+
+  const calcudokuBestTimes: Partial<Record<'3' | '4', number>> = {
+    ...(base.calcudokuBestTimes ?? {}),
+  };
+  if (obj.calcudokuBestTimes && typeof obj.calcudokuBestTimes === 'object') {
+    const ct = obj.calcudokuBestTimes as Record<string, unknown>;
+    for (const k of VALID_CALCUDOKU_KEYS) {
+      if (typeof ct[k] === 'number' && Number.isFinite(ct[k]) && ct[k] > 0) {
+        calcudokuBestTimes[k] = Math.round(ct[k]);
       }
     }
   }
@@ -221,7 +237,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   if (obj.modeStats && typeof obj.modeStats === 'object') {
     const ms = obj.modeStats as Record<string, unknown>;
     modeStats = createRecordForModes(() => createEmptyModeStat());
-    for (const mode of HUB_MODE_IDS) {
+    for (const mode of ALL_HUB_MODE_IDS) {
       const rawEntry = ms[mode];
       const fallback = base.modeStats[mode] ?? createEmptyModeStat();
       if (rawEntry && typeof rawEntry === 'object') {
@@ -292,6 +308,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     bestScores,
     schulteBestTimes,
     sumpleteBestTimes,
+    calcudokuBestTimes,
     adaptiveBestScore,
     modeStats,
     history,
@@ -508,6 +525,26 @@ export function recordSumpleteBestTime(
   };
 }
 
+export function recordCalcudokuBestTime(
+  state: PersistedState,
+  size: CalcudokuSize,
+  elapsedMs: number
+): PersistedState {
+  const safeMs = Math.max(1, Math.round(elapsedMs));
+  const key = String(size) as '3' | '4';
+  const prev = state.calcudokuBestTimes?.[key];
+  if (typeof prev === 'number' && prev <= safeMs) {
+    return state;
+  }
+  return {
+    ...state,
+    calcudokuBestTimes: {
+      ...(state.calcudokuBestTimes ?? {}),
+      [key]: safeMs,
+    },
+  };
+}
+
 export function getOverallStats(state: PersistedState): {
   totalSessions: number;
   totalCount: number;
@@ -515,7 +552,7 @@ export function getOverallStats(state: PersistedState): {
 } {
   let totalCount = 0;
   let correctCount = 0;
-  for (const mode of HUB_MODE_IDS) {
+  for (const mode of ALL_HUB_MODE_IDS) {
     const s = state.modeStats[mode];
     if (!s) continue;
     totalCount += s.totalCount;

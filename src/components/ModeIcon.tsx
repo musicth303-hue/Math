@@ -147,6 +147,42 @@ export const MODE_ACCENT_MAP: ReadonlyMap<SessionModeId, ModeAccent> = new Map<
     },
   ],
   [
+    'angles',
+    {
+      hex: '#0EA5E9',
+      softBg: 'rgba(14, 165, 233, 0.15)',
+      border: 'rgba(14, 165, 233, 0.36)',
+      shortTitle: 'Săn góc SVG',
+    },
+  ],
+  [
+    'nback',
+    {
+      hex: '#C084FC',
+      softBg: 'rgba(192, 132, 252, 0.15)',
+      border: 'rgba(192, 132, 252, 0.36)',
+      shortTitle: 'N-Back Toán',
+    },
+  ],
+  [
+    'raindrops',
+    {
+      hex: '#EF4444',
+      softBg: 'rgba(239, 68, 68, 0.15)',
+      border: 'rgba(239, 68, 68, 0.36)',
+      shortTitle: 'Mưa số',
+    },
+  ],
+  [
+    'calcudoku',
+    {
+      hex: '#10B981',
+      softBg: 'rgba(16, 185, 129, 0.15)',
+      border: 'rgba(16, 185, 129, 0.36)',
+      shortTitle: 'Calcudoku',
+    },
+  ],
+  [
     'adaptive',
     {
       hex: '#2DD4BF',
@@ -321,6 +357,45 @@ export function ModeIcon({ mode, className = 'h-5 w-5' }: ModeIconProps) {
           <path d="M5 8L3 13.5H7L5 8Z" stroke={accent} strokeWidth="1.6" strokeLinejoin="round" />
           <path d="M19 8L17 13.5H21L19 8Z" stroke={accent} strokeWidth="1.6" strokeLinejoin="round" />
           <circle cx="12" cy="4.5" r="1.4" fill={accent} />
+        </svg>
+      );
+    case 'angles':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M4 18.5H20M4 18.5L16.5 6" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M10.8 18.5A6.8 6.8 0 0 0 8.8 13.7" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="4" cy="18.5" r="1.5" fill={accent} />
+        </svg>
+      );
+    case 'nback':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="3.5" y="6.5" width="8.5" height="11" rx="2" stroke={accent} strokeWidth="1.8" strokeOpacity="0.55" />
+          <rect x="12" y="4.5" width="8.5" height="11" rx="2" fill={accent} fillOpacity="0.18" stroke={accent} strokeWidth="1.9" />
+          <path d="M9.5 18.5C11.5 20 14.5 20 16.5 18.5" stroke={accent} strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
+    case 'raindrops':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path
+            d="M12 3.5C12 3.5 6.5 10.2 6.5 14.5A5.5 5.5 0 0 0 17.5 14.5C17.5 10.2 12 3.5 12 3.5Z"
+            fill={accent}
+            fillOpacity="0.18"
+            stroke={accent}
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <path d="M10 15.5A2.3 2.3 0 0 0 12.2 17.5" stroke={accent} strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
+    case 'calcudoku':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="2.8" stroke={accent} strokeWidth="2" />
+          <path d="M12 3.5V12H20.5" stroke={accent} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M3.5 12H12V20.5" stroke={accent} strokeWidth="1.3" strokeOpacity="0.55" />
+          <circle cx="7.7" cy="7.7" r="1.4" fill={accent} />
         </svg>
       );
     case 'adaptive':

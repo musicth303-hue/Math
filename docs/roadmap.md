@@ -49,3 +49,11 @@
 - [x] Sumplete (`sumpleteEngine.ts` + `SumpletePlayScreen.tsx`: lưới 3×3/4×4/5×5 đảm bảo có nghiệm, chạm xoay vòng Trống → Gạch → Giữ, Hoàn tác/Đặt lại/Bàn mới, lưu `sumpleteBestTimes`).
 - [x] Balance Scale / Cân thăng bằng (`balanceEngine.ts` + `BalancePlayScreen.tsx`: cân 2 đĩa SVG 1 ẩn/hệ 2 cân nghiệm nguyên dương duy nhất, dùng lại `NumericKeypad` Thường/Tức thì).
 - [x] Tích hợp Hub (`Logic` & `Giải mắt`), `ModeIcon`, `modeGuides`, ELO/`SummaryScreen`, `CACHE_VERSION = 'mathreflex-v6'` và bộ unit test TDD (`v6.test.ts`).
+
+## Đợt 7 — MathReflex v7: 4 Mode mới & Tối ưu `React.lazy` (Hoàn thành)
+- [x] Tách tải lười bằng `React.lazy()` + `<Suspense>` trong `App.tsx` cho 11 màn mini-game nặng (giữ `HomeScreen`, `PlayScreen`, `SummaryScreen` tải tức thì trên Android).
+- [x] Săn góc SVG (`anglesEngine.ts` + `AnglesPlayScreen.tsx`: kề bù, tam giác, song song + cát tuyến, tứ giác, đa giác đều, góc nội tiếp & góc ở tâm; `NumericKeypad` Thường/Tức thì + giải thích định lý).
+- [x] N-Back Toán (`nbackEngine.ts` + `NBackPlayScreen.tsx`: `1/2/3-Back`, kiểm soát tỉ lệ trùng ~35%, 2 nút to `GIỐNG` / `KHÁC`, theo dõi combo và điểm trí nhớ làm việc).
+- [x] Mưa số Raindrops (`raindropsEngine.ts` + `RaindropsPlayScreen.tsx`: giọt rơi 60fps bằng CSS `transform: translate3d(...)` + `requestAnimationFrame`, 3 tim, tốc độ tăng dần theo điểm, dùng lại `NumericKeypad` Thường/Tức thì).
+- [x] Calcudoku / KenKen (`calcudokuEngine.ts` + `CalcudokuPlayScreen.tsx`: lưới Latin `3×3`/`4×4` + lồng liên thông 1–3 ô khớp `solution`, cảnh báo đỏ trùng hàng/cột, Hoàn tác/Đặt lại/Kiểm tra/Bàn mới, lưu `calcudokuBestTimes`).
+- [x] Tích hợp Hub (19 chế độ), `ModeIcon`, `modeGuides`, `CACHE_VERSION = 'mathreflex-v7'` (runtime-cache toàn bộ lazy chunk `.js`/`.css`), và bộ unit test TDD (`v7.test.ts`).

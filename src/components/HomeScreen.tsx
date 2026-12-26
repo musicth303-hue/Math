@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
+import { formatCalcudokuTime } from '../engine/calcudokuEngine';
 import {
   ADAPTIVE_GUIDE,
-  HUB_MODE_IDS,
+  ALL_HUB_MODE_IDS,
   MODE_GUIDE_MAP,
   MODE_IDS,
   getSessionGuide,
@@ -49,12 +50,16 @@ interface HubTab {
 }
 
 const HUB_TABS: readonly HubTab[] = [
-  { id: 'all', label: 'Tất cả', modes: HUB_MODE_IDS },
-  { id: 'reflex', label: 'Phản xạ', modes: ['arithmetic', 'fractions'] },
-  { id: 'visual', label: 'Giải mắt', modes: ['compare', 'estimation', 'balance'] },
-  { id: 'logic', label: 'Logic', modes: ['sequence', 'operators', 'game24', 'sumplete', 'mathler'] },
+  { id: 'all', label: 'Tất cả', modes: ALL_HUB_MODE_IDS },
+  { id: 'reflex', label: 'Phản xạ', modes: ['arithmetic', 'fractions', 'raindrops'] },
+  { id: 'visual', label: 'Giải mắt', modes: ['compare', 'estimation', 'balance', 'angles'] },
+  {
+    id: 'logic',
+    label: 'Logic',
+    modes: ['sequence', 'operators', 'game24', 'sumplete', 'mathler', 'calcudoku'],
+  },
   { id: 'hsg', label: 'HSG & Tin', modes: ['algebra', 'numtheory', 'prime'] },
-  { id: 'memory', label: 'Trí nhớ', modes: ['schulte', 'flash'] },
+  { id: 'memory', label: 'Trí nhớ', modes: ['schulte', 'flash', 'nback'] },
 ];
 
 const MINI_GAME_SET: ReadonlySet<ModeId> = new Set<ModeId>([
@@ -65,6 +70,10 @@ const MINI_GAME_SET: ReadonlySet<ModeId> = new Set<ModeId>([
   'sumplete',
   'mathler',
   'balance',
+  'angles',
+  'nback',
+  'raindrops',
+  'calcudoku',
 ]);
 
 interface HomeScreenProps {
@@ -170,6 +179,16 @@ export function HomeScreen({
     return entries[0];
   }, [state.sumpleteBestTimes]);
 
+  const bestCalcudokuTime = useMemo(() => {
+    const times = state.calcudokuBestTimes;
+    if (!times) return null;
+    for (const k of ['3', '4'] as const) {
+      const val = times[k];
+      if (typeof val === 'number' && val > 0) return { size: k, ms: val };
+    }
+    return null;
+  }, [state.calcudokuBestTimes]);
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-4 pt-4 pb-24">
       {/* Header */}
@@ -181,7 +200,7 @@ export function HomeScreen({
             </span>
           </h1>
           <p className="text-[11px] text-[#94A3B8]">
-            Phản xạ toán nhanh · {HUB_MODE_IDS.length} chế độ
+            Phản xạ toán nhanh · {ALL_HUB_MODE_IDS.length} chế độ
           </p>
         </div>
 
@@ -505,7 +524,7 @@ export function HomeScreen({
             Màu vàng: chậm hơn mục tiêu · màu đỏ: chính xác dưới 75%.
           </p>
           <div className="mt-3 space-y-2">
-            {HUB_MODE_IDS.map((mode) => {
+            {ALL_HUB_MODE_IDS.map((mode) => {
               const accent = getModeAccent(mode);
               const stat = getModeSummaryStats(state, mode);
               const targetMs = TARGET_SPEED_MS_MAP.get(mode) ?? 4500;
@@ -720,6 +739,10 @@ export function HomeScreen({
                   ) : mode === 'sumplete' && bestSumpleteTime ? (
                     <span className="truncate text-[10px] font-semibold text-[#14B8A6]">
                       ⏱ {formatSumpleteTime(bestSumpleteTime.ms)}
+                    </span>
+                  ) : mode === 'calcudoku' && bestCalcudokuTime ? (
+                    <span className="truncate text-[10px] font-semibold text-[#10B981]">
+                      ⏱ {formatCalcudokuTime(bestCalcudokuTime.ms)}
                     </span>
                   ) : best > 0 ? (
                     <span className="truncate text-[10px] font-semibold text-[#FBBF24]">

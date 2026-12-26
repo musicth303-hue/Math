@@ -5,6 +5,7 @@ import type {
   ModeId,
   SessionModeId,
   V6GameModeId,
+  V7GameModeId,
 } from './types';
 
 export const MODE_IDS: readonly GeneratorModeId[] = [
@@ -34,6 +35,15 @@ export const V6_GAME_IDS: readonly V6GameModeId[] = [
 ];
 
 export const HUB_MODE_IDS: readonly ModeId[] = [...ALL_MODE_IDS, ...V6_GAME_IDS];
+
+export const V7_GAME_IDS: readonly V7GameModeId[] = [
+  'angles',
+  'nback',
+  'raindrops',
+  'calcudoku',
+];
+
+export const ALL_HUB_MODE_IDS: readonly ModeId[] = [...HUB_MODE_IDS, ...V7_GAME_IDS];
 
 export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
   arithmetic: {
@@ -261,10 +271,70 @@ export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
     ],
     quickTip: 'Nhìn hai đĩa giống nhau ở điểm nào thì gạch bỏ phần trùng đó trước khi chia.',
   },
+  angles: {
+    mode: 'angles',
+    title: 'Săn góc SVG',
+    shortDesc: 'Tìm góc thiếu ?° qua hình kề bù, tam giác, song song, đường tròn',
+    goal: 'Nhận diện nhanh định lý hình học từ hình vẽ SVG trực quan để tính chính xác góc còn thiếu ?°.',
+    doList: [
+      'Ghi nhớ mốc vàng: kề bù = 180°, tam giác = 180°, tứ giác = 360°, trong cùng phía = 180°.',
+      'Với đường tròn: góc nội tiếp luôn bằng đúng một nửa góc ở tâm cùng chắn một cung.',
+    ],
+    avoidList: [
+      'Đừng ước lượng bằng mắt tỉ lệ hình vẽ thay vì áp dụng đúng định lý góc.',
+      'Đừng nhầm giữa góc sole trong/đồng vị (bằng nhau) và góc trong cùng phía (bù nhau 180°).',
+    ],
+    quickTip: 'a ∥ b: nhìn vị trí góc nhọn–nhọn bằng nhau, tù–nhọn cộng lại luôn ra 180°.',
+  },
+  nback: {
+    mode: 'nback',
+    title: 'N-Back Toán',
+    shortDesc: 'So khớp kết quả biểu thức hiện tại với bước cách đây N lượt',
+    goal: 'Rèn trí nhớ làm việc (working memory) bằng cách tính nhanh và nhớ trượt N kết quả gần nhất rồi chọn GIỐNG / KHÁC.',
+    doList: [
+      'Chỉ giữ đúng hàng đợi N con số mới nhất trong đầu (vd: 2-Back nhớ [trước 2, trước 1]).',
+      'Khi có số mới, so ngay với số đầu hàng rồi đẩy số cũ ra ngoài theo nhịp.',
+    ],
+    avoidList: [
+      'Đừng cố nhớ nguyên biểu thức chữ (vd "6 + 5") — chỉ lưu duy nhất giá trị số (11).',
+      'Đừng hoảng khi mất 1 nhịp: lấy lại hàng đợi từ N số kế tiếp để giữ bình tĩnh.',
+    ],
+    quickTip: 'Nhắc thầm chuỗi N số sau mỗi phép tính như một cửa sổ trượt gọn nhẹ.',
+  },
+  raindrops: {
+    mode: 'raindrops',
+    title: 'Mưa số',
+    shortDesc: 'Giải nhanh giọt phép tính đang rơi trước khi chạm đáy',
+    goal: 'Tăng tốc độ phản xạ dưới áp lực thời gian: quét giọt thấp nhất sắp chạm đáy và bấm đúng đáp án để làm vỡ giọt.',
+    doList: [
+      'Ưu tiên giải giọt ở thấp nhất trước để bảo toàn cả 3 tim.',
+      'Bật chế độ Tức thì nếu muốn tự động chốt vỡ giọt ngay khi gõ đủ chữ số.',
+    ],
+    avoidList: [
+      'Đừng đuổi theo giọt mới vừa xuất hiện ở đỉnh màn hình trong khi giọt dưới sắp rơi.',
+      'Đừng bấm vội sai liên tiếp ở chế độ Thường làm tốn nhịp xóa.',
+    ],
+    quickTip: 'Mắt khóa vào nửa dưới khung rơi, ưu tiên phép tính ngắn để giữ combo cao.',
+  },
+  calcudoku: {
+    mode: 'calcudoku',
+    title: 'Calcudoku / KenKen',
+    shortDesc: 'Lưới Latin 3×3 / 4×4 kết hợp các lồng phép toán + − × ÷',
+    goal: 'Điền số 1..N sao cho không trùng hàng/cột và mọi lồng đều khớp đúng kết quả phép toán ghi ở góc.',
+    doList: [
+      'Bắt đầu từ lồng 1 ô (cho sẵn đáp án) và các lồng 2 ô có phép ÷ hoặc × ít cách phân tích.',
+      'Dùng quy tắc không trùng hàng/cột để loại nhanh các cặp số khả thi.',
+    ],
+    avoidList: [
+      'Đừng quên rằng trong lồng − và ÷, thứ tự hai số KHÔNG cố định (vd: 1− có thể là 4−3 hoặc 3−4).',
+      'Đừng điền bừa khi thấy cảnh báo đỏ trùng hàng/cột.',
+    ],
+    quickTip: 'Trên lưới 4×4, tổng mỗi hàng luôn là 1+2+3+4 = 10 — cực mạnh để suy ô cuối!',
+  },
 };
 
 export const MODE_GUIDE_MAP: ReadonlyMap<ModeId, ModeGuide> = new Map(
-  HUB_MODE_IDS.map((mode) => [mode, MODE_GUIDES[mode]])
+  ALL_HUB_MODE_IDS.map((mode) => [mode, MODE_GUIDES[mode]])
 );
 
 export const ADAPTIVE_GUIDE: ModeGuide = {

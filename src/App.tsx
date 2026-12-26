@@ -1,14 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { BalancePlayScreen } from './components/BalancePlayScreen';
-import { FlashPlayScreen } from './components/FlashPlayScreen';
-import { Game24PlayScreen } from './components/Game24PlayScreen';
+import { Suspense, lazy, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HomeScreen } from './components/HomeScreen';
-import { MathlerPlayScreen } from './components/MathlerPlayScreen';
 import { PlayScreen } from './components/PlayScreen';
-import { PrimePlayScreen } from './components/PrimePlayScreen';
-import { SchultePlayScreen } from './components/SchultePlayScreen';
-import { SumpletePlayScreen } from './components/SumpletePlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
+import type { CalcudokuSize } from './engine/calcudokuEngine';
 import type { SchulteSize } from './engine/schulteEngine';
 import {
   ratingToElo,
@@ -20,6 +14,7 @@ import {
   getOverallRating,
   loadState,
   recordAdaptiveSession,
+  recordCalcudokuBestTime,
   recordSchulteBestTime,
   recordSession,
   recordSumpleteBestTime,
@@ -29,6 +24,54 @@ import {
 import type { SumpleteSize } from './engine/sumpleteEngine';
 import type { InputMode, LevelRange, ModeId, SessionModeId } from './engine/types';
 import { useServiceWorkerUpdate } from './swUpdate';
+
+// Lazy-load heavy mini-game screens to keep initial Android bundle fast
+const PrimePlayScreen = lazy(() =>
+  import('./components/PrimePlayScreen').then((m) => ({ default: m.PrimePlayScreen }))
+);
+const SchultePlayScreen = lazy(() =>
+  import('./components/SchultePlayScreen').then((m) => ({ default: m.SchultePlayScreen }))
+);
+const FlashPlayScreen = lazy(() =>
+  import('./components/FlashPlayScreen').then((m) => ({ default: m.FlashPlayScreen }))
+);
+const Game24PlayScreen = lazy(() =>
+  import('./components/Game24PlayScreen').then((m) => ({ default: m.Game24PlayScreen }))
+);
+const SumpletePlayScreen = lazy(() =>
+  import('./components/SumpletePlayScreen').then((m) => ({ default: m.SumpletePlayScreen }))
+);
+const MathlerPlayScreen = lazy(() =>
+  import('./components/MathlerPlayScreen').then((m) => ({ default: m.MathlerPlayScreen }))
+);
+const BalancePlayScreen = lazy(() =>
+  import('./components/BalancePlayScreen').then((m) => ({ default: m.BalancePlayScreen }))
+);
+const AnglesPlayScreen = lazy(() =>
+  import('./components/AnglesPlayScreen').then((m) => ({ default: m.AnglesPlayScreen }))
+);
+const NBackPlayScreen = lazy(() =>
+  import('./components/NBackPlayScreen').then((m) => ({ default: m.NBackPlayScreen }))
+);
+const RaindropsPlayScreen = lazy(() =>
+  import('./components/RaindropsPlayScreen').then((m) => ({ default: m.RaindropsPlayScreen }))
+);
+const CalcudokuPlayScreen = lazy(() =>
+  import('./components/CalcudokuPlayScreen').then((m) => ({ default: m.CalcudokuPlayScreen }))
+);
+
+function GameLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-label="Đang tải chế độ"
+      className="mx-auto flex min-h-dvh w-full max-w-lg flex-col items-center justify-center gap-3 px-4"
+    >
+      <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#2DD4BF]/25 border-t-[#2DD4BF]" />
+      <p className="text-xs font-semibold text-[#94A3B8]">Đang tải màn chơi...</p>
+    </div>
+  );
+}
 
 type Screen =
   | { name: 'home' }
@@ -189,6 +232,13 @@ export function App() {
     [commitState]
   );
 
+  const handleRecordCalcudokuTime = useCallback(
+    (size: CalcudokuSize, elapsedMs: number) => {
+      commitState((prev) => recordCalcudokuBestTime(prev, size, elapsedMs));
+    },
+    [commitState]
+  );
+
   const handleImportState = useCallback((next: PersistedState) => {
     stateRef.current = next;
     saveState(next);
@@ -217,152 +267,201 @@ export function App() {
       screen.mode === 'adaptive' ? overallRating : state.ratings[screen.mode];
     const eloBefore = state.elo ?? ratingToElo(overallRating);
 
+    const wrapLazy = (node: ReactNode) => (
+      <>
+        <Suspense fallback={<GameLoadingFallback />}>{node}</Suspense>
+        {updateBanner}
+      </>
+    );
+
     if (screen.mode === 'prime') {
-      return (
-        <>
-          <PrimePlayScreen
-            key={screen.sessionKey}
-            ratingBefore={ratingBefore}
-            eloBefore={eloBefore}
-            durationSec={state.preferences.durationSec}
-            rangeId={state.preferences.rangeId}
-            soundEnabled={state.preferences.soundEnabled}
-            hapticsEnabled={state.preferences.hapticsEnabled}
-            showFirstTimeIntro={!dismissedSet.has('prime')}
-            onDismissGuide={handleDismissGuide}
-            onFinish={handleFinishSession}
-            onExit={() => setScreen({ name: 'home' })}
-          />
-          {updateBanner}
-        </>
+      return wrapLazy(
+        <PrimePlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          durationSec={state.preferences.durationSec}
+          rangeId={state.preferences.rangeId}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('prime')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
       );
     }
-
     if (screen.mode === 'schulte') {
-      return (
-        <>
-          <SchultePlayScreen
-            key={screen.sessionKey}
-            ratingBefore={ratingBefore}
-            eloBefore={eloBefore}
-            rangeId={state.preferences.rangeId}
-            schulteBestTimes={state.schulteBestTimes}
-            soundEnabled={state.preferences.soundEnabled}
-            hapticsEnabled={state.preferences.hapticsEnabled}
-            showFirstTimeIntro={!dismissedSet.has('schulte')}
-            onDismissGuide={handleDismissGuide}
-            onRecordBestTime={handleRecordSchulteTime}
-            onFinish={handleFinishSession}
-            onExit={() => setScreen({ name: 'home' })}
-          />
-          {updateBanner}
-        </>
+      return wrapLazy(
+        <SchultePlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          rangeId={state.preferences.rangeId}
+          schulteBestTimes={state.schulteBestTimes}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('schulte')}
+          onDismissGuide={handleDismissGuide}
+          onRecordBestTime={handleRecordSchulteTime}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
       );
     }
-
     if (screen.mode === 'flash') {
-      return (
-        <>
-          <FlashPlayScreen
-            key={screen.sessionKey}
-            ratingBefore={ratingBefore}
-            eloBefore={eloBefore}
-            durationSec={state.preferences.durationSec}
-            rangeId={state.preferences.rangeId}
-            inputMode={state.preferences.inputMode ?? 'standard'}
-            soundEnabled={state.preferences.soundEnabled}
-            hapticsEnabled={state.preferences.hapticsEnabled}
-            showFirstTimeIntro={!dismissedSet.has('flash')}
-            onDismissGuide={handleDismissGuide}
-            onFinish={handleFinishSession}
-            onExit={() => setScreen({ name: 'home' })}
-          />
-          {updateBanner}
-        </>
+      return wrapLazy(
+        <FlashPlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          durationSec={state.preferences.durationSec}
+          rangeId={state.preferences.rangeId}
+          inputMode={state.preferences.inputMode ?? 'standard'}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('flash')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
       );
     }
-
     if (screen.mode === 'game24') {
-      return (
-        <>
-          <Game24PlayScreen
-            key={screen.sessionKey}
-            ratingBefore={ratingBefore}
-            eloBefore={eloBefore}
-            rangeId={state.preferences.rangeId}
-            soundEnabled={state.preferences.soundEnabled}
-            hapticsEnabled={state.preferences.hapticsEnabled}
-            showFirstTimeIntro={!dismissedSet.has('game24')}
-            onDismissGuide={handleDismissGuide}
-            onFinish={handleFinishSession}
-            onExit={() => setScreen({ name: 'home' })}
-          />
-          {updateBanner}
-        </>
+      return wrapLazy(
+        <Game24PlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          rangeId={state.preferences.rangeId}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('game24')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
       );
     }
-
     if (screen.mode === 'sumplete') {
-      return (
-        <>
-          <SumpletePlayScreen
-            key={screen.sessionKey}
-            ratingBefore={ratingBefore}
-            eloBefore={eloBefore}
-            rangeId={state.preferences.rangeId}
-            sumpleteBestTimes={state.sumpleteBestTimes}
-            soundEnabled={state.preferences.soundEnabled}
-            hapticsEnabled={state.preferences.hapticsEnabled}
-            showFirstTimeIntro={!dismissedSet.has('sumplete')}
-            onDismissGuide={handleDismissGuide}
-            onRecordBestTime={handleRecordSumpleteTime}
-            onFinish={handleFinishSession}
-            onExit={() => setScreen({ name: 'home' })}
-          />
-          {updateBanner}
-        </>
+      return wrapLazy(
+        <SumpletePlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          rangeId={state.preferences.rangeId}
+          sumpleteBestTimes={state.sumpleteBestTimes}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('sumplete')}
+          onDismissGuide={handleDismissGuide}
+          onRecordBestTime={handleRecordSumpleteTime}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
       );
     }
-
     if (screen.mode === 'mathler') {
-      return (
-        <>
-          <MathlerPlayScreen
-            key={screen.sessionKey}
-            ratingBefore={ratingBefore}
-            eloBefore={eloBefore}
-            rangeId={state.preferences.rangeId}
-            soundEnabled={state.preferences.soundEnabled}
-            hapticsEnabled={state.preferences.hapticsEnabled}
-            showFirstTimeIntro={!dismissedSet.has('mathler')}
-            onDismissGuide={handleDismissGuide}
-            onFinish={handleFinishSession}
-            onExit={() => setScreen({ name: 'home' })}
-          />
-          {updateBanner}
-        </>
+      return wrapLazy(
+        <MathlerPlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          rangeId={state.preferences.rangeId}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('mathler')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
       );
     }
-
     if (screen.mode === 'balance') {
-      return (
-        <>
-          <BalancePlayScreen
-            key={screen.sessionKey}
-            ratingBefore={ratingBefore}
-            eloBefore={eloBefore}
-            durationSec={state.preferences.durationSec}
-            rangeId={state.preferences.rangeId}
-            inputMode={state.preferences.inputMode ?? 'standard'}
-            soundEnabled={state.preferences.soundEnabled}
-            hapticsEnabled={state.preferences.hapticsEnabled}
-            showFirstTimeIntro={!dismissedSet.has('balance')}
-            onDismissGuide={handleDismissGuide}
-            onFinish={handleFinishSession}
-            onExit={() => setScreen({ name: 'home' })}
-          />
-          {updateBanner}
-        </>
+      return wrapLazy(
+        <BalancePlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          durationSec={state.preferences.durationSec}
+          rangeId={state.preferences.rangeId}
+          inputMode={state.preferences.inputMode ?? 'standard'}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('balance')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
+      );
+    }
+    if (screen.mode === 'angles') {
+      return wrapLazy(
+        <AnglesPlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          durationSec={state.preferences.durationSec}
+          rangeId={state.preferences.rangeId}
+          inputMode={state.preferences.inputMode ?? 'standard'}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('angles')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
+      );
+    }
+    if (screen.mode === 'nback') {
+      return wrapLazy(
+        <NBackPlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          rangeId={state.preferences.rangeId}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('nback')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
+      );
+    }
+    if (screen.mode === 'raindrops') {
+      return wrapLazy(
+        <RaindropsPlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          rangeId={state.preferences.rangeId}
+          inputMode={state.preferences.inputMode ?? 'standard'}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('raindrops')}
+          onDismissGuide={handleDismissGuide}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
+      );
+    }
+    if (screen.mode === 'calcudoku') {
+      return wrapLazy(
+        <CalcudokuPlayScreen
+          key={screen.sessionKey}
+          ratingBefore={ratingBefore}
+          eloBefore={eloBefore}
+          rangeId={state.preferences.rangeId}
+          calcudokuBestTimes={state.calcudokuBestTimes}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={!dismissedSet.has('calcudoku')}
+          onDismissGuide={handleDismissGuide}
+          onRecordBestTime={handleRecordCalcudokuTime}
+          onFinish={handleFinishSession}
+          onExit={() => setScreen({ name: 'home' })}
+        />
       );
     }
 

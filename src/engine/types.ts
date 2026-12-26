@@ -12,7 +12,9 @@ export type MiniGameModeId = 'prime' | 'schulte' | 'flash';
 
 export type V6GameModeId = 'game24' | 'sumplete' | 'mathler' | 'balance';
 
-export type ModeId = GeneratorModeId | MiniGameModeId | V6GameModeId;
+export type V7GameModeId = 'angles' | 'nback' | 'raindrops' | 'calcudoku';
+
+export type ModeId = GeneratorModeId | MiniGameModeId | V6GameModeId | V7GameModeId;
 
 export type SessionModeId = ModeId | 'adaptive';
 
