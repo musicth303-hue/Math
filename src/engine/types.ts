@@ -1,6 +1,18 @@
-export type ModeId = 'arithmetic' | 'compare' | 'sequence' | 'operators';
+export type ModeId =
+  | 'arithmetic'
+  | 'compare'
+  | 'sequence'
+  | 'operators'
+  | 'estimation'
+  | 'algebra';
 
 export type InputType = 'number' | 'choice' | 'operator';
+
+export type VisualSpec =
+  | { kind: 'angle'; degrees: number; startDeg: number }
+  | { kind: 'bar'; percent: number }
+  | { kind: 'pie'; percent: number; startDeg: number }
+  | { kind: 'area'; ratio: number; labelA: string; labelB: string };
 
 export interface MathQuestion {
   id: string;
@@ -8,6 +20,7 @@ export interface MathQuestion {
   level: number;
   prompt: string;
   subPrompt?: string;
+  visual?: VisualSpec;
   inputType: InputType;
   options?: string[];
   answer: string;

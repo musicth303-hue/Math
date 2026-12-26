@@ -28,6 +28,8 @@ export const SLOW_THRESHOLD_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId
   ['compare', 4500],
   ['sequence', 8000],
   ['operators', 7000],
+  ['estimation', 4800],
+  ['algebra', 8500],
 ]);
 
 export const TARGET_SPEED_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, number>([
@@ -35,6 +37,8 @@ export const TARGET_SPEED_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, 
   ['compare', 3200],
   ['sequence', 5500],
   ['operators', 4800],
+  ['estimation', 3400],
+  ['algebra', 5800],
 ]);
 
 function normalizeAnswer(raw: string): string {

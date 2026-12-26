@@ -15,8 +15,10 @@ import {
   type MathQuestion,
   type ModeId,
 } from '../engine/types';
+import { EstimationVisual } from './EstimationVisual';
 import { GuideModal } from './GuideModal';
 import { NumericKeypad } from './NumericKeypad';
+import { ScratchpadDrawer } from './ScratchpadDrawer';
 import { SessionTimer } from './Timer';
 
 interface PlayScreenProps {
@@ -52,7 +54,12 @@ export function PlayScreen({
 
   const [introOpen, setIntroOpen] = useState(showFirstTimeIntro);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [scratchOpen, setScratchOpen] = useState(false);
   const [resetToken, setResetToken] = useState(0);
+
+  const handleCloseScratchpad = useCallback(() => {
+    setScratchOpen(false);
+  }, []);
 
   const [question, setQuestion] = useState<MathQuestion>(() =>
     generateQuestion(mode, pickQuestionLevel(rating, rangeId))
@@ -204,6 +211,27 @@ export function PlayScreen({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            onClick={() => setScratchOpen((v) => !v)}
+            aria-label="Mở hoặc đóng bảng nháp tay"
+            aria-pressed={scratchOpen}
+            className={`relative flex h-10 items-center justify-center rounded-xl px-2.5 text-xs font-semibold transition active:bg-[#1A2642] ${
+              scratchOpen
+                ? 'bg-[#2DD4BF]/20 text-[#2DD4BF]'
+                : question.level >= 30
+                  ? 'border border-[#FBBF24]/50 bg-[#131C31] text-[#FBBF24]'
+                  : 'bg-[#131C31] text-[#CBD5E1]'
+            }`}
+          >
+            Nháp
+            {!scratchOpen && question.level >= 30 && (
+              <span
+                aria-hidden="true"
+                className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#FBBF24]"
+              />
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setHelpOpen(true)}
             aria-label="Xem cách rèn đúng"
             className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#131C31] text-sm font-bold text-[#94A3B8] active:bg-[#1A2642] active:text-[#2DD4BF]"
@@ -262,9 +290,16 @@ export function PlayScreen({
             </div>
           ) : (
             <>
-              <p className="mt-3 text-3xl font-bold tracking-tight text-[#E2E8F0] tabular-nums sm:text-4xl">
+              <p
+                className={`mt-3 font-bold tracking-tight text-[#E2E8F0] tabular-nums ${
+                  question.visual
+                    ? 'text-lg sm:text-xl'
+                    : 'text-3xl sm:text-4xl'
+                }`}
+              >
                 {question.prompt}
               </p>
+              {question.visual && <EstimationVisual visual={question.visual} />}
               {question.subPrompt && (
                 <p className="mt-2 text-xs text-[#94A3B8]">{question.subPrompt}</p>
               )}
@@ -303,6 +338,12 @@ export function PlayScreen({
             </div>
           )}
         </div>
+
+        <ScratchpadDrawer
+          open={scratchOpen}
+          questionId={question.id}
+          onClose={handleCloseScratchpad}
+        />
       </main>
 
       {/* Bottom Input Area (Thumb-friendly) */}
@@ -323,25 +364,41 @@ export function PlayScreen({
             onSubmit={() => submitAnswer(inputValue)}
           />
         ) : question.inputType === 'choice' ? (
-          <div className="grid grid-cols-3 gap-2.5">
-            {(question.options ?? ['A', '=', 'B']).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                disabled={Boolean(feedback) || paused}
-                onClick={() => submitAnswer(opt)}
-                className={`min-h-[72px] rounded-2xl text-2xl font-bold transition active:scale-[0.96] disabled:opacity-60 ${
-                  opt === 'A'
-                    ? 'bg-[#131C31] text-[#2DD4BF]'
-                    : opt === 'B'
-                      ? 'bg-[#131C31] text-[#FBBF24]'
-                      : 'bg-[#131C31] text-[#E2E8F0]'
-                }`}
-              >
-                {opt}
-              </button>
-            ))}
-          </div>
+          question.options && question.options.length === 4 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {question.options.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={Boolean(feedback) || paused}
+                  onClick={() => submitAnswer(opt)}
+                  className="min-h-[64px] rounded-2xl bg-[#131C31] text-xl font-bold text-[#E2E8F0] tabular-nums transition active:scale-[0.97] active:bg-[#1A2642] disabled:opacity-60"
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2.5">
+              {(question.options ?? ['A', '=', 'B']).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={Boolean(feedback) || paused}
+                  onClick={() => submitAnswer(opt)}
+                  className={`min-h-[72px] rounded-2xl text-2xl font-bold transition active:scale-[0.96] disabled:opacity-60 ${
+                    opt === 'A'
+                      ? 'bg-[#131C31] text-[#2DD4BF]'
+                      : opt === 'B'
+                        ? 'bg-[#131C31] text-[#FBBF24]'
+                        : 'bg-[#131C31] text-[#E2E8F0]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          )
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
             {(question.options ?? []).map((opt) => (

@@ -1,6 +1,8 @@
 import type { MathQuestion, ModeId, QuestionGenerator } from '../types';
+import { algebraGenerator } from './algebra';
 import { arithmeticGenerator } from './arithmetic';
 import { compareGenerator } from './compare';
+import { estimationGenerator } from './estimation';
 import { operatorsGenerator } from './operators';
 import { sequenceGenerator } from './sequence';
 
@@ -12,6 +14,8 @@ export const GENERATOR_MAP: ReadonlyMap<ModeId, QuestionGenerator> = new Map<
   ['compare', compareGenerator],
   ['sequence', sequenceGenerator],
   ['operators', operatorsGenerator],
+  ['estimation', estimationGenerator],
+  ['algebra', algebraGenerator],
 ]);
 
 export function generateQuestion(

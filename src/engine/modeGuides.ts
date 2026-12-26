@@ -5,6 +5,8 @@ export const MODE_IDS: readonly ModeId[] = [
   'compare',
   'sequence',
   'operators',
+  'estimation',
+  'algebra',
 ];
 
 export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
@@ -19,7 +21,7 @@ export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
     ],
     avoidList: [
       'Vội bấm bừa làm gãy combo và mất độ chính xác.',
-      'Cố ép tràn bộ nhớ ở mức 30–40: hãy dùng giấy nháp hỗ trợ khi chuỗi phép tính quá dài.',
+      'Cố ép tràn bộ nhớ ở mức 30–40: hãy dùng giấy nháp hoặc bảng Nháp hỗ trợ khi chuỗi phép tính quá dài.',
     ],
     quickTip: '19 × 6 = 20 × 6 − 6 = 114; a mod m chỉ cần tìm bội của m gần nhất dưới a.',
   },
@@ -67,6 +69,36 @@ export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
       'Quên quy tắc nhân/chia làm trước cộng/trừ.',
     ],
     quickTip: 'Ước nhanh số lớn nhất tạo ra bởi ×: nếu vượt xa đích thì loại ngay.',
+  },
+  estimation: {
+    mode: 'estimation',
+    title: 'Ước lượng trực quan SVG',
+    shortDesc: 'Nhìn góc, thanh %, hình tròn, diện tích theo mốc chuẩn',
+    goal: 'Nhìn bằng mắt theo các mốc chuẩn (90°, 45°, 50%, 1/3, 1/4) để chọn nhanh đáp án gần đúng nhất trong 2–3 giây.',
+    doList: [
+      'So góc với góc vuông 90° hoặc góc bẹt 180° rồi chia đôi (45°, 135°).',
+      'So phần tô màu với mốc 1/2 (50%), 1/4 (25%) hoặc 1/3 (33%) để khoanh vùng ngay.',
+    ],
+    avoidList: [
+      'KHÔNG đo bằng thước hay ngồi tính chia lẻ chính xác trên màn hình.',
+      'Đừng nhìn chằm chằm một cạnh — hãy liếc toàn bộ hình để cảm nhận tỉ lệ.',
+    ],
+    quickTip: 'Thấy góc hơi hẹp hơn nửa vuông thì quanh 35°–40°; nhỉnh hơn nửa thanh là 55%–65%.',
+  },
+  algebra: {
+    mode: 'algebra',
+    title: 'Đại số & HSG Warm-up',
+    shortDesc: 'Vi-ét, hằng đẳng thức ngược, tận cùng aⁿ, rút gọn phân số',
+    goal: 'Nhận dạng khuôn quen (Vi-ét, hằng đẳng thức, chu kỳ chữ số tận cùng, ước chung) trước khi bung công thức.',
+    doList: [
+      'Với x² − Sx + P = 0: đọc thẳng tổng S = x₁+x₂ và tích P = x₁x₂, không giải nghiệm rời.',
+      'Với tận cùng aⁿ mod 10: chỉ giữ chữ số cuối của a và dùng chu kỳ 4 (hoặc 2 cho 4, 9).',
+    ],
+    avoidList: [
+      'KHÔNG bung công thức Δ hay nhân lũy thừa lớn khi có thể dùng cấu trúc gọn.',
+      'Đừng quên dấu âm ở hệ số b trong Vi-ét (tổng = −b/a).',
+    ],
+    quickTip: 'x₁² + x₂² = S² − 2P; tận cùng của aⁿ chỉ phụ thuộc vào n mod 4.',
   },
 };
 

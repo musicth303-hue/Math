@@ -21,13 +21,19 @@ Logic sinh câu hỏi, chấm điểm và lưu trữ được tách hoàn toàn 
 - `modeGuides.ts`: dữ liệu "Cách rèn đúng" (`title`, `goal`, `doList`, `avoidList`, `quickTip`) cho từng mode.
 - `generators/`: mỗi mode là 1 module thuần độc lập và đăng ký vào `GENERATOR_MAP` trong `generators/index.ts`.
   - Đợt 1 gồm: `arithmetic.ts`, `compare.ts`, `sequence.ts`, `operators.ts`.
-  - Khi thêm mode mới (Đợt 2/3): tạo generator mới, đăng ký vào `GENERATOR_MAP`, bổ sung hướng dẫn vào `modeGuides.ts`, thêm unit test trước (TDD).
+  - Đợt 2 gồm: `estimation.ts` (ước lượng trực quan SVG) và `algebra.ts` (Vi-ét, hằng đẳng thức ngược, tận cùng `a^n mod 10`, rút gọn phân số).
+  - Khi thêm mode mới (Đợt 3+): tạo generator mới, đăng ký vào `GENERATOR_MAP`, bổ sung hướng dẫn vào `modeGuides.ts`, thêm unit test trước (TDD).
 - `sessionEngine.ts`: kiểm tra đáp án, tính điểm, combo, thời gian phản xạ TB (`ms/câu`), tăng/giảm Rating động 0–40.
-- `storage.ts`: lưu `localStorage` với `schemaVersion: 1`, bọc `try/catch`, giới hạn lịch sử 20 phiên, hỗ trợ `exportStateJson` / `importStateJson` tương thích ngược.
+- `storage.ts`: lưu `localStorage` với `schemaVersion: 1`, bọc `try/catch`, giới hạn lịch sử 20 phiên, tích lũy `modeStats` (tương thích ngược bằng cách backfill từ `history` nếu save cũ thiếu trường), hỗ trợ `exportStateJson` / `importStateJson`.
 
 ## Quy tắc giao diện & PWA bắt buộc
 1. **Bàn phím số tự dựng trong app**: mọi câu hỏi `inputType: 'number'` BẮT BUỘC dùng `src/components/NumericKeypad.tsx` (nút `>= 48px`, `touch-action: manipulation`). KHÔNG dùng `<input>` native để tránh bàn phím hệ thống Android bật lên che đề.
-2. **Không tạo `sw.js` ở Đợt 1**: Đợt 1 chỉ có `public/manifest.webmanifest` và `public/icon.svg` để tránh kẹt cache khi còn phát triển nhanh. Chỉ thêm Service Worker chuẩn (có version cache + chiến lược cập nhật rõ) từ Đợt 2.
-3. **Hướng dẫn luyện đúng**: giữ luồng mở `?` ở cả Trang chủ lẫn Màn chơi (mở `?` trong lúc chơi phải tạm dừng đồng hồ và không cộng thời gian tạm dừng vào `responseMs`).
-4. **Màu sắc & số học**: nền `#0B1120`, card `#131C31`, chữ `#E2E8F0`, nhấn xanh ngọc `#2DD4BF`, combo/cảnh báo `#FBBF24`, sai `#FB7185`; luôn dùng `tabular-nums` cho đồng hồ và biểu thức số.
-5. **TDD cho engine**: mọi thay đổi ở `src/engine/` phải có unit test fail trước rồi mới viết code pass. Đảm bảo đáp án nguyên sạch, `compare` không trùng vế, `operators` có nghiệm duy nhất trong 4 lựa chọn (kể cả khi chia trung gian ra phân số).
+2. **Service Worker offline chuẩn (`public/sw.js` + `src/swUpdate.ts`)**:
+   - Đăng ký `./sw.js` với `scope: './'` và `updateViaCache: 'none'`.
+   - KHÔNG tự gọi `self.skipWaiting()` trong `install` để tránh cướp phiên đang chơi.
+   - Lắng nghe `updatefound` và `registration.waiting`, hiển thị banner `"Có bản mới — Cập nhật"`. Khi bấm cập nhật: flush `saveState` -> gửi `{ type: 'SKIP_WAITING' }` -> reload đúng 1 lần khi `controllerchange` (có cờ `refreshing`).
+   - Đổi `CACHE_VERSION` mỗi khi thay đổi chiến lược cache hoặc asset precache; luôn dùng đường dẫn tương đối (`./`) cho GitHub Pages subpath.
+3. **Bảng Nháp Tay (`ScratchpadDrawer.tsx`)**: tách state vẽ nét riêng (`scratchpadState.ts`), dùng Pointer Events (`touch-none`), hỗ trợ Hoàn tác / Xóa hết / công tắc giữ hoặc tự xóa khi đổi câu, gợi ý tinh tế nút `Nháp` khi `question.level >= 30`. KHÔNG để thao tác vẽ re-render `Timer` hoặc đề.
+4. **Hướng dẫn luyện đúng**: giữ luồng mở `?` ở cả Trang chủ lẫn Màn chơi (mở `?` trong lúc chơi phải tạm dừng đồng hồ và không cộng thời gian tạm dừng vào `responseMs`).
+5. **Màu sắc & số học**: nền `#0B1120`, card `#131C31`, chữ `#E2E8F0`, nhấn xanh ngọc `#2DD4BF`, combo/cảnh báo `#FBBF24`, sai `#FB7185`; luôn dùng `tabular-nums` cho đồng hồ và biểu thức số.
+6. **TDD cho engine**: mọi thay đổi ở `src/engine/` phải có unit test fail trước rồi mới viết code pass. Đảm bảo đáp án nguyên sạch, `compare` không trùng vế, `operators` có nghiệm duy nhất trong 4 lựa chọn (kể cả khi chia trung gian ra phân số), `estimation` trả `visual` thuần dữ liệu (render SVG an toàn trong React).

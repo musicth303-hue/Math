@@ -55,10 +55,17 @@ describe('rng helpers', () => {
 });
 
 describe('plugin generators registry', () => {
-  const modes: ModeId[] = ['arithmetic', 'compare', 'sequence', 'operators'];
+  const modes: ModeId[] = [
+    'arithmetic',
+    'compare',
+    'sequence',
+    'operators',
+    'estimation',
+    'algebra',
+  ];
 
-  it('registers all 4 wave-1 generators in a Map', () => {
-    expect(GENERATOR_MAP.size).toBe(4);
+  it('registers all 6 wave-1 & wave-2 generators in a Map', () => {
+    expect(GENERATOR_MAP.size).toBe(6);
     for (const mode of modes) {
       expect(GENERATOR_MAP.has(mode)).toBe(true);
     }

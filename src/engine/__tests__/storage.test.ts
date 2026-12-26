@@ -24,8 +24,15 @@ function createMemoryStorage(): StorageAdapter {
 }
 
 describe('modeGuides', () => {
-  it('provides complete training guides for all 4 wave-1 modes', () => {
-    expect(MODE_IDS).toEqual(['arithmetic', 'compare', 'sequence', 'operators']);
+  it('provides complete training guides for all 6 wave-1 & wave-2 modes', () => {
+    expect(MODE_IDS).toEqual([
+      'arithmetic',
+      'compare',
+      'sequence',
+      'operators',
+      'estimation',
+      'algebra',
+    ]);
     for (const mode of MODE_IDS) {
       const guide = MODE_GUIDE_MAP.get(mode);
       expect(guide).toBeDefined();

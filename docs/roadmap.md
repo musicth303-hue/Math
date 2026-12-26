@@ -15,12 +15,12 @@
 - [x] PWA Đợt 1: `public/manifest.webmanifest` + `public/icon.svg` (chưa tạo `sw.js`).
 - [x] Unit test TDD cho generators, `sessionEngine`, `modeGuides`, `storage` và tài liệu `AGENTS.md`.
 
-## Đợt 2 — Mở rộng chuyên sâu & Offline chuẩn
-- [ ] Chế độ **Ước lượng trực quan bằng SVG** (góc, tỉ lệ thanh/hình tròn, tọa độ nhanh trên trục số).
-- [ ] Chế độ **Đại số / Vi-ét / Đồng dư nâng cao** (tổng-tích nghiệm, chia dư lũy thừa nhỏ, rút gọn biểu thức).
-- [ ] **Bảng Nháp Tay (Scratchpad Canvas)** bật/tắt gọn trong màn chơi cho mức 30–40.
-- [ ] **Heatmap tốc độ & thống kê lỗi** theo từng dạng câu/vùng độ khó từ lịch sử phiên.
-- [ ] **`sw.js` chuẩn (Service Worker)** có cache versioning và nút cập nhật phiên bản mới an toàn, không kẹt cache.
+## Đợt 2 — Mở rộng chuyên sâu & Offline chuẩn (Hoàn thành)
+- [x] Chế độ **Ước lượng trực quan bằng SVG** (`estimation.ts` + `EstimationVisual.tsx`: góc, thanh tỉ lệ/phần trăm, hình tròn chia phần, diện tích tương đối).
+- [x] Chế độ **Đại số & HSG Warm-up** (`algebra.ts`: Vi-ét bậc 2 gọn, hằng đẳng thức ngược, chữ số tận cùng `aⁿ mod 10`, rút gọn phân số nhanh).
+- [x] **Bảng Nháp Tay (Scratchpad Canvas)** (`ScratchpadDrawer.tsx` + `scratchpadState.ts`) bật/tắt gọn trong màn chơi, gợi ý tinh tế khi `level >= 30`, hỗ trợ Hoàn tác / Xóa hết / giữ hoặc xóa khi đổi câu.
+- [x] **Thống kê nhanh tốc độ & độ chính xác** theo từng mode (`modeStats` tương thích ngược `schemaVersion: 1`, backfill từ `history` cũ) hiển thị trên Trang chủ & ngăn `Thống kê`.
+- [x] **`sw.js` chuẩn (Service Worker)** có `CACHE_VERSION`, `updateViaCache: 'none'`, KHÔNG tự `skipWaiting()`, banner `"Có bản mới — Cập nhật"` flush save trước khi reload đúng 1 lần.
 
 ## Đợt 3 — Cá nhân hóa & Tự động triển khai
 - [ ] **Adaptive Workout**: bài tập hỗn hợp 5–10 phút tự động xen kẽ điểm yếu theo Rating từng mode.

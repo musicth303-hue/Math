@@ -21,10 +21,18 @@ export interface SessionRecord {
   ratingAfter: number;
 }
 
+export interface ModeStat {
+  sessions: number;
+  totalCount: number;
+  correctCount: number;
+  totalResponseMs: number;
+}
+
 export interface PersistedState {
   schemaVersion: 1;
   ratings: Record<ModeId, number>;
   bestScores: Record<ModeId, number>;
+  modeStats: Record<ModeId, ModeStat>;
   history: SessionRecord[];
   dismissedGuides: ModeId[];
   preferences: {
@@ -47,6 +55,15 @@ const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
   '31-40',
 ]);
 
+function createEmptyModeStat(): ModeStat {
+  return {
+    sessions: 0,
+    totalCount: 0,
+    correctCount: 0,
+    totalResponseMs: 0,
+  };
+}
+
 function getDefaultAdapter(): StorageAdapter | null {
   try {
     if (typeof globalThis !== 'undefined' && globalThis.localStorage) {
@@ -66,12 +83,24 @@ export function createDefaultState(): PersistedState {
       compare: DEFAULT_RATING,
       sequence: DEFAULT_RATING,
       operators: DEFAULT_RATING,
+      estimation: DEFAULT_RATING,
+      algebra: DEFAULT_RATING,
     },
     bestScores: {
       arithmetic: 0,
       compare: 0,
       sequence: 0,
       operators: 0,
+      estimation: 0,
+      algebra: 0,
+    },
+    modeStats: {
+      arithmetic: createEmptyModeStat(),
+      compare: createEmptyModeStat(),
+      sequence: createEmptyModeStat(),
+      operators: createEmptyModeStat(),
+      estimation: createEmptyModeStat(),
+      algebra: createEmptyModeStat(),
     },
     history: [],
     dismissedGuides: [],
@@ -84,6 +113,31 @@ export function createDefaultState(): PersistedState {
 
 function sanitizeNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function backfillModeStatsFromHistory(
+  history: SessionRecord[],
+  baseStats: Record<ModeId, ModeStat>
+): Record<ModeId, ModeStat> {
+  const stats: Record<ModeId, ModeStat> = {
+    arithmetic: { ...baseStats.arithmetic },
+    compare: { ...baseStats.compare },
+    sequence: { ...baseStats.sequence },
+    operators: { ...baseStats.operators },
+    estimation: { ...baseStats.estimation },
+    algebra: { ...baseStats.algebra },
+  };
+
+  for (const rec of history) {
+    if (rec.totalCount <= 0) continue;
+    const entry = stats[rec.mode];
+    entry.sessions += 1;
+    entry.totalCount += rec.totalCount;
+    entry.correctCount += Math.min(rec.totalCount, Math.max(0, rec.correctCount));
+    entry.totalResponseMs += Math.max(0, rec.avgResponseMs) * rec.totalCount;
+  }
+
+  return stats;
 }
 
 function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
@@ -132,6 +186,39 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     }
   }
 
+  let modeStats: Record<ModeId, ModeStat>;
+  if (obj.modeStats && typeof obj.modeStats === 'object') {
+    const ms = obj.modeStats as Record<string, unknown>;
+    modeStats = {
+      arithmetic: createEmptyModeStat(),
+      compare: createEmptyModeStat(),
+      sequence: createEmptyModeStat(),
+      operators: createEmptyModeStat(),
+      estimation: createEmptyModeStat(),
+      algebra: createEmptyModeStat(),
+    };
+    for (const mode of MODE_IDS) {
+      const rawEntry = ms[mode];
+      const fallback = base.modeStats[mode] ?? createEmptyModeStat();
+      if (rawEntry && typeof rawEntry === 'object') {
+        const e = rawEntry as Record<string, unknown>;
+        modeStats[mode] = {
+          sessions: Math.max(0, Math.round(sanitizeNumber(e.sessions, fallback.sessions))),
+          totalCount: Math.max(0, Math.round(sanitizeNumber(e.totalCount, fallback.totalCount))),
+          correctCount: Math.max(0, Math.round(sanitizeNumber(e.correctCount, fallback.correctCount))),
+          totalResponseMs: Math.max(
+            0,
+            Math.round(sanitizeNumber(e.totalResponseMs, fallback.totalResponseMs))
+          ),
+        };
+      } else {
+        modeStats[mode] = { ...fallback };
+      }
+    }
+  } else {
+    modeStats = backfillModeStatsFromHistory(history, base.modeStats);
+  }
+
   const dismissedSet = new Set<ModeId>();
   if (Array.isArray(obj.dismissedGuides)) {
     for (const mode of obj.dismissedGuides) {
@@ -156,6 +243,7 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     schemaVersion: SCHEMA_VERSION,
     ratings,
     bestScores,
+    modeStats,
     history,
     dismissedGuides: Array.from(dismissedSet),
     preferences,
@@ -188,6 +276,19 @@ export function saveState(state: PersistedState, adapter?: StorageAdapter): bool
 
 export function recordSession(state: PersistedState, record: SessionRecord): PersistedState {
   const nextBest = Math.max(state.bestScores[record.mode] ?? 0, record.score);
+  const prevStat = state.modeStats[record.mode] ?? createEmptyModeStat();
+  const nextStat: ModeStat =
+    record.totalCount > 0
+      ? {
+          sessions: prevStat.sessions + 1,
+          totalCount: prevStat.totalCount + record.totalCount,
+          correctCount:
+            prevStat.correctCount + Math.min(record.totalCount, Math.max(0, record.correctCount)),
+          totalResponseMs:
+            prevStat.totalResponseMs + Math.max(0, record.avgResponseMs) * record.totalCount,
+        }
+      : prevStat;
+
   return {
     ...state,
     ratings: {
@@ -198,7 +299,37 @@ export function recordSession(state: PersistedState, record: SessionRecord): Per
       ...state.bestScores,
       [record.mode]: nextBest,
     },
+    modeStats: {
+      ...state.modeStats,
+      [record.mode]: nextStat,
+    },
     history: [record, ...state.history].slice(0, MAX_HISTORY),
+  };
+}
+
+export function getModeSummaryStats(
+  state: PersistedState,
+  mode: ModeId
+): {
+  sessions: number;
+  totalCount: number;
+  accuracy: number | null;
+  avgResponseMs: number | null;
+} {
+  const stat = state.modeStats[mode];
+  if (!stat || stat.totalCount <= 0) {
+    return {
+      sessions: stat?.sessions ?? 0,
+      totalCount: 0,
+      accuracy: null,
+      avgResponseMs: null,
+    };
+  }
+  return {
+    sessions: stat.sessions,
+    totalCount: stat.totalCount,
+    accuracy: Math.round((stat.correctCount / stat.totalCount) * 100),
+    avgResponseMs: Math.round(stat.totalResponseMs / stat.totalCount),
   };
 }
 

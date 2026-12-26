@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { MODE_GUIDE_MAP, MODE_IDS } from '../engine/modeGuides';
+import { TARGET_SPEED_MS_MAP } from '../engine/sessionEngine';
 import {
   exportStateJson,
+  getModeSummaryStats,
   getOverallRating,
   importStateJson,
   type PersistedState,
@@ -37,6 +39,7 @@ export function HomeScreen({
   onImportState,
 }: HomeScreenProps) {
   const [guideMode, setGuideMode] = useState<ModeId | null>(null);
+  const [showStats, setShowStats] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [backupText, setBackupText] = useState('');
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -77,16 +80,33 @@ export function HomeScreen({
             Phòng tập phản xạ tính nhẩm & tư duy nhanh
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setShowBackup((v) => !v);
-            setBackupMsg(null);
-          }}
-          className="rounded-xl border border-white/10 bg-[#131C31] px-3 py-2 text-xs font-medium text-[#CBD5E1] active:bg-[#1A2642]"
-        >
-          Sao lưu
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setShowStats((v) => !v);
+              setShowBackup(false);
+            }}
+            className={`rounded-xl border px-3 py-2 text-xs font-medium active:bg-[#1A2642] ${
+              showStats
+                ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/15 text-[#2DD4BF]'
+                : 'border-white/10 bg-[#131C31] text-[#CBD5E1]'
+            }`}
+          >
+            Thống kê
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowBackup((v) => !v);
+              setShowStats(false);
+              setBackupMsg(null);
+            }}
+            className="rounded-xl border border-white/10 bg-[#131C31] px-3 py-2 text-xs font-medium text-[#CBD5E1] active:bg-[#1A2642]"
+          >
+            Sao lưu
+          </button>
+        </div>
       </header>
 
       <section className="rounded-2xl border border-white/5 bg-[#131C31] p-4 shadow-sm">
@@ -170,12 +190,84 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* 4 Mode Cards */}
+      {/* Optional Compact Stats Panel */}
+      {showStats && (
+        <section className="animate-mr-pop rounded-2xl border border-white/10 bg-[#131C31] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#E2E8F0]">
+              Tốc độ &amp; Độ chính xác theo mode
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowStats(false)}
+              className="text-xs text-[#94A3B8]"
+            >
+              Đóng
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] text-[#94A3B8]">
+            So với tốc độ mục tiêu để nhận biết dạng toán còn chậm hoặc dễ sai.
+          </p>
+          <div className="mt-3 space-y-2">
+            {MODE_IDS.map((mode) => {
+              const guide = MODE_GUIDE_MAP.get(mode)!;
+              const stat = getModeSummaryStats(state, mode);
+              const targetMs = TARGET_SPEED_MS_MAP.get(mode) ?? 4500;
+              const isSlow = stat.avgResponseMs !== null && stat.avgResponseMs > targetMs * 1.15;
+              const isWeakAcc = stat.accuracy !== null && stat.accuracy < 75;
+              return (
+                <div
+                  key={mode}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[#0B1120] px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[#E2E8F0]">{guide.title}</p>
+                    <p className="text-[11px] text-[#64748B] tabular-nums">
+                      {stat.sessions > 0
+                        ? `${stat.sessions} phiên · ${stat.totalCount} câu`
+                        : 'Chưa có dữ liệu'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                        stat.accuracy === null
+                          ? 'text-[#64748B]'
+                          : isWeakAcc
+                            ? 'bg-[#FB7185]/15 text-[#FB7185]'
+                            : 'bg-[#2DD4BF]/15 text-[#2DD4BF]'
+                      }`}
+                    >
+                      {stat.accuracy === null ? '—' : `${stat.accuracy}%`}
+                    </span>
+                    <span
+                      className={`min-w-[54px] text-right text-[11px] font-medium ${
+                        stat.avgResponseMs === null
+                          ? 'text-[#64748B]'
+                          : isSlow
+                            ? 'text-[#FBBF24]'
+                            : 'text-[#CBD5E1]'
+                      }`}
+                    >
+                      {stat.avgResponseMs === null
+                        ? '—'
+                        : `${(stat.avgResponseMs / 1000).toFixed(1)}s/c`}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 6 Mode Cards */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {MODE_IDS.map((mode) => {
           const guide = MODE_GUIDE_MAP.get(mode)!;
           const level = state.ratings[mode];
           const best = state.bestScores[mode];
+          const stat = getModeSummaryStats(state, mode);
           return (
             <article
               key={mode}
@@ -187,7 +279,7 @@ export function HomeScreen({
                   onClick={() => onSelectMode(mode)}
                   className="flex-1 text-left"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-[#0B1120] px-2 py-0.5 text-[11px] font-semibold text-[#2DD4BF] tabular-nums">
                       Lv.{level}/40
                     </span>
@@ -203,6 +295,14 @@ export function HomeScreen({
                   <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
                     {guide.shortDesc}
                   </p>
+                  {stat.accuracy !== null && stat.avgResponseMs !== null && (
+                    <p className="mt-1.5 text-[11px] font-medium text-[#CBD5E1] tabular-nums">
+                      Đúng <span className="text-[#2DD4BF]">{stat.accuracy}%</span> ·{' '}
+                      <span className="text-[#94A3B8]">
+                        {stat.avgResponseMs}ms/câu
+                      </span>
+                    </p>
+                  )}
                 </button>
 
                 <button
