@@ -105,3 +105,24 @@ export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
 export const MODE_GUIDE_MAP: ReadonlyMap<ModeId, ModeGuide> = new Map(
   MODE_IDS.map((mode) => [mode, MODE_GUIDES[mode]])
 );
+
+export const ADAPTIVE_GUIDE: ModeGuide = {
+  mode: 'adaptive',
+  title: 'Luyện Thích Ứng',
+  shortDesc: 'Tự ghép bài ưu tiên 2 dạng toán bạn đang yếu hoặc chậm nhất',
+  goal: 'Dồn ~60% câu hỏi vào tối đa 2 mode có độ chính xác thấp nhất hoặc tốc độ chậm hơn mục tiêu, 40% còn lại xoay vòng các mode khác để giữ phản xạ cân bằng.',
+  doList: [
+    'Đổi nhanh nhịp tư duy theo nhãn dạng toán hiển thị ở đầu mỗi câu.',
+    'Ưu tiên chính xác trước ở 2 mode yếu, sau đó mới đẩy tốc độ.',
+  ],
+  avoidList: [
+    'Bỏ cuộc khi gặp liên tiếp câu thuộc dạng bạn còn ngại.',
+    'Dùng cùng một cách tính cho mọi mode — nhớ quy tắc ước lượng của So sánh và Ước lượng SVG.',
+  ],
+  quickTip: 'Chưa có lịch sử sẽ tự trộn đều cả 6 mode. Sau vài phiên, bài tập sẽ bám sát điểm yếu của riêng bạn.',
+};
+
+export function getSessionGuide(mode: ModeId | 'adaptive'): ModeGuide {
+  if (mode === 'adaptive') return ADAPTIVE_GUIDE;
+  return MODE_GUIDE_MAP.get(mode)!;
+}

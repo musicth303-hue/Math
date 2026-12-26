@@ -1,34 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { generateQuestion } from '../engine/generators';
-import { MODE_GUIDE_MAP } from '../engine/modeGuides';
+import { getSessionGuide } from '../engine/modeGuides';
 import { randInt } from '../engine/rng';
 import {
   calculateQuestionScore,
   checkAnswer,
+  selectAdaptiveMode,
   summarizeSession,
   type QuestionAttempt,
   type SessionSummary,
 } from '../engine/sessionEngine';
+import type { ModeStat } from '../engine/storage';
 import {
   LEVEL_RANGE_MAP,
   type LevelRange,
   type MathQuestion,
   type ModeId,
+  type SessionModeId,
 } from '../engine/types';
+import { playCorrect, playTap, playWrong } from '../utils/feedback';
 import { EstimationVisual } from './EstimationVisual';
 import { GuideModal } from './GuideModal';
+import { ModeIcon, getModeAccent } from './ModeIcon';
 import { NumericKeypad } from './NumericKeypad';
 import { ScratchpadDrawer } from './ScratchpadDrawer';
 import { SessionTimer } from './Timer';
 
 interface PlayScreenProps {
-  mode: ModeId;
-  rating: number;
+  mode: SessionModeId;
+  ratings: Record<ModeId, number>;
+  modeStats: Record<ModeId, ModeStat>;
+  ratingBefore: number;
   durationSec: number | null;
   rangeId: LevelRange['id'];
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
   showFirstTimeIntro: boolean;
   onDismissGuide: (mode: ModeId) => void;
-  onFinish: (summary: SessionSummary) => void;
+  onFinish: (summary: SessionSummary, attempts: QuestionAttempt[]) => void;
   onExit: () => void;
 }
 
@@ -40,33 +49,46 @@ function pickQuestionLevel(rating: number, rangeId: LevelRange['id']): number {
   return Math.max(0, Math.min(40, rating + randInt(-2, 2)));
 }
 
+function makeNextQuestion(
+  sessionMode: SessionModeId,
+  ratings: Record<ModeId, number>,
+  modeStats: Record<ModeId, ModeStat>,
+  rangeId: LevelRange['id']
+): MathQuestion {
+  const targetMode: ModeId =
+    sessionMode === 'adaptive' ? selectAdaptiveMode(modeStats, ratings) : sessionMode;
+  const level = pickQuestionLevel(ratings[targetMode], rangeId);
+  return generateQuestion(targetMode, level);
+}
+
 export function PlayScreen({
   mode,
-  rating,
+  ratings,
+  modeStats,
+  ratingBefore,
   durationSec,
   rangeId,
+  soundEnabled,
+  hapticsEnabled,
   showFirstTimeIntro,
   onDismissGuide,
   onFinish,
   onExit,
 }: PlayScreenProps) {
-  const guide = useMemo(() => MODE_GUIDE_MAP.get(mode)!, [mode]);
+  const sessionGuide = useMemo(() => getSessionGuide(mode), [mode]);
 
-  const [introOpen, setIntroOpen] = useState(showFirstTimeIntro);
+  const [introOpen, setIntroOpen] = useState(mode !== 'adaptive' && showFirstTimeIntro);
   const [helpOpen, setHelpOpen] = useState(false);
   const [scratchOpen, setScratchOpen] = useState(false);
   const [resetToken, setResetToken] = useState(0);
 
-  const handleCloseScratchpad = useCallback(() => {
-    setScratchOpen(false);
-  }, []);
-
   const [question, setQuestion] = useState<MathQuestion>(() =>
-    generateQuestion(mode, pickQuestionLevel(rating, rangeId))
+    makeNextQuestion(mode, ratings, modeStats, rangeId)
   );
   const [inputValue, setInputValue] = useState('');
   const [combo, setCombo] = useState(0);
   const [score, setScore] = useState(0);
+  const [scorePop, setScorePop] = useState<{ id: number; gained: number } | null>(null);
   const [feedback, setFeedback] = useState<{
     correct: boolean;
     userAnswer: string;
@@ -78,8 +100,19 @@ export function PlayScreen({
   const pausedAtRef = useRef<number | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
   const finishedRef = useRef(false);
+  const scorePopSeqRef = useRef(0);
 
   const paused = introOpen || helpOpen;
+  const activeAccent = getModeAccent(question.mode);
+  const activeGuide = getSessionGuide(mode === 'adaptive' ? question.mode : mode);
+
+  const handleCloseScratchpad = useCallback(() => {
+    setScratchOpen(false);
+  }, []);
+
+  const handleKeypadTap = useCallback(() => {
+    playTap(soundEnabled, hapticsEnabled);
+  }, [soundEnabled, hapticsEnabled]);
 
   // Preserve response time accurately across guide pauses
   useEffect(() => {
@@ -110,12 +143,12 @@ export function PlayScreen({
     }
     const summary = summarizeSession({
       mode,
-      ratingBefore: rating,
+      ratingBefore,
       durationSec,
       attempts: attemptsRef.current,
     });
-    onFinish(summary);
-  }, [mode, rating, durationSec, onFinish]);
+    onFinish(summary, attemptsRef.current);
+  }, [mode, ratingBefore, durationSec, onFinish]);
 
   const nextQuestion = useCallback(() => {
     if (advanceTimerRef.current !== null) {
@@ -124,9 +157,9 @@ export function PlayScreen({
     }
     setFeedback(null);
     setInputValue('');
-    setQuestion(generateQuestion(mode, pickQuestionLevel(rating, rangeId)));
+    setQuestion(makeNextQuestion(mode, ratings, modeStats, rangeId));
     questionStartRef.current = performance.now();
-  }, [mode, rating, rangeId]);
+  }, [mode, ratings, modeStats, rangeId]);
 
   const submitAnswer = useCallback(
     (answerRaw: string) => {
@@ -158,16 +191,21 @@ export function PlayScreen({
       });
 
       if (correct) {
+        playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+        scorePopSeqRef.current += 1;
+        setScorePop({ id: scorePopSeqRef.current, gained });
         advanceTimerRef.current = window.setTimeout(() => {
           nextQuestion();
-        }, 280);
+        }, 310);
+      } else {
+        playWrong(soundEnabled, hapticsEnabled);
       }
     },
-    [feedback, paused, question, combo, nextQuestion]
+    [feedback, paused, question, combo, soundEnabled, hapticsEnabled, nextQuestion]
   );
 
   const handleIntroClose = (dontShowAgain?: boolean) => {
-    if (dontShowAgain) {
+    if (dontShowAgain && mode !== 'adaptive') {
       onDismissGuide(mode);
     }
     setIntroOpen(false);
@@ -189,21 +227,30 @@ export function PlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát về trang chủ"
-          className="flex h-10 items-center justify-center rounded-xl bg-[#131C31] px-3 text-sm font-medium text-[#CBD5E1] active:bg-[#1A2642]"
+          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
         >
           ← Thoát
         </button>
 
         <div className="flex items-center gap-1.5">
-          <span className="rounded-lg bg-[#131C31] px-2.5 py-1 text-xs font-semibold text-[#2DD4BF] tabular-nums">
+          <span
+            className="rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+            style={{ backgroundColor: activeAccent.softBg, color: activeAccent.hex }}
+          >
             Lv.{question.level}
           </span>
           {combo >= 2 && (
-            <span className="rounded-lg bg-[#FBBF24]/15 px-2.5 py-1 text-xs font-bold text-[#FBBF24] tabular-nums">
+            <span
+              className={`rounded-lg px-2 py-1 text-xs font-extrabold tabular-nums ${
+                combo >= 3
+                  ? 'animate-mr-combo border border-[#FBBF24]/50 bg-[#FBBF24]/20 text-[#FBBF24]'
+                  : 'bg-[#FBBF24]/15 text-[#FBBF24]'
+              }`}
+            >
               {combo}×
             </span>
           )}
-          <span className="rounded-lg bg-[#131C31] px-2.5 py-1 text-xs font-bold text-[#E2E8F0] tabular-nums">
+          <span className="mr-glass-soft rounded-lg px-2.5 py-1 text-xs font-bold text-[#F1F5F9] tabular-nums">
             {score}
           </span>
         </div>
@@ -214,12 +261,12 @@ export function PlayScreen({
             onClick={() => setScratchOpen((v) => !v)}
             aria-label="Mở hoặc đóng bảng nháp tay"
             aria-pressed={scratchOpen}
-            className={`relative flex h-10 items-center justify-center rounded-xl px-2.5 text-xs font-semibold transition active:bg-[#1A2642] ${
+            className={`relative flex h-10 items-center justify-center rounded-xl border px-2.5 text-xs font-semibold transition active:scale-95 ${
               scratchOpen
-                ? 'bg-[#2DD4BF]/20 text-[#2DD4BF]'
+                ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/20 text-[#2DD4BF]'
                 : question.level >= 30
-                  ? 'border border-[#FBBF24]/50 bg-[#131C31] text-[#FBBF24]'
-                  : 'bg-[#131C31] text-[#CBD5E1]'
+                  ? 'border-[#FBBF24]/50 bg-[#11192C]/85 text-[#FBBF24]'
+                  : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
             }`}
           >
             Nháp
@@ -234,14 +281,14 @@ export function PlayScreen({
             type="button"
             onClick={() => setHelpOpen(true)}
             aria-label="Xem cách rèn đúng"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#131C31] text-sm font-bold text-[#94A3B8] active:bg-[#1A2642] active:text-[#2DD4BF]"
+            className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95 active:text-[#2DD4BF]"
           >
             ?
           </button>
           <button
             type="button"
             onClick={finishSession}
-            className="flex h-10 items-center justify-center rounded-xl bg-[#131C31] px-2.5 text-xs font-semibold text-[#2DD4BF] active:bg-[#1A2642]"
+            className="flex h-10 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#2DD4BF]/15 px-2.5 text-xs font-bold text-[#2DD4BF] active:scale-95"
           >
             Xong
           </button>
@@ -258,32 +305,61 @@ export function PlayScreen({
         />
       </div>
 
-      {/* Prompt Card */}
-      <main className="flex flex-1 flex-col justify-center py-4">
+      {/* Question Stage */}
+      <main className="relative flex flex-1 flex-col justify-center py-4">
+        {scorePop && (
+          <div
+            key={scorePop.id}
+            aria-hidden="true"
+            className="animate-mr-float-up pointer-events-none absolute top-5 left-1/2 z-20 rounded-full border border-[#34D399]/50 bg-[#080E1A]/90 px-3 py-0.5 text-sm font-extrabold text-[#34D399] tabular-nums shadow-lg"
+          >
+            +{scorePop.gained}
+          </div>
+        )}
+
         <div
           key={question.id}
-          className={`animate-mr-pop rounded-2xl border p-5 text-center transition-colors ${
+          style={{
+            borderColor: feedback
+              ? feedback.correct
+                ? 'rgba(52, 211, 153, 0.65)'
+                : 'rgba(251, 113, 133, 0.65)'
+              : activeAccent.border,
+          }}
+          className={`mr-glass animate-mr-pop relative overflow-hidden rounded-3xl p-5 text-center transition-colors ${
             feedback
               ? feedback.correct
-                ? 'border-[#2DD4BF]/60 bg-[#2DD4BF]/10'
-                : 'animate-mr-shake border-[#FB7185]/60 bg-[#FB7185]/10'
-              : 'border-white/5 bg-[#131C31]'
+                ? 'bg-[#34D399]/10'
+                : 'animate-mr-shake bg-[#FB7185]/10'
+              : ''
           }`}
         >
-          <p className="text-xs font-medium text-[#94A3B8]">{guide.title}</p>
+          {/* Top Accent Strip */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-[3px]"
+            style={{ backgroundColor: activeAccent.hex }}
+          />
+
+          <div className="flex items-center justify-center gap-1.5">
+            <ModeIcon mode={question.mode} className="h-4 w-4" />
+            <p className="text-xs font-semibold" style={{ color: activeAccent.hex }}>
+              {mode === 'adaptive' ? `Thích ứng · ${activeAccent.shortTitle}` : activeGuide.title}
+            </p>
+          </div>
 
           {compareParts ? (
             <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-              <div className="rounded-xl bg-[#0B1120] px-2 py-4">
-                <p className="text-[11px] font-semibold text-[#2DD4BF]">A</p>
-                <p className="mt-1 text-xl font-bold text-[#E2E8F0] tabular-nums sm:text-2xl">
+              <div className="rounded-2xl border border-white/5 bg-[#080E1A]/80 px-2 py-4">
+                <p className="text-[11px] font-bold text-[#22D3EE]">A</p>
+                <p className="mt-1 text-xl font-extrabold text-[#F1F5F9] tabular-nums sm:text-2xl">
                   {compareParts[0]}
                 </p>
               </div>
               <span className="text-sm font-bold text-[#64748B]">vs</span>
-              <div className="rounded-xl bg-[#0B1120] px-2 py-4">
-                <p className="text-[11px] font-semibold text-[#FBBF24]">B</p>
-                <p className="mt-1 text-xl font-bold text-[#E2E8F0] tabular-nums sm:text-2xl">
+              <div className="rounded-2xl border border-white/5 bg-[#080E1A]/80 px-2 py-4">
+                <p className="text-[11px] font-bold text-[#FBBF24]">B</p>
+                <p className="mt-1 text-xl font-extrabold text-[#F1F5F9] tabular-nums sm:text-2xl">
                   {compareParts[1]}
                 </p>
               </div>
@@ -291,10 +367,8 @@ export function PlayScreen({
           ) : (
             <>
               <p
-                className={`mt-3 font-bold tracking-tight text-[#E2E8F0] tabular-nums ${
-                  question.visual
-                    ? 'text-lg sm:text-xl'
-                    : 'text-3xl sm:text-4xl'
+                className={`mt-3 font-extrabold tracking-tight text-[#F8FAFC] tabular-nums ${
+                  question.visual ? 'text-lg sm:text-xl' : 'text-3xl sm:text-4xl'
                 }`}
               >
                 {question.prompt}
@@ -308,11 +382,13 @@ export function PlayScreen({
 
           {/* Numeric Display */}
           {question.inputType === 'number' && (
-            <div className="mt-4 flex min-h-[54px] items-center justify-center rounded-xl bg-[#0B1120] px-4">
+            <div
+              className="mt-4 flex min-h-[56px] items-center justify-center rounded-2xl border bg-[#080E1A]/85 px-4"
+              style={{ borderColor: inputValue.length > 0 ? activeAccent.border : 'rgba(255,255,255,0.06)' }}
+            >
               <span
-                className={`text-3xl font-bold tabular-nums ${
-                  inputValue.length > 0 ? 'text-[#2DD4BF]' : 'text-[#475569]'
-                }`}
+                className="text-3xl font-extrabold tabular-nums"
+                style={{ color: inputValue.length > 0 ? activeAccent.hex : '#475569' }}
               >
                 {inputValue.length > 0 ? inputValue.replace('-', '−') : '…'}
               </span>
@@ -321,9 +397,9 @@ export function PlayScreen({
 
           {/* Feedback line */}
           {feedback && (
-            <div className="mt-3 rounded-xl bg-[#0B1120]/80 px-3 py-2 text-left text-xs leading-relaxed">
+            <div className="mt-3 rounded-2xl bg-[#080E1A]/85 px-3 py-2 text-left text-xs leading-relaxed">
               {feedback.correct ? (
-                <p className="font-semibold text-[#2DD4BF]">
+                <p className="font-semibold text-[#34D399]">
                   Chính xác! {feedback.explain}
                 </p>
               ) : (
@@ -352,7 +428,7 @@ export function PlayScreen({
           <button
             type="button"
             onClick={nextQuestion}
-            className="min-h-[58px] w-full rounded-2xl bg-[#2DD4BF] text-lg font-bold text-[#0B1120] transition active:scale-[0.985]"
+            className="min-h-[58px] w-full rounded-2xl border-b-4 border-[#0E7490] bg-[#2DD4BF] text-lg font-extrabold text-[#080E1A] transition active:translate-y-0.5 active:border-b-2"
           >
             Tiếp tục →
           </button>
@@ -360,6 +436,8 @@ export function PlayScreen({
           <NumericKeypad
             value={inputValue}
             disabled={Boolean(feedback) || paused}
+            accentHex={activeAccent.hex}
+            onTap={handleKeypadTap}
             onChange={setInputValue}
             onSubmit={() => submitAnswer(inputValue)}
           />
@@ -372,7 +450,7 @@ export function PlayScreen({
                   type="button"
                   disabled={Boolean(feedback) || paused}
                   onClick={() => submitAnswer(opt)}
-                  className="min-h-[64px] rounded-2xl bg-[#131C31] text-xl font-bold text-[#E2E8F0] tabular-nums transition active:scale-[0.97] active:bg-[#1A2642] disabled:opacity-60"
+                  className="min-h-[64px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-xl font-extrabold text-[#F1F5F9] tabular-nums transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50"
                 >
                   {opt}
                 </button>
@@ -386,12 +464,12 @@ export function PlayScreen({
                   type="button"
                   disabled={Boolean(feedback) || paused}
                   onClick={() => submitAnswer(opt)}
-                  className={`min-h-[72px] rounded-2xl text-2xl font-bold transition active:scale-[0.96] disabled:opacity-60 ${
+                  className={`min-h-[72px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-2xl font-extrabold transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50 ${
                     opt === 'A'
-                      ? 'bg-[#131C31] text-[#2DD4BF]'
+                      ? 'text-[#22D3EE]'
                       : opt === 'B'
-                        ? 'bg-[#131C31] text-[#FBBF24]'
-                        : 'bg-[#131C31] text-[#E2E8F0]'
+                        ? 'text-[#FBBF24]'
+                        : 'text-[#F1F5F9]'
                   }`}
                 >
                   {opt}
@@ -407,7 +485,7 @@ export function PlayScreen({
                 type="button"
                 disabled={Boolean(feedback) || paused}
                 onClick={() => submitAnswer(opt)}
-                className="min-h-[68px] rounded-2xl bg-[#131C31] text-2xl font-bold text-[#E2E8F0] tabular-nums transition active:scale-[0.97] active:bg-[#1A2642] disabled:opacity-60"
+                className="min-h-[68px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-2xl font-extrabold text-[#F1F5F9] tabular-nums transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50"
               >
                 {opt}
               </button>
@@ -418,7 +496,7 @@ export function PlayScreen({
 
       {introOpen && (
         <GuideModal
-          guide={guide}
+          guide={sessionGuide}
           variant="intro"
           onClose={handleIntroClose}
         />
@@ -426,7 +504,7 @@ export function PlayScreen({
 
       {helpOpen && (
         <GuideModal
-          guide={guide}
+          guide={mode === 'adaptive' ? sessionGuide : activeGuide}
           variant="info"
           onClose={() => setHelpOpen(false)}
         />

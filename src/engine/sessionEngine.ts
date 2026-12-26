@@ -1,4 +1,13 @@
-import type { MathQuestion, ModeId } from './types';
+import { MODE_IDS } from './modeGuides';
+import { clampLevel, pick } from './rng';
+import type { MathQuestion, ModeId, SessionModeId } from './types';
+
+export interface ModeStatLike {
+  sessions: number;
+  totalCount: number;
+  correctCount: number;
+  totalResponseMs: number;
+}
 
 export interface QuestionAttempt {
   question: MathQuestion;
@@ -9,7 +18,7 @@ export interface QuestionAttempt {
 }
 
 export interface SessionSummary {
-  mode: ModeId;
+  mode: SessionModeId;
   durationSec: number | null;
   totalScore: number;
   correctCount: number;
@@ -40,6 +49,71 @@ export const TARGET_SPEED_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, 
   ['estimation', 3400],
   ['algebra', 5800],
 ]);
+
+export function getRatingTier(rawRating: number): string {
+  const rating = clampLevel(rawRating);
+  if (rating <= 9) return 'Khởi động';
+  if (rating <= 19) return 'Tăng tốc';
+  if (rating <= 29) return 'Sắc bén';
+  if (rating <= 39) return 'Phản xạ HSG';
+  return 'Cực hạn';
+}
+
+/**
+ * Picks up to 2 weakest/slowest modes using recorded accuracy and speed relative to target.
+ * Returns [] when there is no recorded attempt data yet.
+ */
+export function pickWeakestModes(
+  modeStats: Record<ModeId, ModeStatLike>,
+  ratings: Record<ModeId, number>
+): ModeId[] {
+  const scored: { mode: ModeId; weakness: number }[] = [];
+
+  for (const mode of MODE_IDS) {
+    const stat = modeStats[mode];
+    if (!stat || stat.totalCount <= 0) continue;
+
+    const accuracyRatio = stat.correctCount / stat.totalCount;
+    const avgMs = stat.totalResponseMs / stat.totalCount;
+    const targetMs = TARGET_SPEED_MS_MAP.get(mode) ?? 4500;
+    const speedPenalty = Math.max(0, (avgMs - targetMs) / targetMs);
+    const accuracyPenalty = 1 - accuracyRatio;
+    const ratingPenalty = (40 - clampLevel(ratings[mode])) / 40;
+
+    // Emphasize low accuracy and slow speed relative to mode target
+    const weakness = accuracyPenalty * 2.2 + speedPenalty * 1.1 + ratingPenalty * 0.15;
+    scored.push({ mode, weakness });
+  }
+
+  if (scored.length === 0) return [];
+  scored.sort((a, b) => b.weakness - a.weakness);
+  return scored.slice(0, 2).map((item) => item.mode);
+}
+
+/**
+ * Adaptive Workout selector:
+ * - 60% of questions target up to 2 weakest/slowest modes.
+ * - 40% rotate across the remaining modes.
+ * - If no stats exist yet, distributes evenly across all 6 modes.
+ */
+export function selectAdaptiveMode(
+  modeStats: Record<ModeId, ModeStatLike>,
+  ratings: Record<ModeId, number>,
+  rng: () => number = Math.random
+): ModeId {
+  const weakest = pickWeakestModes(modeStats, ratings);
+  if (weakest.length === 0) {
+    return pick(MODE_IDS, rng);
+  }
+
+  const weakSet = new Set<ModeId>(weakest);
+  const others = MODE_IDS.filter((m) => !weakSet.has(m));
+  if (others.length === 0) {
+    return pick(weakest, rng);
+  }
+
+  return rng() < 0.6 ? pick(weakest, rng) : pick(others, rng);
+}
 
 function normalizeAnswer(raw: string): string {
   return raw.trim().replace(/−/g, '-').replace(/\s+/g, ' ');
@@ -74,7 +148,7 @@ export function calculateQuestionScore(params: {
 }
 
 export function calculateRatingDelta(params: {
-  mode: ModeId;
+  mode: SessionModeId;
   currentRating: number;
   accuracy: number;
   avgResponseMs: number;
@@ -82,7 +156,8 @@ export function calculateRatingDelta(params: {
 }): number {
   if (params.totalAnswered < 3) return 0;
 
-  const targetMs = TARGET_SPEED_MS_MAP.get(params.mode) ?? 4500;
+  const targetMs =
+    params.mode === 'adaptive' ? 4600 : (TARGET_SPEED_MS_MAP.get(params.mode) ?? 4500);
   const isFast = params.avgResponseMs <= targetMs;
   const isVeryFast = params.avgResponseMs <= targetMs * 0.72;
 
@@ -100,7 +175,7 @@ export function applyRatingDelta(currentRating: number, delta: number): number {
 }
 
 export function summarizeSession(params: {
-  mode: ModeId;
+  mode: SessionModeId;
   ratingBefore: number;
   durationSec: number | null;
   attempts: QuestionAttempt[];
@@ -113,12 +188,12 @@ export function summarizeSession(params: {
   let combo = 0;
   let maxCombo = 0;
 
-  const slowThreshold = SLOW_THRESHOLD_MS_MAP.get(mode) ?? 6000;
   const reviewItems: QuestionAttempt[] = [];
 
   for (const a of attempts) {
     totalScore += a.score;
     totalMs += a.responseMs;
+    const slowThreshold = SLOW_THRESHOLD_MS_MAP.get(a.question.mode) ?? 6000;
     if (a.correct) {
       correctCount += 1;
       combo += 1;

@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 interface NumericKeypadProps {
   value: string;
   disabled?: boolean;
+  accentHex?: string;
+  onTap?: () => void;
   onChange: (next: string) => void;
   onSubmit: () => void;
 }
@@ -18,11 +20,14 @@ const DIGIT_ROWS = [
 export function NumericKeypad({
   value,
   disabled = false,
+  accentHex = '#2DD4BF',
+  onTap,
   onChange,
   onSubmit,
 }: NumericKeypadProps) {
   const appendDigit = (digit: string) => {
     if (disabled) return;
+    onTap?.();
     if (value.replace('-', '').length >= MAX_LENGTH) return;
     if (value === '0') {
       onChange(digit);
@@ -37,6 +42,7 @@ export function NumericKeypad({
 
   const toggleNegative = () => {
     if (disabled) return;
+    onTap?.();
     if (value.startsWith('-')) {
       onChange(value.slice(1));
     } else {
@@ -46,6 +52,7 @@ export function NumericKeypad({
 
   const backspace = () => {
     if (disabled) return;
+    onTap?.();
     if (value.length === 0) return;
     onChange(value.slice(0, -1));
   };
@@ -74,6 +81,9 @@ export function NumericKeypad({
 
   const canSubmit = !disabled && value.length > 0 && value !== '-';
 
+  const keyBase =
+    'min-h-[54px] rounded-xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] font-bold shadow-sm transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-45';
+
   return (
     <div className="w-full select-none">
       <div className="grid grid-cols-3 gap-2">
@@ -83,7 +93,7 @@ export function NumericKeypad({
             type="button"
             disabled={disabled}
             onClick={() => appendDigit(digit)}
-            className="min-h-[54px] rounded-xl bg-[#131C31] text-2xl font-semibold text-[#E2E8F0] tabular-nums shadow-sm transition active:scale-[0.97] active:bg-[#1A2642] disabled:opacity-50"
+            className={`${keyBase} text-2xl text-[#F1F5F9] tabular-nums`}
           >
             {digit}
           </button>
@@ -94,7 +104,7 @@ export function NumericKeypad({
           disabled={disabled}
           onClick={toggleNegative}
           aria-label="Đổi dấu âm"
-          className="min-h-[54px] rounded-xl bg-[#131C31] text-2xl font-semibold text-[#FBBF24] transition active:scale-[0.97] active:bg-[#1A2642] disabled:opacity-50"
+          className={`${keyBase} text-2xl text-[#FBBF24]`}
         >
           −
         </button>
@@ -103,7 +113,7 @@ export function NumericKeypad({
           type="button"
           disabled={disabled}
           onClick={() => appendDigit('0')}
-          className="min-h-[54px] rounded-xl bg-[#131C31] text-2xl font-semibold text-[#E2E8F0] tabular-nums transition active:scale-[0.97] active:bg-[#1A2642] disabled:opacity-50"
+          className={`${keyBase} text-2xl text-[#F1F5F9] tabular-nums`}
         >
           0
         </button>
@@ -113,7 +123,7 @@ export function NumericKeypad({
           disabled={disabled}
           onClick={backspace}
           aria-label="Xóa một ký tự"
-          className="min-h-[54px] rounded-xl bg-[#131C31] text-base font-semibold text-[#FB7185] transition active:scale-[0.97] active:bg-[#1A2642] disabled:opacity-50"
+          className={`${keyBase} text-base text-[#FB7185]`}
         >
           Xóa
         </button>
@@ -123,7 +133,19 @@ export function NumericKeypad({
         type="button"
         disabled={!canSubmit}
         onClick={onSubmit}
-        className="mt-2 min-h-[54px] w-full rounded-xl bg-[#2DD4BF] text-lg font-bold text-[#0B1120] transition active:scale-[0.985] disabled:bg-[#131C31] disabled:text-[#64748B]"
+        style={
+          canSubmit
+            ? {
+                backgroundColor: accentHex,
+                borderBottomColor: 'rgba(6, 20, 32, 0.45)',
+              }
+            : undefined
+        }
+        className={`mt-2 min-h-[54px] w-full rounded-xl text-lg font-extrabold transition active:translate-y-0.5 ${
+          canSubmit
+            ? 'border-b-4 text-[#080E1A] shadow-md active:border-b-2'
+            : 'border border-white/5 bg-[#11192C]/80 text-[#64748B]'
+        }`}
       >
         OK
       </button>

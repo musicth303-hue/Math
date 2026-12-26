@@ -1,5 +1,5 @@
-/* MathReflex 40 — Offline Service Worker (GitHub Pages subpath safe) */
-const CACHE_VERSION = 'mathreflex40-v2';
+/* MathReflex 40 — Offline Service Worker v3 (GitHub Pages subpath safe) */
+const CACHE_VERSION = 'mathreflex40-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -9,7 +9,31 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_VERSION).then(async (cache) => {
+      await cache.addAll(PRECACHE_URLS);
+      // Warm hashed JS/CSS bundle URLs referenced by index.html so airplane mode works immediately
+      try {
+        const indexRes = await fetch('./index.html', { cache: 'no-store' });
+        if (indexRes.ok) {
+          const html = await indexRes.text();
+          const assetMatches = html.match(/(?:\.\/)?assets\/[^"'\s>]+\.(?:js|css)/g) || [];
+          const uniqueAssets = Array.from(
+            new Set(assetMatches.map((p) => (p.startsWith('./') ? p : `./${p}`)))
+          );
+          if (uniqueAssets.length > 0) {
+            await Promise.all(
+              uniqueAssets.map((assetUrl) =>
+                cache.add(assetUrl).catch(() => {
+                  // Ignore individual optional asset failures
+                })
+              )
+            );
+          }
+        }
+      } catch {
+        // Runtime fetch caching below still stores bundles on first load
+      }
+    })
   );
   // Intentionally DO NOT call self.skipWaiting() here so an active session is never interrupted.
 });
@@ -64,13 +88,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets (JS, CSS, SVG, manifest): cache-first with runtime cache update
+  // Same-origin static assets & hashed JS/CSS bundles: cache-first with runtime caching
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request)
         .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
+          if (response && response.ok && (response.type === 'basic' || response.type === 'cors')) {
             const copy = response.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
           }

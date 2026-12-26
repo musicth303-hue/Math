@@ -32,12 +32,15 @@ export interface PersistedState {
   schemaVersion: 1;
   ratings: Record<ModeId, number>;
   bestScores: Record<ModeId, number>;
+  adaptiveBestScore?: number;
   modeStats: Record<ModeId, ModeStat>;
   history: SessionRecord[];
   dismissedGuides: ModeId[];
   preferences: {
     durationSec: number | null;
     rangeId: LevelRange['id'];
+    soundEnabled: boolean;
+    hapticsEnabled: boolean;
   };
 }
 
@@ -94,6 +97,7 @@ export function createDefaultState(): PersistedState {
       estimation: 0,
       algebra: 0,
     },
+    adaptiveBestScore: 0,
     modeStats: {
       arithmetic: createEmptyModeStat(),
       compare: createEmptyModeStat(),
@@ -107,6 +111,8 @@ export function createDefaultState(): PersistedState {
     preferences: {
       durationSec: 60,
       rangeId: 'auto',
+      soundEnabled: true,
+      hapticsEnabled: true,
     },
   };
 }
@@ -159,6 +165,11 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
       bestScores[mode] = Math.max(0, Math.round(sanitizeNumber(b[mode], base.bestScores[mode])));
     }
   }
+
+  const adaptiveBestScore = Math.max(
+    0,
+    Math.round(sanitizeNumber(obj.adaptiveBestScore, base.adaptiveBestScore ?? 0))
+  );
 
   const history: SessionRecord[] = [];
   if (Array.isArray(obj.history)) {
@@ -237,12 +248,19 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     if (typeof p.rangeId === 'string' && VALID_RANGE_IDS.has(p.rangeId)) {
       preferences.rangeId = p.rangeId as LevelRange['id'];
     }
+    if (typeof p.soundEnabled === 'boolean') {
+      preferences.soundEnabled = p.soundEnabled;
+    }
+    if (typeof p.hapticsEnabled === 'boolean') {
+      preferences.hapticsEnabled = p.hapticsEnabled;
+    }
   }
 
   return {
     schemaVersion: SCHEMA_VERSION,
     ratings,
     bestScores,
+    adaptiveBestScore,
     modeStats,
     history,
     dismissedGuides: Array.from(dismissedSet),
@@ -359,6 +377,66 @@ export function importStateJson(
   } catch {
     return { ok: false, error: 'Không thể đọc dữ liệu JSON.' };
   }
+}
+
+export function recordAdaptiveSession(
+  state: PersistedState,
+  params: {
+    score: number;
+    perMode: Partial<Record<ModeId, { totalCount: number; correctCount: number; totalResponseMs: number }>>;
+    ratingDelta: number;
+  }
+): PersistedState {
+  const nextStats: Record<ModeId, ModeStat> = { ...state.modeStats };
+  const nextRatings: Record<ModeId, number> = { ...state.ratings };
+
+  for (const mode of MODE_IDS) {
+    const chunk = params.perMode[mode];
+    if (!chunk || chunk.totalCount <= 0) continue;
+    const prev = nextStats[mode] ?? createEmptyModeStat();
+    nextStats[mode] = {
+      sessions: prev.sessions + 1,
+      totalCount: prev.totalCount + chunk.totalCount,
+      correctCount: prev.correctCount + Math.min(chunk.totalCount, Math.max(0, chunk.correctCount)),
+      totalResponseMs: prev.totalResponseMs + Math.max(0, chunk.totalResponseMs),
+    };
+    // Gently nudge mode ratings when the adaptive session had at least 2 questions of that mode
+    if (chunk.totalCount >= 2 && params.ratingDelta !== 0) {
+      const modeAcc = chunk.correctCount / chunk.totalCount;
+      if (params.ratingDelta > 0 && modeAcc >= 0.75) {
+        nextRatings[mode] = clampLevel(nextRatings[mode] + 1);
+      } else if (params.ratingDelta < 0 && modeAcc < 0.5) {
+        nextRatings[mode] = clampLevel(nextRatings[mode] - 1);
+      }
+    }
+  }
+
+  return {
+    ...state,
+    ratings: nextRatings,
+    adaptiveBestScore: Math.max(state.adaptiveBestScore ?? 0, params.score),
+    modeStats: nextStats,
+  };
+}
+
+export function getOverallStats(state: PersistedState): {
+  totalSessions: number;
+  totalCount: number;
+  accuracy: number | null;
+} {
+  let totalCount = 0;
+  let correctCount = 0;
+  for (const mode of MODE_IDS) {
+    const s = state.modeStats[mode];
+    if (!s) continue;
+    totalCount += s.totalCount;
+    correctCount += s.correctCount;
+  }
+  return {
+    totalSessions: state.history.length,
+    totalCount,
+    accuracy: totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : null,
+  };
 }
 
 export function getOverallRating(ratings: Record<ModeId, number>): number {

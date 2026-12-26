@@ -6,6 +6,8 @@ export type ModeId =
   | 'estimation'
   | 'algebra';
 
+export type SessionModeId = ModeId | 'adaptive';
+
 export type InputType = 'number' | 'choice' | 'operator';
 
 export type VisualSpec =
@@ -29,7 +31,7 @@ export interface MathQuestion {
 }
 
 export interface ModeGuide {
-  mode: ModeId;
+  mode: SessionModeId;
   title: string;
   shortDesc: string;
   goal: string;
@@ -65,5 +67,5 @@ export const LEVEL_RANGE_MAP: ReadonlyMap<string, LevelRange> = new Map(
 export const DURATION_OPTIONS: readonly { value: number | null; label: string }[] = [
   { value: 60, label: '60s' },
   { value: 90, label: '90s' },
-  { value: null, label: 'Không giới hạn' },
+  { value: null, label: 'Zen' },
 ];

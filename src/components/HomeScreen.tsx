@@ -1,10 +1,20 @@
-import { useState } from 'react';
-import { MODE_GUIDE_MAP, MODE_IDS } from '../engine/modeGuides';
-import { TARGET_SPEED_MS_MAP } from '../engine/sessionEngine';
+import { useMemo, useState } from 'react';
+import {
+  ADAPTIVE_GUIDE,
+  MODE_GUIDE_MAP,
+  MODE_IDS,
+  getSessionGuide,
+} from '../engine/modeGuides';
+import {
+  TARGET_SPEED_MS_MAP,
+  getRatingTier,
+  pickWeakestModes,
+} from '../engine/sessionEngine';
 import {
   exportStateJson,
   getModeSummaryStats,
   getOverallRating,
+  getOverallStats,
   importStateJson,
   type PersistedState,
 } from '../engine/storage';
@@ -12,23 +22,19 @@ import {
   DURATION_OPTIONS,
   LEVEL_RANGES,
   type LevelRange,
-  type ModeId,
+  type SessionModeId,
 } from '../engine/types';
 import { GuideModal } from './GuideModal';
+import { ModeIcon, getModeAccent } from './ModeIcon';
 
 interface HomeScreenProps {
   state: PersistedState;
-  onSelectMode: (mode: ModeId) => void;
+  onSelectMode: (mode: SessionModeId) => void;
   onChangeDuration: (durationSec: number | null) => void;
   onChangeRange: (rangeId: LevelRange['id']) => void;
+  onToggleSound: () => void;
+  onToggleHaptics: () => void;
   onImportState: (next: PersistedState) => void;
-}
-
-function bandLabel(rating: number): string {
-  if (rating <= 10) return 'Khởi động';
-  if (rating <= 20) return 'Vững nền';
-  if (rating <= 30) return 'Phản xạ';
-  return 'Chuyên sâu';
 }
 
 export function HomeScreen({
@@ -36,16 +42,33 @@ export function HomeScreen({
   onSelectMode,
   onChangeDuration,
   onChangeRange,
+  onToggleSound,
+  onToggleHaptics,
   onImportState,
 }: HomeScreenProps) {
-  const [guideMode, setGuideMode] = useState<ModeId | null>(null);
+  const [guideMode, setGuideMode] = useState<SessionModeId | null>(null);
   const [showStats, setShowStats] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [backupText, setBackupText] = useState('');
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const overall = getOverallRating(state.ratings);
-  const activeGuide = guideMode ? MODE_GUIDE_MAP.get(guideMode) : undefined;
+  const overallStats = useMemo(() => getOverallStats(state), [state]);
+  const tier = getRatingTier(overall);
+  const weakestModes = useMemo(
+    () => pickWeakestModes(state.modeStats, state.ratings),
+    [state.modeStats, state.ratings]
+  );
+
+  const activeGuide = guideMode ? getSessionGuide(guideMode) : undefined;
+
+  // SVG circular progress ring math
+  const ringSize = 84;
+  const strokeW = 7;
+  const radius = (ringSize - strokeW) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const progress = Math.max(0, Math.min(1, overall / 40));
+  const dashOffset = circumference * (1 - progress);
 
   const handleExport = () => {
     const json = exportStateJson(state);
@@ -68,33 +91,104 @@ export function HomeScreen({
     setBackupMsg({ ok: true, text: 'Đã khôi phục dữ liệu thành công.' });
   };
 
+  const adaptiveSubtitle =
+    weakestModes.length > 0
+      ? `Ưu tiên: ${weakestModes.map((m) => getModeAccent(m).shortTitle).join(' · ')}`
+      : 'Trộn đều cả 6 dạng toán theo Rating';
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 pt-5 pb-8">
-      {/* Header & Overall Rating */}
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#E2E8F0]">
-            MathReflex <span className="text-[#2DD4BF] tabular-nums">40</span>
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-4 pt-4 pb-8">
+      {/* Header */}
+      <header className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#F1F5F9]">
+            MathReflex{' '}
+            <span className="bg-gradient-to-r from-[#22D3EE] to-[#2DD4BF] bg-clip-text text-transparent tabular-nums">
+              40
+            </span>
           </h1>
-          <p className="text-xs text-[#94A3B8]">
-            Phòng tập phản xạ tính nhẩm & tư duy nhanh
+          <p className="text-[11px] text-[#94A3B8]">
+            Phản xạ toán nhanh · 6 chế độ
           </p>
         </div>
+
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={state.preferences.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+            aria-pressed={state.preferences.soundEnabled}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-sm transition active:scale-95 ${
+              state.preferences.soundEnabled
+                ? 'border-[#22D3EE]/40 bg-[#22D3EE]/12 text-[#22D3EE]'
+                : 'border-white/10 bg-[#11192C]/80 text-[#64748B]'
+            }`}
+          >
+            {state.preferences.soundEnabled ? (
+              <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
+                <path
+                  d="M11 5L6 9H3V15H6L11 19V5Z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M15.5 8.5C16.8 9.8 16.8 14.2 15.5 15.5M18.5 6C21.2 8.7 21.2 15.3 18.5 18"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
+                <path
+                  d="M11 5L6 9H3V15H6L11 19V5Z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <path d="M16 9L21 15M21 9L16 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleHaptics}
+            aria-label={state.preferences.hapticsEnabled ? 'Tắt rung' : 'Bật rung'}
+            aria-pressed={state.preferences.hapticsEnabled}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-sm transition active:scale-95 ${
+              state.preferences.hapticsEnabled
+                ? 'border-[#A78BFA]/40 bg-[#A78BFA]/12 text-[#A78BFA]'
+                : 'border-white/10 bg-[#11192C]/80 text-[#64748B]'
+            }`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
+              <rect x="8" y="4" width="8" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
+              {state.preferences.hapticsEnabled && (
+                <>
+                  <path d="M4.5 8.5L3 12L4.5 15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <path d="M19.5 8.5L21 12L19.5 15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </>
+              )}
+            </svg>
+          </button>
+
           <button
             type="button"
             onClick={() => {
               setShowStats((v) => !v);
               setShowBackup(false);
             }}
-            className={`rounded-xl border px-3 py-2 text-xs font-medium active:bg-[#1A2642] ${
+            className={`h-9 rounded-xl border px-2.5 text-xs font-semibold transition active:scale-95 ${
               showStats
                 ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/15 text-[#2DD4BF]'
-                : 'border-white/10 bg-[#131C31] text-[#CBD5E1]'
+                : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
             }`}
           >
             Thống kê
           </button>
+
           <button
             type="button"
             onClick={() => {
@@ -102,115 +196,189 @@ export function HomeScreen({
               setShowStats(false);
               setBackupMsg(null);
             }}
-            className="rounded-xl border border-white/10 bg-[#131C31] px-3 py-2 text-xs font-medium text-[#CBD5E1] active:bg-[#1A2642]"
+            className={`h-9 rounded-xl border px-2.5 text-xs font-semibold transition active:scale-95 ${
+              showBackup
+                ? 'border-[#FBBF24]/50 bg-[#FBBF24]/15 text-[#FBBF24]'
+                : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
+            }`}
           >
-            Sao lưu
+            Lưu
           </button>
         </div>
       </header>
 
-      <section className="rounded-2xl border border-white/5 bg-[#131C31] p-4 shadow-sm">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-[#94A3B8]">Rating tổng hợp</p>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-3xl font-bold text-[#E2E8F0] tabular-nums">
+      {/* Hero Progress Ring Card */}
+      <section className="mr-glass relative overflow-hidden rounded-3xl p-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[#22D3EE]/12 blur-2xl"
+        />
+        <div className="relative flex items-center gap-4">
+          <div className="relative shrink-0" style={{ width: ringSize, height: ringSize }}>
+            <svg width={ringSize} height={ringSize} className="-rotate-90">
+              <defs>
+                <linearGradient id="mr-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#22D3EE" />
+                  <stop offset="55%" stopColor="#2DD4BF" />
+                  <stop offset="100%" stopColor="#A78BFA" />
+                </linearGradient>
+              </defs>
+              <circle
+                cx={ringSize / 2}
+                cy={ringSize / 2}
+                r={radius}
+                fill="none"
+                stroke="rgba(148,163,184,0.16)"
+                strokeWidth={strokeW}
+              />
+              <circle
+                cx={ringSize / 2}
+                cy={ringSize / 2}
+                r={radius}
+                fill="none"
+                stroke="url(#mr-ring-grad)"
+                strokeWidth={strokeW}
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                className="transition-[stroke-dashoffset] duration-500 ease-out"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl leading-none font-extrabold text-[#F8FAFC] tabular-nums">
                 {overall}
               </span>
-              <span className="text-sm font-medium text-[#64748B] tabular-nums">
+              <span className="mt-0.5 text-[10px] font-medium text-[#64748B] tabular-nums">
                 / 40
               </span>
             </div>
           </div>
-          <span className="rounded-lg bg-[#2DD4BF]/15 px-2.5 py-1 text-xs font-semibold text-[#2DD4BF]">
-            {bandLabel(overall)}
-          </span>
-        </div>
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#0B1120]">
-          <div
-            className="h-full rounded-full bg-[#2DD4BF] transition-[width] duration-300"
-            style={{ width: `${Math.min(100, (overall / 40) * 100)}%` }}
-          />
-        </div>
-        <div className="mt-2 flex items-center justify-between text-[11px] text-[#64748B] tabular-nums">
-          <span>0</span>
-          <span>10</span>
-          <span>20</span>
-          <span>30</span>
-          <span>40</span>
-        </div>
-      </section>
 
-      {/* Duration & Level Range Controls */}
-      <section className="space-y-3 rounded-2xl border border-white/5 bg-[#131C31] p-3.5">
-        <div>
-          <p className="mb-2 text-xs font-medium text-[#94A3B8]">Thời lượng phiên</p>
-          <div className="grid grid-cols-3 gap-2">
-            {DURATION_OPTIONS.map((opt) => {
-              const active = state.preferences.durationSec === opt.value;
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => onChangeDuration(opt.value)}
-                  className={`min-h-[42px] rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
-                    active
-                      ? 'bg-[#2DD4BF] text-[#0B1120]'
-                      : 'bg-[#0B1120] text-[#CBD5E1]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 px-2 py-0.5 text-[11px] font-bold text-[#2DD4BF]">
+                {tier}
+              </span>
+              <span className="text-[11px] font-medium text-[#94A3B8]">
+                Rating tổng hợp
+              </span>
+            </div>
 
-        <div>
-          <p className="mb-2 text-xs font-medium text-[#94A3B8]">Vùng độ khó</p>
-          <div className="flex flex-wrap gap-1.5">
-            {LEVEL_RANGES.map((range) => {
-              const active = state.preferences.rangeId === range.id;
-              return (
-                <button
-                  key={range.id}
-                  type="button"
-                  onClick={() => onChangeRange(range.id)}
-                  className={`min-h-[38px] flex-1 rounded-xl px-2 text-xs font-semibold whitespace-nowrap tabular-nums transition active:scale-[0.98] ${
-                    active
-                      ? 'bg-[#FBBF24] text-[#0B1120]'
-                      : 'bg-[#0B1120] text-[#CBD5E1]'
-                  }`}
-                >
-                  {range.label}
-                </button>
-              );
-            })}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-2">
+                <p className="text-[10px] text-[#94A3B8]">Độ chính xác TB</p>
+                <p className="mt-0.5 text-sm font-bold text-[#E2E8F0] tabular-nums">
+                  {overallStats.accuracy !== null ? `${overallStats.accuracy}%` : '—'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-2">
+                <p className="text-[10px] text-[#94A3B8]">Số phiên đã lưu</p>
+                <p className="mt-0.5 text-sm font-bold text-[#E2E8F0] tabular-nums">
+                  {overallStats.totalSessions}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Optional Compact Stats Panel */}
+      {/* Primary CTA: Adaptive Workout */}
+      <div className="relative flex items-stretch gap-2">
+        <button
+          type="button"
+          onClick={() => onSelectMode('adaptive')}
+          className="flex min-h-[60px] flex-1 items-center justify-between rounded-2xl border-b-4 border-[#0E7490] bg-gradient-to-r from-[#2DD4BF] via-[#22D3EE] to-[#38BDF8] px-4 py-3 text-left text-[#06202B] shadow-lg transition active:translate-y-0.5 active:border-b-2"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#06202B]/15">
+              <ModeIcon mode="adaptive" className="h-5 w-5 [&_path]:stroke-[#06202B]" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-base leading-tight font-extrabold">
+                Luyện Thích Ứng
+              </p>
+              <p className="mt-0.5 truncate text-[11px] font-semibold text-[#06202B]/80">
+                {adaptiveSubtitle}
+              </p>
+            </div>
+          </div>
+          <span className="ml-2 shrink-0 text-xl font-black">→</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setGuideMode('adaptive')}
+          aria-label={`Cách rèn đúng cho ${ADAPTIVE_GUIDE.title}`}
+          className="mr-glass-soft flex w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-[#94A3B8] transition active:scale-95 active:text-[#2DD4BF]"
+        >
+          ?
+        </button>
+      </div>
+
+      {/* Segmented Controls: Duration & Difficulty */}
+      <section className="mr-glass-soft space-y-2.5 rounded-2xl p-3">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#080E1A]/80 p-1">
+          {DURATION_OPTIONS.map((opt) => {
+            const active = state.preferences.durationSec === opt.value;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => onChangeDuration(opt.value)}
+                className={`min-h-[36px] rounded-lg text-xs font-bold transition ${
+                  active
+                    ? 'bg-[#2DD4BF] text-[#080E1A] shadow-sm'
+                    : 'text-[#94A3B8] active:text-[#E2E8F0]'
+                }`}
+              >
+                {opt.value === null ? 'Zen · ∞' : opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex gap-1 overflow-x-auto rounded-xl bg-[#080E1A]/80 p-1">
+          {LEVEL_RANGES.map((range) => {
+            const active = state.preferences.rangeId === range.id;
+            return (
+              <button
+                key={range.id}
+                type="button"
+                onClick={() => onChangeRange(range.id)}
+                className={`min-h-[34px] flex-1 rounded-lg px-2 text-[11px] font-bold whitespace-nowrap tabular-nums transition ${
+                  active
+                    ? 'bg-[#FBBF24] text-[#080E1A] shadow-sm'
+                    : 'text-[#94A3B8] active:text-[#E2E8F0]'
+                }`}
+              >
+                {range.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Collapsible Stats Panel */}
       {showStats && (
-        <section className="animate-mr-pop rounded-2xl border border-white/10 bg-[#131C31] p-4">
+        <section className="mr-glass animate-mr-pop rounded-2xl p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[#E2E8F0]">
-              Tốc độ &amp; Độ chính xác theo mode
+              Tốc độ &amp; Độ chính xác
             </h2>
             <button
               type="button"
               onClick={() => setShowStats(false)}
-              className="text-xs text-[#94A3B8]"
+              className="text-xs font-medium text-[#94A3B8]"
             >
               Đóng
             </button>
           </div>
           <p className="mt-1 text-[11px] text-[#94A3B8]">
-            So với tốc độ mục tiêu để nhận biết dạng toán còn chậm hoặc dễ sai.
+            Màu vàng: chậm hơn mục tiêu · màu đỏ: chính xác dưới 75%.
           </p>
           <div className="mt-3 space-y-2">
             {MODE_IDS.map((mode) => {
-              const guide = MODE_GUIDE_MAP.get(mode)!;
+              const accent = getModeAccent(mode);
               const stat = getModeSummaryStats(state, mode);
               const targetMs = TARGET_SPEED_MS_MAP.get(mode) ?? 4500;
               const isSlow = stat.avgResponseMs !== null && stat.avgResponseMs > targetMs * 1.15;
@@ -218,19 +386,29 @@ export function HomeScreen({
               return (
                 <div
                   key={mode}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-[#0B1120] px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[#080E1A]/75 px-3 py-2 text-xs"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-[#E2E8F0]">{guide.title}</p>
-                    <p className="text-[11px] text-[#64748B] tabular-nums">
-                      {stat.sessions > 0
-                        ? `${stat.sessions} phiên · ${stat.totalCount} câu`
-                        : 'Chưa có dữ liệu'}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: accent.softBg }}
+                    >
+                      <ModeIcon mode={mode} className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#E2E8F0]">
+                        {accent.shortTitle}
+                      </p>
+                      <p className="text-[10px] text-[#64748B] tabular-nums">
+                        {stat.sessions > 0
+                          ? `${stat.sessions} phiên · ${stat.totalCount} câu`
+                          : 'Chưa có dữ liệu'}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 tabular-nums">
                     <span
-                      className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                      className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
                         stat.accuracy === null
                           ? 'text-[#64748B]'
                           : isWeakAcc
@@ -241,7 +419,7 @@ export function HomeScreen({
                       {stat.accuracy === null ? '—' : `${stat.accuracy}%`}
                     </span>
                     <span
-                      className={`min-w-[54px] text-right text-[11px] font-medium ${
+                      className={`min-w-[52px] text-right text-[11px] font-semibold ${
                         stat.avgResponseMs === null
                           ? 'text-[#64748B]'
                           : isSlow
@@ -261,78 +439,9 @@ export function HomeScreen({
         </section>
       )}
 
-      {/* 6 Mode Cards */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {MODE_IDS.map((mode) => {
-          const guide = MODE_GUIDE_MAP.get(mode)!;
-          const level = state.ratings[mode];
-          const best = state.bestScores[mode];
-          const stat = getModeSummaryStats(state, mode);
-          return (
-            <article
-              key={mode}
-              className="flex flex-col justify-between rounded-2xl border border-white/5 bg-[#131C31] p-4 transition active:scale-[0.99]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => onSelectMode(mode)}
-                  className="flex-1 text-left"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-[#0B1120] px-2 py-0.5 text-[11px] font-semibold text-[#2DD4BF] tabular-nums">
-                      Lv.{level}/40
-                    </span>
-                    {best > 0 && (
-                      <span className="text-[11px] text-[#FBBF24] tabular-nums">
-                        Kỷ lục {best}
-                      </span>
-                    )}
-                  </div>
-                  <h2 className="mt-2 text-base font-bold text-[#E2E8F0]">
-                    {guide.title}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
-                    {guide.shortDesc}
-                  </p>
-                  {stat.accuracy !== null && stat.avgResponseMs !== null && (
-                    <p className="mt-1.5 text-[11px] font-medium text-[#CBD5E1] tabular-nums">
-                      Đúng <span className="text-[#2DD4BF]">{stat.accuracy}%</span> ·{' '}
-                      <span className="text-[#94A3B8]">
-                        {stat.avgResponseMs}ms/câu
-                      </span>
-                    </p>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  aria-label={`Cách rèn đúng cho ${guide.title}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setGuideMode(mode);
-                  }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B1120] text-sm font-bold text-[#94A3B8] active:bg-[#1A2642] active:text-[#2DD4BF]"
-                >
-                  ?
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onSelectMode(mode)}
-                className="mt-3 min-h-[42px] w-full rounded-xl bg-[#0B1120] text-sm font-semibold text-[#2DD4BF] transition active:bg-[#2DD4BF] active:text-[#0B1120]"
-              >
-                Bắt đầu luyện
-              </button>
-            </article>
-          );
-        })}
-      </section>
-
-      {/* Optional JSON Backup / Restore Drawer */}
+      {/* Collapsible Backup Drawer */}
       {showBackup && (
-        <section className="animate-mr-pop rounded-2xl border border-white/10 bg-[#131C31] p-4">
+        <section className="mr-glass animate-mr-pop rounded-2xl p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[#E2E8F0]">
               Sao lưu / Khôi phục JSON
@@ -353,20 +462,20 @@ export function HomeScreen({
             onChange={(e) => setBackupText(e.target.value)}
             rows={4}
             placeholder="Dán JSON sao lưu tại đây hoặc bấm Xuất JSON..."
-            className="mt-2.5 w-full rounded-xl border border-white/10 bg-[#0B1120] p-2.5 font-mono text-xs text-[#E2E8F0] focus:border-[#2DD4BF] focus:outline-none"
+            className="mt-2.5 w-full rounded-xl border border-white/10 bg-[#080E1A]/85 p-2.5 font-mono text-xs text-[#E2E8F0] focus:border-[#2DD4BF] focus:outline-none"
           />
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleExport}
-              className="min-h-[40px] rounded-xl bg-[#0B1120] text-xs font-semibold text-[#2DD4BF]"
+              className="min-h-[40px] rounded-xl bg-[#080E1A] text-xs font-semibold text-[#2DD4BF]"
             >
               Xuất JSON
             </button>
             <button
               type="button"
               onClick={handleImport}
-              className="min-h-[40px] rounded-xl bg-[#2DD4BF] text-xs font-bold text-[#0B1120]"
+              className="min-h-[40px] rounded-xl bg-[#2DD4BF] text-xs font-bold text-[#080E1A]"
             >
               Nhập JSON
             </button>
@@ -382,6 +491,80 @@ export function HomeScreen({
           )}
         </section>
       )}
+
+      {/* 6 Mode Cards — 2-column mobile-first grid */}
+      <section className="grid grid-cols-2 gap-2.5">
+        {MODE_IDS.map((mode) => {
+          const guide = MODE_GUIDE_MAP.get(mode)!;
+          const accent = getModeAccent(mode);
+          const level = state.ratings[mode];
+          const best = state.bestScores[mode];
+          const stat = getModeSummaryStats(state, mode);
+          return (
+            <article
+              key={mode}
+              className="mr-glass relative flex flex-col justify-between overflow-hidden rounded-2xl p-3 transition active:scale-[0.98]"
+              style={{ borderColor: accent.border }}
+            >
+              {/* Top accent bar */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[3px]"
+                style={{ backgroundColor: accent.hex }}
+              />
+
+              <div className="flex items-start justify-between gap-1.5 pt-0.5">
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: accent.softBg }}
+                >
+                  <ModeIcon mode={mode} className="h-5 w-5" />
+                </span>
+
+                <button
+                  type="button"
+                  aria-label={`Cách rèn đúng cho ${guide.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setGuideMode(mode);
+                  }}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#080E1A]/75 text-xs font-bold text-[#94A3B8] active:text-[#E2E8F0]"
+                >
+                  ?
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onSelectMode(mode)}
+                className="mt-2.5 text-left"
+              >
+                <h2 className="text-sm leading-tight font-bold text-[#F1F5F9]">
+                  {accent.shortTitle}
+                </h2>
+                <div className="mt-1.5 flex items-center gap-1.5 tabular-nums">
+                  <span
+                    className="rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+                    style={{ backgroundColor: accent.softBg, color: accent.hex }}
+                  >
+                    Lv.{level}
+                  </span>
+                  {best > 0 && (
+                    <span className="truncate text-[10px] font-semibold text-[#FBBF24]">
+                      ★ {best}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-[10px] font-medium text-[#94A3B8] tabular-nums">
+                  {stat.accuracy !== null && stat.avgResponseMs !== null
+                    ? `${stat.accuracy}% · ${stat.avgResponseMs}ms`
+                    : 'Chưa luyện'}
+                </p>
+              </button>
+            </article>
+          );
+        })}
+      </section>
 
       {activeGuide && (
         <GuideModal

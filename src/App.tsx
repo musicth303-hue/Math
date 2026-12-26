@@ -2,21 +2,23 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { HomeScreen } from './components/HomeScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
-import type { SessionSummary } from './engine/sessionEngine';
+import type { QuestionAttempt, SessionSummary } from './engine/sessionEngine';
 import {
   dismissGuide,
+  getOverallRating,
   loadState,
+  recordAdaptiveSession,
   recordSession,
   saveState,
   type PersistedState,
 } from './engine/storage';
-import type { LevelRange, ModeId } from './engine/types';
+import type { LevelRange, ModeId, SessionModeId } from './engine/types';
 import { useServiceWorkerUpdate } from './swUpdate';
 
 type Screen =
   | { name: 'home' }
-  | { name: 'play'; mode: ModeId; sessionKey: number }
-  | { name: 'summary'; summary: SessionSummary };
+  | { name: 'play'; mode: SessionModeId; sessionKey: number }
+  | { name: 'summary'; summary: SessionSummary; isNewRecord: boolean };
 
 export function App() {
   const [state, setState] = useState<PersistedState>(() => loadState());
@@ -46,7 +48,7 @@ export function App() {
     });
   }, [applyUpdate]);
 
-  const handleSelectMode = useCallback((mode: ModeId) => {
+  const handleSelectMode = useCallback((mode: SessionModeId) => {
     setScreen({ name: 'play', mode, sessionKey: Date.now() });
   }, []);
 
@@ -70,6 +72,20 @@ export function App() {
     [commitState]
   );
 
+  const handleToggleSound = useCallback(() => {
+    commitState((prev) => ({
+      ...prev,
+      preferences: { ...prev.preferences, soundEnabled: !prev.preferences.soundEnabled },
+    }));
+  }, [commitState]);
+
+  const handleToggleHaptics = useCallback(() => {
+    commitState((prev) => ({
+      ...prev,
+      preferences: { ...prev.preferences, hapticsEnabled: !prev.preferences.hapticsEnabled },
+    }));
+  }, [commitState]);
+
   const handleDismissGuide = useCallback(
     (mode: ModeId) => {
       commitState((prev) => dismissGuide(prev, mode));
@@ -78,48 +94,73 @@ export function App() {
   );
 
   const handleFinishSession = useCallback(
-    (summary: SessionSummary) => {
+    (summary: SessionSummary, attempts: QuestionAttempt[]) => {
+      const prevBest =
+        summary.mode === 'adaptive'
+          ? (stateRef.current.adaptiveBestScore ?? 0)
+          : (stateRef.current.bestScores[summary.mode] ?? 0);
+      const isNewRecord = summary.totalCount > 0 && summary.totalScore > prevBest;
+
       if (summary.totalCount > 0) {
-        commitState((prev) =>
-          recordSession(prev, {
-            id: `${summary.mode}-${Date.now()}`,
-            mode: summary.mode,
-            playedAt: Date.now(),
-            durationSec: summary.durationSec,
-            score: summary.totalScore,
-            accuracy: summary.accuracy,
-            avgResponseMs: summary.avgResponseMs,
-            totalCount: summary.totalCount,
-            correctCount: summary.correctCount,
-            ratingBefore: summary.ratingBefore,
-            ratingAfter: summary.ratingAfter,
-          })
-        );
+        if (summary.mode === 'adaptive') {
+          const perMode: Partial<
+            Record<ModeId, { totalCount: number; correctCount: number; totalResponseMs: number }>
+          > = {};
+          for (const a of attempts) {
+            const m = a.question.mode;
+            const entry = perMode[m] ?? { totalCount: 0, correctCount: 0, totalResponseMs: 0 };
+            entry.totalCount += 1;
+            if (a.correct) entry.correctCount += 1;
+            entry.totalResponseMs += a.responseMs;
+            perMode[m] = entry;
+          }
+          commitState((prev) =>
+            recordAdaptiveSession(prev, {
+              score: summary.totalScore,
+              perMode,
+              ratingDelta: summary.ratingDelta,
+            })
+          );
+        } else {
+          const modeId = summary.mode;
+          commitState((prev) =>
+            recordSession(prev, {
+              id: `${modeId}-${Date.now()}`,
+              mode: modeId,
+              playedAt: Date.now(),
+              durationSec: summary.durationSec,
+              score: summary.totalScore,
+              accuracy: summary.accuracy,
+              avgResponseMs: summary.avgResponseMs,
+              totalCount: summary.totalCount,
+              correctCount: summary.correctCount,
+              ratingBefore: summary.ratingBefore,
+              ratingAfter: summary.ratingAfter,
+            })
+          );
+        }
       }
-      setScreen({ name: 'summary', summary });
+      setScreen({ name: 'summary', summary, isNewRecord });
     },
     [commitState]
   );
 
-  const handleImportState = useCallback(
-    (next: PersistedState) => {
-      stateRef.current = next;
-      saveState(next);
-      setState(next);
-    },
-    []
-  );
+  const handleImportState = useCallback((next: PersistedState) => {
+    stateRef.current = next;
+    saveState(next);
+    setState(next);
+  }, []);
 
   const updateBanner = hasUpdate ? (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-3 z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-[#2DD4BF]/50 bg-[#131C31]/95 px-4 py-2.5 shadow-xl backdrop-blur"
+      className="fixed inset-x-0 bottom-3 z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-[#2DD4BF]/50 bg-[#11192C]/95 px-4 py-2.5 shadow-xl backdrop-blur"
     >
       <span className="text-xs font-medium text-[#E2E8F0]">Có bản mới</span>
       <button
         type="button"
         onClick={handleApplyUpdate}
-        className="rounded-xl bg-[#2DD4BF] px-3 py-1.5 text-xs font-bold text-[#0B1120] active:scale-[0.97]"
+        className="rounded-xl bg-[#2DD4BF] px-3 py-1.5 text-xs font-bold text-[#080E1A] active:scale-[0.97]"
       >
         Cập nhật
       </button>
@@ -127,15 +168,23 @@ export function App() {
   ) : null;
 
   if (screen.name === 'play') {
+    const ratingBefore =
+      screen.mode === 'adaptive'
+        ? getOverallRating(state.ratings)
+        : state.ratings[screen.mode];
     return (
       <>
         <PlayScreen
           key={screen.sessionKey}
           mode={screen.mode}
-          rating={state.ratings[screen.mode]}
+          ratings={state.ratings}
+          modeStats={state.modeStats}
+          ratingBefore={ratingBefore}
           durationSec={state.preferences.durationSec}
           rangeId={state.preferences.rangeId}
-          showFirstTimeIntro={!dismissedSet.has(screen.mode)}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
+          showFirstTimeIntro={screen.mode !== 'adaptive' && !dismissedSet.has(screen.mode)}
           onDismissGuide={handleDismissGuide}
           onFinish={handleFinishSession}
           onExit={() => setScreen({ name: 'home' })}
@@ -150,6 +199,9 @@ export function App() {
       <>
         <SummaryScreen
           summary={screen.summary}
+          isNewRecord={screen.isNewRecord}
+          soundEnabled={state.preferences.soundEnabled}
+          hapticsEnabled={state.preferences.hapticsEnabled}
           onReplay={() => handleSelectMode(screen.summary.mode)}
           onHome={() => setScreen({ name: 'home' })}
         />
@@ -165,6 +217,8 @@ export function App() {
         onSelectMode={handleSelectMode}
         onChangeDuration={handleChangeDuration}
         onChangeRange={handleChangeRange}
+        onToggleSound={handleToggleSound}
+        onToggleHaptics={handleToggleHaptics}
         onImportState={handleImportState}
       />
       {updateBanner}

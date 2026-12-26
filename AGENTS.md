@@ -23,17 +23,21 @@ Logic sinh câu hỏi, chấm điểm và lưu trữ được tách hoàn toàn 
   - Đợt 1 gồm: `arithmetic.ts`, `compare.ts`, `sequence.ts`, `operators.ts`.
   - Đợt 2 gồm: `estimation.ts` (ước lượng trực quan SVG) và `algebra.ts` (Vi-ét, hằng đẳng thức ngược, tận cùng `a^n mod 10`, rút gọn phân số).
   - Khi thêm mode mới (Đợt 3+): tạo generator mới, đăng ký vào `GENERATOR_MAP`, bổ sung hướng dẫn vào `modeGuides.ts`, thêm unit test trước (TDD).
-- `sessionEngine.ts`: kiểm tra đáp án, tính điểm, combo, thời gian phản xạ TB (`ms/câu`), tăng/giảm Rating động 0–40.
-- `storage.ts`: lưu `localStorage` với `schemaVersion: 1`, bọc `try/catch`, giới hạn lịch sử 20 phiên, tích lũy `modeStats` (tương thích ngược bằng cách backfill từ `history` nếu save cũ thiếu trường), hỗ trợ `exportStateJson` / `importStateJson`.
+- `sessionEngine.ts`: kiểm tra đáp án, tính điểm, combo, thời gian phản xạ TB (`ms/câu`), tăng/giảm Rating động 0–40, danh hiệu cấp bậc (`getRatingTier`), chọn câu thích ứng (`pickWeakestModes`, `selectAdaptiveMode`: 60% vào 2 mode yếu/chậm nhất, 40% xoay vòng).
+- `storage.ts`: lưu `localStorage` với `schemaVersion: 1`, bọc `try/catch`, giới hạn lịch sử 20 phiên, tích lũy `modeStats` (tương thích ngược bằng backfill từ `history`), tùy chọn `soundEnabled`/`hapticsEnabled` mặc định `true`, hỗ trợ `adaptiveBestScore` và `exportStateJson` / `importStateJson`.
+- `src/utils/feedback.ts`: phản hồi âm thanh Web Audio API thuần + `navigator.vibrate` (không dùng file MP3, bọc `try/catch` an toàn).
 
 ## Quy tắc giao diện & PWA bắt buộc
-1. **Bàn phím số tự dựng trong app**: mọi câu hỏi `inputType: 'number'` BẮT BUỘC dùng `src/components/NumericKeypad.tsx` (nút `>= 48px`, `touch-action: manipulation`). KHÔNG dùng `<input>` native để tránh bàn phím hệ thống Android bật lên che đề.
+1. **Bàn phím số tự dựng trong app**: mọi câu hỏi `inputType: 'number'` BẮT BUỘC dùng `src/components/NumericKeypad.tsx` (kiểu phím nổi 3D, nút `>= 52px`, `touch-action: manipulation`, OK theo màu accent mode). KHÔNG dùng `<input>` native để tránh bàn phím hệ thống Android bật lên che đề.
 2. **Service Worker offline chuẩn (`public/sw.js` + `src/swUpdate.ts`)**:
    - Đăng ký `./sw.js` với `scope: './'` và `updateViaCache: 'none'`.
+   - `CACHE_VERSION = 'mathreflex40-v3'`: precache `./`, `./index.html`, `./manifest.webmanifest`, `./icon.svg`, tự warm bundle hashed `assets/*.{js,css}` khi install và cache runtime để chạy offline trọn vẹn trên GitHub Pages subpath.
    - KHÔNG tự gọi `self.skipWaiting()` trong `install` để tránh cướp phiên đang chơi.
    - Lắng nghe `updatefound` và `registration.waiting`, hiển thị banner `"Có bản mới — Cập nhật"`. Khi bấm cập nhật: flush `saveState` -> gửi `{ type: 'SKIP_WAITING' }` -> reload đúng 1 lần khi `controllerchange` (có cờ `refreshing`).
-   - Đổi `CACHE_VERSION` mỗi khi thay đổi chiến lược cache hoặc asset precache; luôn dùng đường dẫn tương đối (`./`) cho GitHub Pages subpath.
 3. **Bảng Nháp Tay (`ScratchpadDrawer.tsx`)**: tách state vẽ nét riêng (`scratchpadState.ts`), dùng Pointer Events (`touch-none`), hỗ trợ Hoàn tác / Xóa hết / công tắc giữ hoặc tự xóa khi đổi câu, gợi ý tinh tế nút `Nháp` khi `question.level >= 30`. KHÔNG để thao tác vẽ re-render `Timer` hoặc đề.
-4. **Hướng dẫn luyện đúng**: giữ luồng mở `?` ở cả Trang chủ lẫn Màn chơi (mở `?` trong lúc chơi phải tạm dừng đồng hồ và không cộng thời gian tạm dừng vào `responseMs`).
-5. **Màu sắc & số học**: nền `#0B1120`, card `#131C31`, chữ `#E2E8F0`, nhấn xanh ngọc `#2DD4BF`, combo/cảnh báo `#FBBF24`, sai `#FB7185`; luôn dùng `tabular-nums` cho đồng hồ và biểu thức số.
+4. **Hướng dẫn luyện đúng**: giữ luồng mở `?` ở cả Trang chủ lẫn Màn chơi (kể cả chế độ Adaptive; mở `?` trong lúc chơi phải tạm dừng đồng hồ và không cộng thời gian tạm dừng vào `responseMs`).
+5. **Hệ màu & hiệu ứng 60fps (`src/index.css` + `src/components/ModeIcon.tsx`)**:
+   - Nền gốc `#080E1A` + radial glow mờ 2 góc + dot-grid CSS (không dùng ảnh nặng); thẻ kính mờ `.mr-glass`.
+   - Chỉ animate `transform` và `opacity` (không dùng `shadowBlur` nặng trên mobile).
+   - Màu accent riêng cho 6 mode + Adaptive: `arithmetic` `#22D3EE`, `compare` `#FBBF24`, `sequence` `#A78BFA`, `operators` `#34D399`, `estimation` `#FB7185`, `algebra` `#60A5FA`, `adaptive` `#2DD4BF`; luôn dùng `tabular-nums` cho đồng hồ và biểu thức số.
 6. **TDD cho engine**: mọi thay đổi ở `src/engine/` phải có unit test fail trước rồi mới viết code pass. Đảm bảo đáp án nguyên sạch, `compare` không trùng vế, `operators` có nghiệm duy nhất trong 4 lựa chọn (kể cả khi chia trung gian ra phân số), `estimation` trả `visual` thuần dữ liệu (render SVG an toàn trong React).

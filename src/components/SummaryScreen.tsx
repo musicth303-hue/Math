@@ -1,14 +1,28 @@
-import { MODE_GUIDE_MAP } from '../engine/modeGuides';
-import type { SessionSummary } from '../engine/sessionEngine';
+import { useEffect } from 'react';
+import { getSessionGuide } from '../engine/modeGuides';
+import { getRatingTier, type SessionSummary } from '../engine/sessionEngine';
+import { playSessionEnd } from '../utils/feedback';
+import { ModeIcon, getModeAccent } from './ModeIcon';
 
 interface SummaryScreenProps {
   summary: SessionSummary;
+  isNewRecord: boolean;
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
   onReplay: () => void;
   onHome: () => void;
 }
 
-export function SummaryScreen({ summary, onReplay, onHome }: SummaryScreenProps) {
-  const guide = MODE_GUIDE_MAP.get(summary.mode)!;
+export function SummaryScreen({
+  summary,
+  isNewRecord,
+  soundEnabled,
+  hapticsEnabled,
+  onReplay,
+  onHome,
+}: SummaryScreenProps) {
+  const guide = getSessionGuide(summary.mode);
+  const accent = getModeAccent(summary.mode);
   const avgSec = (summary.avgResponseMs / 1000).toFixed(1);
   const deltaText =
     summary.ratingDelta > 0
@@ -17,49 +31,78 @@ export function SummaryScreen({ summary, onReplay, onHome }: SummaryScreenProps)
         ? `${summary.ratingDelta}`
         : '0';
 
+  useEffect(() => {
+    if (summary.totalCount > 0) {
+      playSessionEnd(summary.ratingDelta > 0 || isNewRecord, soundEnabled, hapticsEnabled);
+    }
+    // Play once when arriving at summary screen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 pt-6 pb-8">
       <header className="text-center">
-        <p className="text-xs font-semibold tracking-wider text-[#2DD4BF] uppercase">
-          Tổng kết phiên
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-[#E2E8F0]">{guide.title}</h1>
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#11192C]/80 px-3 py-1">
+          <ModeIcon mode={summary.mode} className="h-4 w-4" />
+          <span className="text-[11px] font-bold tracking-wide" style={{ color: accent.hex }}>
+            Tổng kết phiên
+          </span>
+        </div>
+        <h1 className="mt-2 text-2xl font-extrabold text-[#F8FAFC]">{guide.title}</h1>
       </header>
 
-      <section className="rounded-2xl border border-white/5 bg-[#131C31] p-5 text-center">
-        <p className="text-xs text-[#94A3B8]">Tổng điểm</p>
-        <p className="mt-1 text-4xl font-bold text-[#FBBF24] tabular-nums">
+      <section
+        className="mr-glass relative overflow-hidden rounded-3xl p-5 text-center"
+        style={{ borderColor: accent.border }}
+      >
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[3px]"
+          style={{ backgroundColor: accent.hex }}
+        />
+
+        {isNewRecord && (
+          <span className="mb-2 inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-3 py-0.5 text-[11px] font-extrabold text-[#FBBF24]">
+            ★ Kỷ lục mới!
+          </span>
+        )}
+
+        <p className="text-xs font-medium text-[#94A3B8]">Tổng điểm</p>
+        <p className="mt-1 text-5xl font-extrabold text-[#FBBF24] tabular-nums">
           {summary.totalScore}
+        </p>
+        <p className="mt-1 text-[11px] font-semibold text-[#94A3B8]">
+          Cấp bậc: <span className="text-[#E2E8F0]">{getRatingTier(summary.ratingAfter)}</span>
         </p>
 
         <div className="mt-5 grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-[#0B1120] p-3">
-            <p className="text-[11px] text-[#94A3B8]">Chính xác</p>
-            <p className="mt-1 text-lg font-bold text-[#2DD4BF] tabular-nums">
+          <div className="rounded-2xl bg-[#080E1A]/80 p-3">
+            <p className="text-[10px] text-[#94A3B8]">Chính xác</p>
+            <p className="mt-1 text-lg font-extrabold text-[#34D399] tabular-nums">
               {summary.accuracy}%
             </p>
             <p className="text-[10px] text-[#64748B] tabular-nums">
               {summary.correctCount}/{summary.totalCount}
             </p>
           </div>
-          <div className="rounded-xl bg-[#0B1120] p-3">
-            <p className="text-[11px] text-[#94A3B8]">TB/câu</p>
-            <p className="mt-1 text-lg font-bold text-[#E2E8F0] tabular-nums">
+          <div className="rounded-2xl bg-[#080E1A]/80 p-3">
+            <p className="text-[10px] text-[#94A3B8]">TB/câu</p>
+            <p className="mt-1 text-lg font-extrabold text-[#F1F5F9] tabular-nums">
               {summary.totalCount > 0 ? `${avgSec}s` : '—'}
             </p>
             <p className="text-[10px] text-[#64748B] tabular-nums">
               Combo max {summary.maxCombo}
             </p>
           </div>
-          <div className="rounded-xl bg-[#0B1120] p-3">
-            <p className="text-[11px] text-[#94A3B8]">Rating</p>
-            <p className="mt-1 text-lg font-bold text-[#E2E8F0] tabular-nums">
+          <div className="rounded-2xl bg-[#080E1A]/80 p-3">
+            <p className="text-[10px] text-[#94A3B8]">Rating</p>
+            <p className="mt-1 text-lg font-extrabold text-[#F1F5F9] tabular-nums">
               {summary.ratingBefore}→{summary.ratingAfter}
             </p>
             <p
-              className={`text-[10px] font-bold tabular-nums ${
+              className={`text-[10px] font-extrabold tabular-nums ${
                 summary.ratingDelta > 0
-                  ? 'text-[#2DD4BF]'
+                  ? 'text-[#34D399]'
                   : summary.ratingDelta < 0
                     ? 'text-[#FB7185]'
                     : 'text-[#64748B]'
@@ -72,48 +115,54 @@ export function SummaryScreen({ summary, onReplay, onHome }: SummaryScreenProps)
       </section>
 
       {/* Wrong / Slow Review */}
-      <section className="flex-1 rounded-2xl border border-white/5 bg-[#131C31] p-4">
+      <section className="mr-glass flex-1 rounded-3xl p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#E2E8F0]">
+          <h2 className="text-sm font-bold text-[#F1F5F9]">
             Câu cần xem lại ({summary.reviewItems.length})
           </h2>
         </div>
 
         {summary.reviewItems.length === 0 ? (
-          <p className="mt-3 rounded-xl bg-[#0B1120] p-3 text-xs text-[#2DD4BF]">
+          <p className="mt-3 rounded-2xl bg-[#080E1A]/80 p-3 text-xs font-medium text-[#34D399]">
             Rất gọn! Bạn không có câu sai hoặc quá chậm trong phiên này.
           </p>
         ) : (
           <ul className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-1">
-            {summary.reviewItems.map((item) => (
-              <li
-                key={item.question.id}
-                className="rounded-xl bg-[#0B1120] p-3 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#E2E8F0] tabular-nums">
-                    {item.question.mode === 'compare' && item.question.subPrompt
-                      ? item.question.subPrompt.replace('|', ' vs ')
-                      : item.question.prompt}
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                      item.correct
-                        ? 'bg-[#FBBF24]/15 text-[#FBBF24]'
-                        : 'bg-[#FB7185]/15 text-[#FB7185]'
-                    }`}
-                  >
-                    {item.correct
-                      ? `Chậm ${(item.responseMs / 1000).toFixed(1)}s`
-                      : `Sai (${item.userAnswer})`}
-                  </span>
-                </div>
-                <p className="mt-1 text-[#2DD4BF]">
-                  Đáp án: <span className="font-semibold">{item.question.answer}</span>
-                </p>
-                <p className="mt-0.5 text-[#94A3B8]">{item.question.explain}</p>
-              </li>
-            ))}
+            {summary.reviewItems.map((item) => {
+              const itemAccent = getModeAccent(item.question.mode);
+              return (
+                <li
+                  key={item.question.id}
+                  className="rounded-2xl border border-white/5 bg-[#080E1A]/80 p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <ModeIcon mode={item.question.mode} className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate font-bold text-[#F1F5F9] tabular-nums">
+                        {item.question.mode === 'compare' && item.question.subPrompt
+                          ? item.question.subPrompt.replace('|', ' vs ')
+                          : item.question.prompt}
+                      </span>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        item.correct
+                          ? 'bg-[#FBBF24]/15 text-[#FBBF24]'
+                          : 'bg-[#FB7185]/15 text-[#FB7185]'
+                      }`}
+                    >
+                      {item.correct
+                        ? `Chậm ${(item.responseMs / 1000).toFixed(1)}s`
+                        : `Sai (${item.userAnswer})`}
+                    </span>
+                  </div>
+                  <p className="mt-1" style={{ color: itemAccent.hex }}>
+                    Đáp án: <span className="font-bold">{item.question.answer}</span>
+                  </p>
+                  <p className="mt-0.5 text-[#94A3B8]">{item.question.explain}</p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -122,14 +171,15 @@ export function SummaryScreen({ summary, onReplay, onHome }: SummaryScreenProps)
         <button
           type="button"
           onClick={onHome}
-          className="min-h-[52px] rounded-xl bg-[#131C31] text-sm font-semibold text-[#CBD5E1] active:bg-[#1A2642]"
+          className="mr-glass-soft min-h-[52px] rounded-2xl text-sm font-bold text-[#CBD5E1] active:scale-[0.985]"
         >
           Về trang chủ
         </button>
         <button
           type="button"
           onClick={onReplay}
-          className="min-h-[52px] rounded-xl bg-[#2DD4BF] text-sm font-bold text-[#0B1120] active:scale-[0.985]"
+          style={{ backgroundColor: accent.hex }}
+          className="min-h-[52px] rounded-2xl border-b-4 border-black/30 text-sm font-extrabold text-[#080E1A] active:translate-y-0.5 active:border-b-2"
         >
           Chơi lại
         </button>

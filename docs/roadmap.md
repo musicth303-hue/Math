@@ -22,7 +22,9 @@
 - [x] **Thống kê nhanh tốc độ & độ chính xác** theo từng mode (`modeStats` tương thích ngược `schemaVersion: 1`, backfill từ `history` cũ) hiển thị trên Trang chủ & ngăn `Thống kê`.
 - [x] **`sw.js` chuẩn (Service Worker)** có `CACHE_VERSION`, `updateViaCache: 'none'`, KHÔNG tự `skipWaiting()`, banner `"Có bản mới — Cập nhật"` flush save trước khi reload đúng 1 lần.
 
-## Đợt 3 — Cá nhân hóa & Tự động triển khai
-- [ ] **Adaptive Workout**: bài tập hỗn hợp 5–10 phút tự động xen kẽ điểm yếu theo Rating từng mode.
-- [ ] **Endurance / Zen mode**: luyện bền hoặc không áp lực điểm số/combo.
+## Đợt 3 — Cá nhân hóa, Thẩm mỹ & Tự động triển khai (Hoàn thành)
+- [x] **Adaptive Workout**: bài tập thích ứng ưu tiên ~60% câu hỏi cho tối đa 2 mode yếu/chậm nhất (40% xoay vòng mode khác; trộn đều 6 mode nếu chưa có dữ liệu) kèm `ADAPTIVE_GUIDE`.
+- [x] **Endurance / Zen mode**: chế độ `Zen · ∞` không áp lực đếm ngược.
+- [x] **Đại tu UI/UX & Game Feel 60fps**: nền `#080E1A` dot-grid + radial glow, glass cards, `ModeIcon.tsx` với bảng màu riêng 6 mode, Hero SVG progress ring + danh hiệu Rating 0–40, phím 3D `NumericKeypad`, `+điểm` bay lên, rung nhẹ khi sai, Web Audio API + rung (`src/utils/feedback.ts`) và bật/tắt âm thanh/rung tương thích ngược.
+- [x] **Offline Cache v3 (`public/sw.js`)**: `CACHE_VERSION = 'mathreflex40-v3'`, warm & runtime-cache bundle JS/CSS có hash cho chế độ máy bay.
 - [x] **GitHub Pages Actions**: workflow tự động chạy `npm test`, `npm run build` và deploy khi push lên nhánh `main`.
