@@ -25,4 +25,4 @@
 ## Đợt 3 — Cá nhân hóa & Tự động triển khai
 - [ ] **Adaptive Workout**: bài tập hỗn hợp 5–10 phút tự động xen kẽ điểm yếu theo Rating từng mode.
 - [ ] **Endurance / Zen mode**: luyện bền hoặc không áp lực điểm số/combo.
-- [ ] **GitHub Pages Actions**: workflow tự động chạy `npm test`, `npm run build` và deploy khi push lên nhánh `main`.
+- [x] **GitHub Pages Actions**: workflow tự động chạy `npm test`, `npm run build` và deploy khi push lên nhánh `main`.
