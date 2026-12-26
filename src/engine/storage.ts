@@ -1,0 +1,236 @@
+import { MODE_IDS } from './modeGuides';
+import { clampLevel } from './rng';
+import type { LevelRange, ModeId } from './types';
+
+export const STORAGE_KEY = 'mathreflex40_state';
+export const SCHEMA_VERSION = 1 as const;
+export const MAX_HISTORY = 20;
+const DEFAULT_RATING = 8;
+
+export interface SessionRecord {
+  id: string;
+  mode: ModeId;
+  playedAt: number;
+  durationSec: number | null;
+  score: number;
+  accuracy: number;
+  avgResponseMs: number;
+  totalCount: number;
+  correctCount: number;
+  ratingBefore: number;
+  ratingAfter: number;
+}
+
+export interface PersistedState {
+  schemaVersion: 1;
+  ratings: Record<ModeId, number>;
+  bestScores: Record<ModeId, number>;
+  history: SessionRecord[];
+  dismissedGuides: ModeId[];
+  preferences: {
+    durationSec: number | null;
+    rangeId: LevelRange['id'];
+  };
+}
+
+export interface StorageAdapter {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const VALID_MODE_SET: ReadonlySet<string> = new Set(MODE_IDS);
+const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
+  'auto',
+  '0-10',
+  '11-20',
+  '21-30',
+  '31-40',
+]);
+
+function getDefaultAdapter(): StorageAdapter | null {
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.localStorage) {
+      return globalThis.localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function createDefaultState(): PersistedState {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    ratings: {
+      arithmetic: DEFAULT_RATING,
+      compare: DEFAULT_RATING,
+      sequence: DEFAULT_RATING,
+      operators: DEFAULT_RATING,
+    },
+    bestScores: {
+      arithmetic: 0,
+      compare: 0,
+      sequence: 0,
+      operators: 0,
+    },
+    history: [],
+    dismissedGuides: [],
+    preferences: {
+      durationSec: 60,
+      rangeId: 'auto',
+    },
+  };
+}
+
+function sanitizeNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Record<string, unknown>;
+
+  const ratings: Record<ModeId, number> = { ...base.ratings };
+  if (obj.ratings && typeof obj.ratings === 'object') {
+    const r = obj.ratings as Record<string, unknown>;
+    for (const mode of MODE_IDS) {
+      ratings[mode] = clampLevel(sanitizeNumber(r[mode], base.ratings[mode]));
+    }
+  }
+
+  const bestScores: Record<ModeId, number> = { ...base.bestScores };
+  if (obj.bestScores && typeof obj.bestScores === 'object') {
+    const b = obj.bestScores as Record<string, unknown>;
+    for (const mode of MODE_IDS) {
+      bestScores[mode] = Math.max(0, Math.round(sanitizeNumber(b[mode], base.bestScores[mode])));
+    }
+  }
+
+  const history: SessionRecord[] = [];
+  if (Array.isArray(obj.history)) {
+    for (const item of obj.history) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.mode !== 'string' || !VALID_MODE_SET.has(rec.mode)) continue;
+      history.push({
+        id: typeof rec.id === 'string' ? rec.id : `h-${history.length}`,
+        mode: rec.mode as ModeId,
+        playedAt: sanitizeNumber(rec.playedAt, Date.now()),
+        durationSec:
+          rec.durationSec === null
+            ? null
+            : Math.max(0, Math.round(sanitizeNumber(rec.durationSec, 60))),
+        score: Math.max(0, Math.round(sanitizeNumber(rec.score, 0))),
+        accuracy: Math.max(0, Math.min(100, Math.round(sanitizeNumber(rec.accuracy, 0)))),
+        avgResponseMs: Math.max(0, Math.round(sanitizeNumber(rec.avgResponseMs, 0))),
+        totalCount: Math.max(0, Math.round(sanitizeNumber(rec.totalCount, 0))),
+        correctCount: Math.max(0, Math.round(sanitizeNumber(rec.correctCount, 0))),
+        ratingBefore: clampLevel(sanitizeNumber(rec.ratingBefore, DEFAULT_RATING)),
+        ratingAfter: clampLevel(sanitizeNumber(rec.ratingAfter, DEFAULT_RATING)),
+      });
+      if (history.length >= MAX_HISTORY) break;
+    }
+  }
+
+  const dismissedSet = new Set<ModeId>();
+  if (Array.isArray(obj.dismissedGuides)) {
+    for (const mode of obj.dismissedGuides) {
+      if (typeof mode === 'string' && VALID_MODE_SET.has(mode)) {
+        dismissedSet.add(mode as ModeId);
+      }
+    }
+  }
+
+  const preferences = { ...base.preferences };
+  if (obj.preferences && typeof obj.preferences === 'object') {
+    const p = obj.preferences as Record<string, unknown>;
+    if (p.durationSec === null || p.durationSec === 60 || p.durationSec === 90) {
+      preferences.durationSec = p.durationSec;
+    }
+    if (typeof p.rangeId === 'string' && VALID_RANGE_IDS.has(p.rangeId)) {
+      preferences.rangeId = p.rangeId as LevelRange['id'];
+    }
+  }
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    ratings,
+    bestScores,
+    history,
+    dismissedGuides: Array.from(dismissedSet),
+    preferences,
+  };
+}
+
+export function loadState(adapter?: StorageAdapter): PersistedState {
+  const base = createDefaultState();
+  const target = adapter ?? getDefaultAdapter();
+  if (!target) return base;
+  try {
+    const raw = target.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    return sanitizeState(JSON.parse(raw), base);
+  } catch {
+    return base;
+  }
+}
+
+export function saveState(state: PersistedState, adapter?: StorageAdapter): boolean {
+  const target = adapter ?? getDefaultAdapter();
+  if (!target) return false;
+  try {
+    target.setItem(STORAGE_KEY, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function recordSession(state: PersistedState, record: SessionRecord): PersistedState {
+  const nextBest = Math.max(state.bestScores[record.mode] ?? 0, record.score);
+  return {
+    ...state,
+    ratings: {
+      ...state.ratings,
+      [record.mode]: clampLevel(record.ratingAfter),
+    },
+    bestScores: {
+      ...state.bestScores,
+      [record.mode]: nextBest,
+    },
+    history: [record, ...state.history].slice(0, MAX_HISTORY),
+  };
+}
+
+export function dismissGuide(state: PersistedState, mode: ModeId): PersistedState {
+  const set = new Set<ModeId>(state.dismissedGuides);
+  set.add(mode);
+  return {
+    ...state,
+    dismissedGuides: Array.from(set),
+  };
+}
+
+export function exportStateJson(state: PersistedState): string {
+  return JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }, null, 2);
+}
+
+export function importStateJson(
+  json: string,
+  fallback: PersistedState = createDefaultState()
+): { ok: true; state: PersistedState } | { ok: false; error: string } {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, error: 'Định dạng JSON không hợp lệ.' };
+    }
+    return { ok: true, state: sanitizeState(parsed, fallback) };
+  } catch {
+    return { ok: false, error: 'Không thể đọc dữ liệu JSON.' };
+  }
+}
+
+export function getOverallRating(ratings: Record<ModeId, number>): number {
+  const total = MODE_IDS.reduce((acc, mode) => acc + clampLevel(ratings[mode]), 0);
+  return Math.round(total / MODE_IDS.length);
+}
