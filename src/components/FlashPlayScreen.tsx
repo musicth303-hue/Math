@@ -87,6 +87,7 @@ export function FlashPlayScreen({
   const attemptsRef = useRef<QuestionAttempt[]>([]);
   const answerStartRef = useRef<number>(performance.now());
   const timerRef = useRef<number | null>(null);
+  const submittedRef = useRef(false);
   const finishedRef = useRef(false);
   const seqCountRef = useRef(0);
 
@@ -120,6 +121,7 @@ export function FlashPlayScreen({
   const startRound = useCallback(
     (nextSeq?: FlashSequence) => {
       clearScheduled();
+      submittedRef.current = false;
       const target = nextSeq ?? generateFlashSequence(pickLevel(ratingBefore, rangeId));
       seqCountRef.current += 1;
       setSequence(target);
@@ -163,7 +165,14 @@ export function FlashPlayScreen({
       }, sequence.gapMs);
       return clearScheduled;
     }
-  }, [paused, phase, flashIndex, sequence, soundEnabled, clearScheduled]);
+
+    if (phase === 'feedback' && lastFeedback?.correct) {
+      timerRef.current = window.setTimeout(() => {
+        startRound();
+      }, 1100);
+      return clearScheduled;
+    }
+  }, [paused, phase, flashIndex, sequence, lastFeedback, soundEnabled, clearScheduled, startRound]);
 
   const finishSession = useCallback(() => {
     if (finishedRef.current) return;
@@ -181,11 +190,12 @@ export function FlashPlayScreen({
 
   const submitAnswer = useCallback(
     (raw: string) => {
-      if (phase !== 'answer' || paused || finishedRef.current) return;
+      if (submittedRef.current || phase !== 'answer' || paused || finishedRef.current) return;
+      submittedRef.current = true;
       clearScheduled();
       const responseMs = Math.max(150, Math.round(performance.now() - answerStartRef.current));
       const trimmed = raw.trim().replace(/−/g, '-');
-      const correct = Number(trimmed) === sequence.sum;
+      const correct = trimmed.length > 0 && Number(trimmed) === sequence.sum;
       const nextCombo = correct ? combo + 1 : 0;
       const gained = calculateQuestionScore({
         correct,
@@ -209,9 +219,6 @@ export function FlashPlayScreen({
 
       if (correct) {
         playCorrect(nextCombo, soundEnabled, hapticsEnabled);
-        timerRef.current = window.setTimeout(() => {
-          startRound();
-        }, 1100);
       } else {
         playWrong(soundEnabled, hapticsEnabled);
       }
@@ -225,13 +232,12 @@ export function FlashPlayScreen({
       currentQuestion,
       soundEnabled,
       hapticsEnabled,
-      startRound,
     ]
   );
 
   const handleInputChange = useCallback(
     (next: string) => {
-      if (phase !== 'answer' || paused || finishedRef.current) return;
+      if (submittedRef.current || phase !== 'answer' || paused || finishedRef.current) return;
       setInputValue(next);
       if (isInstant) {
         const res = evaluateInstantInput(currentQuestion, next);

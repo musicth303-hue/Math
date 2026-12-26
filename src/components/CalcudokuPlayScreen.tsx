@@ -77,6 +77,7 @@ export function CalcudokuPlayScreen({
   const [helpOpen, setHelpOpen] = useState(false);
 
   const attemptsRef = useRef<QuestionAttempt[]>([]);
+  const completedRef = useRef(false);
   const isNewTimeBestRef = useRef(false);
 
   const paused = introOpen || helpOpen;
@@ -103,6 +104,7 @@ export function CalcudokuPlayScreen({
   }, [paused, completedMs]);
 
   const startNewBoard = useCallback((nextSize: CalcudokuSize) => {
+    completedRef.current = false;
     setSize(nextSize);
     setPuzzle(generateCalcudokuPuzzle(nextSize));
     setGrid(createEmptyCalcudokuGrid(nextSize));
@@ -116,6 +118,8 @@ export function CalcudokuPlayScreen({
 
   const markSolved = useCallback(
     (totalMs: number) => {
+      if (completedRef.current) return;
+      completedRef.current = true;
       const levelEq = size === 3 ? 12 : 26;
       const gained = calculateQuestionScore({
         correct: true,
@@ -150,7 +154,7 @@ export function CalcudokuPlayScreen({
   );
 
   const handleSetValue = (val: number) => {
-    if (paused || completedMs !== null) return;
+    if (paused || completedRef.current || completedMs !== null) return;
     const { r, c } = selected;
     if (grid[r][c] === val) return;
     playTap(soundEnabled, hapticsEnabled);
@@ -170,7 +174,7 @@ export function CalcudokuPlayScreen({
   };
 
   const handleUndo = () => {
-    if (paused || completedMs !== null || undoStack.length === 0) return;
+    if (paused || completedRef.current || completedMs !== null || undoStack.length === 0) return;
     playTap(soundEnabled, hapticsEnabled);
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
@@ -179,7 +183,7 @@ export function CalcudokuPlayScreen({
   };
 
   const handleReset = () => {
-    if (paused || completedMs !== null) return;
+    if (paused || completedRef.current || completedMs !== null) return;
     playTap(soundEnabled, hapticsEnabled);
     setUndoStack((s) => [...s.slice(-30), cloneGrid(grid)]);
     setGrid(createEmptyCalcudokuGrid(size));
@@ -187,7 +191,7 @@ export function CalcudokuPlayScreen({
   };
 
   const handleCheck = () => {
-    if (paused || completedMs !== null) return;
+    if (paused || completedRef.current || completedMs !== null) return;
     if (evaluation.isSolved) {
       markSolved(Math.max(500, Math.round(elapsedMs)));
       return;

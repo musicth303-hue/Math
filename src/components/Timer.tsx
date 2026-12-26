@@ -19,12 +19,17 @@ export function SessionTimer({
 }: SessionTimerProps) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const expiredRef = useRef(false);
+  const expireTimeoutRef = useRef<number | null>(null);
   const onExpireRef = useRef(onExpire);
   onExpireRef.current = onExpire;
 
   useEffect(() => {
     setElapsedMs(0);
     expiredRef.current = false;
+    if (expireTimeoutRef.current !== null) {
+      window.clearTimeout(expireTimeoutRef.current);
+      expireTimeoutRef.current = null;
+    }
   }, [resetToken, durationSec]);
 
   useEffect(() => {
@@ -36,20 +41,33 @@ export function SessionTimer({
       const delta = now - lastTick;
       lastTick = now;
 
+      let shouldExpire = false;
       setElapsedMs((prev) => {
         const next = prev + delta;
         if (durationSec !== null && next >= durationSec * 1000) {
           if (!expiredRef.current) {
             expiredRef.current = true;
-            window.setTimeout(() => onExpireRef.current(), 0);
+            shouldExpire = true;
           }
           return durationSec * 1000;
         }
         return next;
       });
+      if (shouldExpire && expireTimeoutRef.current === null) {
+        expireTimeoutRef.current = window.setTimeout(() => {
+          expireTimeoutRef.current = null;
+          onExpireRef.current();
+        }, 0);
+      }
     }, 100);
 
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      if (expireTimeoutRef.current !== null) {
+        window.clearTimeout(expireTimeoutRef.current);
+        expireTimeoutRef.current = null;
+      }
+    };
   }, [durationSec, paused, resetToken]);
 
   const elapsedSec = Math.floor(elapsedMs / 1000);

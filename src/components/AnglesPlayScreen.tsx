@@ -290,6 +290,7 @@ export function AnglesPlayScreen({
   const questionStartRef = useRef<number>(performance.now());
   const pausedAtRef = useRef<number | null>(null);
   const nextTimerRef = useRef<number | null>(null);
+  const submittedRef = useRef(false);
   const finishedRef = useRef(false);
 
   const paused = introOpen || helpOpen;
@@ -315,6 +316,7 @@ export function AnglesPlayScreen({
       window.clearTimeout(nextTimerRef.current);
       nextTimerRef.current = null;
     }
+    submittedRef.current = false;
     setPuzzle(generateAnglePuzzle(pickLevel(ratingBefore, rangeId)));
     setInputValue('');
     setFeedback(null);
@@ -350,7 +352,17 @@ export function AnglesPlayScreen({
 
   const submitAnswer = useCallback(
     (rawVal: string) => {
-      if (paused || feedback || rawVal.length === 0 || rawVal === '-') return;
+      if (
+        submittedRef.current ||
+        finishedRef.current ||
+        paused ||
+        feedback ||
+        rawVal.length === 0 ||
+        rawVal === '-'
+      ) {
+        return;
+      }
+      submittedRef.current = true;
       const numeric = Number(rawVal);
       const correct = Number.isInteger(numeric) && numeric === puzzle.answer;
       const responseMs = Math.max(250, Math.round(performance.now() - questionStartRef.current));
@@ -374,6 +386,10 @@ export function AnglesPlayScreen({
       setScore((s) => s + gained);
       setFeedback({ correct, explain: puzzle.explain, answer: puzzle.answer });
 
+      if (nextTimerRef.current !== null) {
+        window.clearTimeout(nextTimerRef.current);
+        nextTimerRef.current = null;
+      }
       if (correct) {
         playCorrect(nextCombo, soundEnabled, hapticsEnabled);
         nextTimerRef.current = window.setTimeout(advancePuzzle, 720);
@@ -386,8 +402,9 @@ export function AnglesPlayScreen({
   );
 
   const handleInputChange = (nextVal: string) => {
+    if (submittedRef.current || finishedRef.current || feedback || paused) return;
     setInputValue(nextVal);
-    if (!isInstant || feedback || paused) return;
+    if (!isInstant) return;
     const verdict = evaluateInstantInput(currentQuestion, nextVal);
     if (verdict === 'correct' || verdict === 'wrong') {
       submitAnswer(nextVal);

@@ -105,6 +105,7 @@ export function PlayScreen({
   const questionStartRef = useRef<number>(performance.now());
   const pausedAtRef = useRef<number | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
+  const submittedRef = useRef(false);
   const finishedRef = useRef(false);
   const scorePopSeqRef = useRef(0);
 
@@ -162,6 +163,7 @@ export function PlayScreen({
       window.clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = null;
     }
+    submittedRef.current = false;
     setFeedback(null);
     setInputValue('');
     setQuestion(makeNextQuestion(mode, ratings, modeStats, rangeId));
@@ -172,7 +174,8 @@ export function PlayScreen({
 
   const submitAnswer = useCallback(
     (answerRaw: string) => {
-      if (feedback || paused || finishedRef.current) return;
+      if (submittedRef.current || feedback || paused || finishedRef.current) return;
+      submittedRef.current = true;
       const responseMs = Math.max(150, Math.round(performance.now() - questionStartRef.current));
       const correct = checkAnswer(question, answerRaw);
       const nextCombo = correct ? combo + 1 : 0;
@@ -199,6 +202,11 @@ export function PlayScreen({
         explain: question.explain,
       });
 
+      if (advanceTimerRef.current !== null) {
+        window.clearTimeout(advanceTimerRef.current);
+        advanceTimerRef.current = null;
+      }
+
       if (correct) {
         playCorrect(nextCombo, soundEnabled, hapticsEnabled);
         scorePopSeqRef.current += 1;
@@ -220,7 +228,7 @@ export function PlayScreen({
 
   const handleInputChange = useCallback(
     (next: string) => {
-      if (feedback || paused || finishedRef.current) return;
+      if (submittedRef.current || feedback || paused || finishedRef.current) return;
       setInputValue(next);
       if (isInstantNumeric) {
         const result = evaluateInstantInput(question, next);

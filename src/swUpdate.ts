@@ -23,9 +23,14 @@ export function useServiceWorkerUpdate(): SwUpdateController {
     }
 
     let cancelled = false;
+    let hadController = Boolean(navigator.serviceWorker.controller);
     let registrationRef: ServiceWorkerRegistration | null = null;
 
     const handleControllerChange = () => {
+      if (!hadController) {
+        hadController = true;
+        return;
+      }
       if (refreshingRef.current) return;
       refreshingRef.current = true;
       window.location.reload();

@@ -215,6 +215,11 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
       if (!item || typeof item !== 'object') continue;
       const rec = item as Record<string, unknown>;
       if (typeof rec.mode !== 'string' || !VALID_MODE_SET.has(rec.mode)) continue;
+      const totalCount = Math.max(0, Math.round(sanitizeNumber(rec.totalCount, 0)));
+      const correctCount = Math.min(
+        totalCount,
+        Math.max(0, Math.round(sanitizeNumber(rec.correctCount, 0)))
+      );
       history.push({
         id: typeof rec.id === 'string' ? rec.id : `h-${history.length}`,
         mode: rec.mode as ModeId,
@@ -226,8 +231,8 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
         score: Math.max(0, Math.round(sanitizeNumber(rec.score, 0))),
         accuracy: Math.max(0, Math.min(100, Math.round(sanitizeNumber(rec.accuracy, 0)))),
         avgResponseMs: Math.max(0, Math.round(sanitizeNumber(rec.avgResponseMs, 0))),
-        totalCount: Math.max(0, Math.round(sanitizeNumber(rec.totalCount, 0))),
-        correctCount: Math.max(0, Math.round(sanitizeNumber(rec.correctCount, 0))),
+        totalCount,
+        correctCount,
         ratingBefore: clampLevel(sanitizeNumber(rec.ratingBefore, DEFAULT_RATING)),
         ratingAfter: clampLevel(sanitizeNumber(rec.ratingAfter, DEFAULT_RATING)),
       });
@@ -244,10 +249,15 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
       const fallback = base.modeStats[mode] ?? createEmptyModeStat();
       if (rawEntry && typeof rawEntry === 'object') {
         const e = rawEntry as Record<string, unknown>;
+        const totalCount = Math.max(0, Math.round(sanitizeNumber(e.totalCount, fallback.totalCount)));
+        const correctCount = Math.min(
+          totalCount,
+          Math.max(0, Math.round(sanitizeNumber(e.correctCount, fallback.correctCount)))
+        );
         modeStats[mode] = {
           sessions: Math.max(0, Math.round(sanitizeNumber(e.sessions, fallback.sessions))),
-          totalCount: Math.max(0, Math.round(sanitizeNumber(e.totalCount, fallback.totalCount))),
-          correctCount: Math.max(0, Math.round(sanitizeNumber(e.correctCount, fallback.correctCount))),
+          totalCount,
+          correctCount,
           totalResponseMs: Math.max(
             0,
             Math.round(sanitizeNumber(e.totalResponseMs, fallback.totalResponseMs))
@@ -257,8 +267,13 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
         modeStats[mode] = { ...fallback };
       }
     }
+  } else if (Array.isArray(obj.history) && history.length > 0) {
+    modeStats = backfillModeStatsFromHistory(
+      history,
+      createRecordForModes(() => createEmptyModeStat())
+    );
   } else {
-    modeStats = backfillModeStatsFromHistory(history, base.modeStats);
+    modeStats = createRecordForModes((mode) => ({ ...base.modeStats[mode] }));
   }
 
   const dismissedSet = new Set<ModeId>();
@@ -266,6 +281,12 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     for (const mode of obj.dismissedGuides) {
       if (typeof mode === 'string' && VALID_MODE_SET.has(mode)) {
         dismissedSet.add(mode as ModeId);
+      }
+    }
+  } else {
+    for (const mode of base.dismissedGuides) {
+      if (VALID_MODE_SET.has(mode)) {
+        dismissedSet.add(mode);
       }
     }
   }
@@ -290,18 +311,20 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     }
   }
 
-  // Legacy saves without explicit elo compute average from the modes originally present
-  const fallbackRating =
-    presentRatingModes.length > 0
-      ? Math.round(
-          presentRatingModes.reduce((acc, m) => acc + ratings[m], 0) / presentRatingModes.length
-        )
-      : getOverallRating(ratings);
-
+  // Legacy saves without explicit elo compute average from the modes originally present;
+  // partial imports without any ratings preserve base.elo instead of resetting it.
   const elo =
     typeof obj.elo === 'number' && Number.isFinite(obj.elo)
       ? Math.max(ELO_FLOOR, Math.round(obj.elo))
-      : ratingToElo(fallbackRating);
+      : presentRatingModes.length > 0
+        ? ratingToElo(
+            Math.round(
+              presentRatingModes.reduce((acc, m) => acc + ratings[m], 0) / presentRatingModes.length
+            )
+          )
+        : typeof base.elo === 'number' && Number.isFinite(base.elo)
+          ? Math.max(ELO_FLOOR, Math.round(base.elo))
+          : ratingToElo(getOverallRating(ratings));
 
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -315,7 +338,8 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     modeStats,
     history,
     dismissedGuides: Array.from(dismissedSet),
-    onboardingSeen: typeof obj.onboardingSeen === 'boolean' ? obj.onboardingSeen : false,
+    onboardingSeen:
+      typeof obj.onboardingSeen === 'boolean' ? obj.onboardingSeen : (base.onboardingSeen ?? false),
     preferences,
   };
 }
@@ -349,17 +373,45 @@ export function recordSession(
   record: SessionRecord,
   eloAfter?: number
 ): PersistedState {
-  const nextBest = Math.max(state.bestScores[record.mode] ?? 0, record.score);
+  const safeScore = Number.isFinite(record.score) ? Math.max(0, Math.round(record.score)) : 0;
+  const prevBest = Number.isFinite(state.bestScores[record.mode])
+    ? Math.max(0, state.bestScores[record.mode])
+    : 0;
+  const nextBest = Math.max(prevBest, safeScore);
+  const safeTotalCount = Number.isFinite(record.totalCount)
+    ? Math.max(0, Math.round(record.totalCount))
+    : 0;
+  const safeCorrectCount = Number.isFinite(record.correctCount)
+    ? Math.min(safeTotalCount, Math.max(0, Math.round(record.correctCount)))
+    : 0;
+  const safeAvgMs = Number.isFinite(record.avgResponseMs)
+    ? Math.max(0, Math.round(record.avgResponseMs))
+    : 0;
+  const safeAccuracy = Number.isFinite(record.accuracy)
+    ? Math.max(0, Math.min(100, Math.round(record.accuracy)))
+    : 0;
+  const safeRatingBefore = Number.isFinite(record.ratingBefore)
+    ? clampLevel(record.ratingBefore)
+    : clampLevel(state.ratings[record.mode]);
+  const safeRatingAfter = Number.isFinite(record.ratingAfter)
+    ? clampLevel(record.ratingAfter)
+    : clampLevel(state.ratings[record.mode]);
+  const safePlayedAt = Number.isFinite(record.playedAt) ? record.playedAt : Date.now();
+  const safeDuration =
+    record.durationSec === null
+      ? null
+      : Number.isFinite(record.durationSec)
+        ? Math.max(0, Math.round(record.durationSec))
+        : 60;
+
   const prevStat = state.modeStats[record.mode] ?? createEmptyModeStat();
   const nextStat: ModeStat =
-    record.totalCount > 0
+    safeTotalCount > 0
       ? {
           sessions: prevStat.sessions + 1,
-          totalCount: prevStat.totalCount + record.totalCount,
-          correctCount:
-            prevStat.correctCount + Math.min(record.totalCount, Math.max(0, record.correctCount)),
-          totalResponseMs:
-            prevStat.totalResponseMs + Math.max(0, record.avgResponseMs) * record.totalCount,
+          totalCount: prevStat.totalCount + safeTotalCount,
+          correctCount: prevStat.correctCount + safeCorrectCount,
+          totalResponseMs: prevStat.totalResponseMs + safeAvgMs * safeTotalCount,
         }
       : prevStat;
 
@@ -368,11 +420,24 @@ export function recordSession(
       ? Math.max(ELO_FLOOR, Math.round(eloAfter))
       : state.elo;
 
+  const sanitizedRecord: SessionRecord = {
+    ...record,
+    playedAt: safePlayedAt,
+    durationSec: safeDuration,
+    score: safeScore,
+    accuracy: safeAccuracy,
+    avgResponseMs: safeAvgMs,
+    totalCount: safeTotalCount,
+    correctCount: safeCorrectCount,
+    ratingBefore: safeRatingBefore,
+    ratingAfter: safeRatingAfter,
+  };
+
   return {
     ...state,
     ratings: {
       ...state.ratings,
-      [record.mode]: clampLevel(record.ratingAfter),
+      [record.mode]: safeRatingAfter,
     },
     ...(nextElo !== undefined ? { elo: nextElo } : {}),
     bestScores: {
@@ -383,7 +448,7 @@ export function recordSession(
       ...state.modeStats,
       [record.mode]: nextStat,
     },
-    history: [record, ...state.history].slice(0, MAX_HISTORY),
+    history: [sanitizedRecord, ...state.history].slice(0, MAX_HISTORY),
   };
 }
 
@@ -452,24 +517,35 @@ export function recordAdaptiveSession(
 ): PersistedState {
   const nextStats: Record<ModeId, ModeStat> = { ...state.modeStats };
   const nextRatings: Record<ModeId, number> = { ...state.ratings };
+  const safeRatingDelta = Number.isFinite(params.ratingDelta) ? params.ratingDelta : 0;
 
   for (const mode of MODE_IDS) {
     const chunk = params.perMode[mode];
-    if (!chunk || chunk.totalCount <= 0) continue;
+    if (!chunk || !Number.isFinite(chunk.totalCount) || chunk.totalCount <= 0) continue;
+    const safeTotal = Math.round(chunk.totalCount);
+    const safeCorrect = Number.isFinite(chunk.correctCount)
+      ? Math.min(safeTotal, Math.max(0, Math.round(chunk.correctCount)))
+      : 0;
+    const safeResponseMs = Number.isFinite(chunk.totalResponseMs)
+      ? Math.max(0, Math.round(chunk.totalResponseMs))
+      : 0;
     const prev = nextStats[mode] ?? createEmptyModeStat();
     nextStats[mode] = {
       sessions: prev.sessions + 1,
-      totalCount: prev.totalCount + chunk.totalCount,
-      correctCount: prev.correctCount + Math.min(chunk.totalCount, Math.max(0, chunk.correctCount)),
-      totalResponseMs: prev.totalResponseMs + Math.max(0, chunk.totalResponseMs),
+      totalCount: prev.totalCount + safeTotal,
+      correctCount: prev.correctCount + safeCorrect,
+      totalResponseMs: prev.totalResponseMs + safeResponseMs,
     };
     // Gently nudge mode ratings when the adaptive session had at least 2 questions of that mode
-    if (chunk.totalCount >= 2 && params.ratingDelta !== 0) {
-      const modeAcc = chunk.correctCount / chunk.totalCount;
-      if (params.ratingDelta > 0 && modeAcc >= 0.75) {
-        nextRatings[mode] = clampLevel(nextRatings[mode] + 1);
-      } else if (params.ratingDelta < 0 && modeAcc < 0.5) {
-        nextRatings[mode] = clampLevel(nextRatings[mode] - 1);
+    if (safeTotal >= 2 && safeRatingDelta !== 0) {
+      const modeAcc = safeCorrect / safeTotal;
+      const currentRating = Number.isFinite(nextRatings[mode])
+        ? nextRatings[mode]
+        : DEFAULT_RATING;
+      if (safeRatingDelta > 0 && modeAcc >= 0.75) {
+        nextRatings[mode] = clampLevel(currentRating + 1);
+      } else if (safeRatingDelta < 0 && modeAcc < 0.5) {
+        nextRatings[mode] = clampLevel(currentRating - 1);
       }
     }
   }
@@ -478,12 +554,17 @@ export function recordAdaptiveSession(
     typeof params.eloAfter === 'number' && Number.isFinite(params.eloAfter)
       ? Math.max(ELO_FLOOR, Math.round(params.eloAfter))
       : state.elo;
+  const safeScore = Number.isFinite(params.score) ? Math.max(0, Math.round(params.score)) : 0;
+  const prevBest =
+    typeof state.adaptiveBestScore === 'number' && Number.isFinite(state.adaptiveBestScore)
+      ? Math.max(0, state.adaptiveBestScore)
+      : 0;
 
   return {
     ...state,
     ratings: nextRatings,
     ...(nextElo !== undefined ? { elo: nextElo } : {}),
-    adaptiveBestScore: Math.max(state.adaptiveBestScore ?? 0, params.score),
+    adaptiveBestScore: Math.max(prevBest, safeScore),
     modeStats: nextStats,
   };
 }
@@ -493,10 +574,13 @@ export function recordSchulteBestTime(
   size: SchulteSize,
   elapsedMs: number
 ): PersistedState {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) {
+    return state;
+  }
   const safeMs = Math.max(1, Math.round(elapsedMs));
   const key = String(size) as '3' | '4' | '5';
   const prev = state.schulteBestTimes?.[key];
-  if (typeof prev === 'number' && prev <= safeMs) {
+  if (typeof prev === 'number' && Number.isFinite(prev) && prev > 0 && prev <= safeMs) {
     return state;
   }
   return {
@@ -513,10 +597,13 @@ export function recordSumpleteBestTime(
   size: SumpleteSize,
   elapsedMs: number
 ): PersistedState {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) {
+    return state;
+  }
   const safeMs = Math.max(1, Math.round(elapsedMs));
   const key = String(size) as '3' | '4' | '5';
   const prev = state.sumpleteBestTimes?.[key];
-  if (typeof prev === 'number' && prev <= safeMs) {
+  if (typeof prev === 'number' && Number.isFinite(prev) && prev > 0 && prev <= safeMs) {
     return state;
   }
   return {
@@ -533,10 +620,13 @@ export function recordCalcudokuBestTime(
   size: CalcudokuSize,
   elapsedMs: number
 ): PersistedState {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) {
+    return state;
+  }
   const safeMs = Math.max(1, Math.round(elapsedMs));
   const key = String(size) as '3' | '4';
   const prev = state.calcudokuBestTimes?.[key];
-  if (typeof prev === 'number' && prev <= safeMs) {
+  if (typeof prev === 'number' && Number.isFinite(prev) && prev > 0 && prev <= safeMs) {
     return state;
   }
   return {

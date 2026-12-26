@@ -91,6 +91,8 @@ export function Game24PlayScreen({
   const attemptsRef = useRef<QuestionAttempt[]>([]);
   const roundStartRef = useRef<number>(performance.now());
   const pausedAtRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const solvedRef = useRef(false);
 
   const paused = introOpen || helpOpen;
 
@@ -103,6 +105,12 @@ export function Game24PlayScreen({
       pausedAtRef.current = null;
     }
   }, [paused]);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
 
   const usedCardSet = useMemo(() => {
     const s = new Set<number>();
@@ -122,6 +130,7 @@ export function Game24PlayScreen({
   const levelEq = puzzle.difficulty === 'easy' ? 10 : puzzle.difficulty === 'medium' ? 22 : 34;
 
   const loadNextPuzzle = useCallback(() => {
+    solvedRef.current = false;
     const next = pickGame24Puzzle(
       pickLevel(ratingBefore, rangeId),
       Math.random,
@@ -175,11 +184,12 @@ export function Game24PlayScreen({
   };
 
   const handleSubmit = () => {
-    if (paused || solved) return;
+    if (paused || solvedRef.current || solved) return;
     const check = validateGame24Attempt(puzzle.numbers, exprString, puzzle.target);
     const responseMs = Math.max(400, Math.round(performance.now() - roundStartRef.current));
 
     if (check.valid) {
+      solvedRef.current = true;
       const nextCombo = combo + 1;
       const penalty = hintStep === 2 ? 0.5 : hintStep === 1 ? 0.8 : 1;
       const base = calculateQuestionScore({
@@ -215,14 +225,18 @@ export function Game24PlayScreen({
     } else {
       setCombo(0);
       setShake(true);
-      window.setTimeout(() => setShake(false), 260);
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = window.setTimeout(() => {
+        shakeTimerRef.current = null;
+        setShake(false);
+      }, 260);
       setFeedback({ ok: false, text: check.reason ?? 'Biểu thức chưa bằng 24.' });
       playWrong(soundEnabled, hapticsEnabled);
     }
   };
 
   const handleSkipAndReveal = () => {
-    if (paused || solved) return;
+    if (paused || solvedRef.current || solved) return;
     const responseMs = Math.max(400, Math.round(performance.now() - roundStartRef.current));
     attemptsRef.current.push({
       question: {

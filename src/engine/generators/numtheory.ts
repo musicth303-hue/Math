@@ -38,7 +38,7 @@ function makeDivisibilityQuestion(level: number, rng: Rng): MathQuestion {
     // If x===0, 9 would also work! Avoid ambiguity by bumping a digit so missing digit is strictly in 1..8
     const safeDigits = [...digits];
     if (x === 0) {
-      safeDigits[2] = (safeDigits[2] + 1) % 10;
+      safeDigits[2] = safeDigits[2] === 9 ? 8 : safeDigits[2] + 1;
     }
     const safeSum = safeDigits[0] + safeDigits[1] + safeDigits[2];
     const ans = (9 - (safeSum % 9)) % 9;

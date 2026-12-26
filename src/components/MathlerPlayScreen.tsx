@@ -113,6 +113,8 @@ export function MathlerPlayScreen({
   const attemptsRef = useRef<QuestionAttempt[]>([]);
   const roundStartRef = useRef<number>(performance.now());
   const pausedAtRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const endedRef = useRef(false);
 
   const paused = introOpen || helpOpen;
 
@@ -125,6 +127,12 @@ export function MathlerPlayScreen({
       pausedAtRef.current = null;
     }
   }, [paused]);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
 
   const keyStatusMap = useMemo(() => {
     const map = new Map<string, MathlerTileStatus>();
@@ -142,6 +150,7 @@ export function MathlerPlayScreen({
   }, [rows]);
 
   const startNextPuzzle = useCallback(() => {
+    endedRef.current = false;
     setPuzzle(generateMathlerPuzzle(pickLevel(ratingBefore, rangeId)));
     setRows([]);
     setCurrentGuess('');
@@ -153,12 +162,16 @@ export function MathlerPlayScreen({
   const triggerShake = (msg: string) => {
     setErrorMsg(msg);
     setShake(true);
-    window.setTimeout(() => setShake(false), 260);
+    if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = window.setTimeout(() => {
+      shakeTimerRef.current = null;
+      setShake(false);
+    }, 260);
     playWrong(soundEnabled, hapticsEnabled);
   };
 
   const handleKey = (ch: string) => {
-    if (paused || status !== 'playing') return;
+    if (paused || endedRef.current || status !== 'playing') return;
     if (currentGuess.length >= puzzle.length) return;
     playTap(soundEnabled, hapticsEnabled);
     setErrorMsg(null);
@@ -166,14 +179,14 @@ export function MathlerPlayScreen({
   };
 
   const handleBackspace = () => {
-    if (paused || status !== 'playing' || currentGuess.length === 0) return;
+    if (paused || endedRef.current || status !== 'playing' || currentGuess.length === 0) return;
     playTap(soundEnabled, hapticsEnabled);
     setErrorMsg(null);
     setCurrentGuess((curr) => curr.slice(0, -1));
   };
 
   const handleSubmit = () => {
-    if (paused || status !== 'playing') return;
+    if (paused || endedRef.current || status !== 'playing') return;
     const check = validateMathlerGuess(currentGuess, puzzle.target, puzzle.length);
     if (!check.valid) {
       triggerShake(check.reason ?? 'Biểu thức chưa hợp lệ.');
@@ -190,6 +203,7 @@ export function MathlerPlayScreen({
     setErrorMsg(null);
 
     if (isWin || isLoss) {
+      endedRef.current = true;
       const responseMs = Math.max(500, Math.round(performance.now() - roundStartRef.current));
       const bonusTurns = Math.max(1, MATHLER_MAX_ATTEMPTS - nextRows.length + 1);
       const gained = isWin

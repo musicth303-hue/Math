@@ -76,6 +76,7 @@ export function PrimePlayScreen({
   const pausedAtRef = useRef<number | null>(null);
   const nextTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
+  const doneRef = useRef(false);
   const finishedRef = useRef(false);
   const seqRef = useRef(0);
   const popSeqRef = useRef(0);
@@ -115,6 +116,11 @@ export function PrimePlayScreen({
   }, [ratingBefore, eloBefore, durationSec, onFinish]);
 
   const spawnNext = useCallback(() => {
+    if (nextTimerRef.current !== null) {
+      window.clearTimeout(nextTimerRef.current);
+      nextTimerRef.current = null;
+    }
+    doneRef.current = false;
     const next = generatePrimePuzzle(pickLevel(ratingBefore, rangeId));
     setPuzzle(next);
     setCurrentValue(next.value);
@@ -124,7 +130,7 @@ export function PrimePlayScreen({
   }, [ratingBefore, rangeId]);
 
   const handlePrimeTap = (prime: PrimeFactor) => {
-    if (paused || finishedRef.current || flashState === 'done') return;
+    if (paused || finishedRef.current || doneRef.current || flashState === 'done') return;
 
     const responseMs = Math.max(120, Math.round(performance.now() - stepStartRef.current));
     const res = tryDivideByPrime(currentValue, prime);
@@ -166,8 +172,10 @@ export function PrimePlayScreen({
 
       if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
       if (res.next === 1) {
+        doneRef.current = true;
         setClearedCount((c) => c + 1);
         setFlashState('done');
+        if (nextTimerRef.current !== null) window.clearTimeout(nextTimerRef.current);
         nextTimerRef.current = window.setTimeout(spawnNext, 340);
       } else {
         setFlashState('ok');

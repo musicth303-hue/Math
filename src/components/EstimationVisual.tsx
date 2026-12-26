@@ -15,7 +15,7 @@ function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
 export function EstimationVisual({ visual }: EstimationVisualProps) {
   if (visual.kind === 'angle') {
     const cx = 110;
-    const cy = 92;
+    const cy = 84;
     const rayLen = 72;
     const arcR = 30;
     // SVG Y grows downward, so negate angles to render standard CCW math angles

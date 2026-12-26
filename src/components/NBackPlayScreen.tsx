@@ -72,6 +72,8 @@ export function NBackPlayScreen({
   const stepStartRef = useRef<number>(performance.now());
   const pausedAtRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
+  const submittedRef = useRef(false);
+  const correctCountRef = useRef(0);
 
   const paused = introOpen || helpOpen;
   const currentStep = sequence.steps[stepIdx];
@@ -98,6 +100,8 @@ export function NBackPlayScreen({
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    submittedRef.current = false;
+    correctCountRef.current = 0;
     setNLevel(nextN);
     setSequence(generateNBackSequence(nextN, SEQUENCE_LENGTH));
     setStepIdx(0);
@@ -116,15 +120,20 @@ export function NBackPlayScreen({
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    submittedRef.current = false;
     setFeedback(null);
     if (stepIdx + 1 >= sequence.length) {
       setDone(true);
-      playSessionEnd(correctCount >= Math.ceil(totalDecisions * 0.75), soundEnabled, hapticsEnabled);
+      playSessionEnd(
+        correctCountRef.current >= Math.ceil(totalDecisions * 0.75),
+        soundEnabled,
+        hapticsEnabled
+      );
       return;
     }
     setStepIdx((i) => i + 1);
     stepStartRef.current = performance.now();
-  }, [correctCount, hapticsEnabled, sequence.length, soundEnabled, stepIdx, totalDecisions]);
+  }, [hapticsEnabled, sequence.length, soundEnabled, stepIdx, totalDecisions]);
 
   const handleWarmupNext = () => {
     if (paused || !isWarmup || done) return;
@@ -133,7 +142,8 @@ export function NBackPlayScreen({
   };
 
   const handleChoice = (choice: 'match' | 'different') => {
-    if (paused || isWarmup || feedback !== null || done) return;
+    if (submittedRef.current || paused || isWarmup || feedback !== null || done) return;
+    submittedRef.current = true;
     const res = checkNBackResponse(currentStep, choice);
     const targetStep = currentStep.targetIndex !== null ? sequence.steps[currentStep.targetIndex] : null;
     const responseMs = Math.max(200, Math.round(performance.now() - stepStartRef.current));
@@ -166,7 +176,10 @@ export function NBackPlayScreen({
     });
 
     setAnsweredCount((c) => c + 1);
-    if (res.correct) setCorrectCount((c) => c + 1);
+    if (res.correct) {
+      correctCountRef.current += 1;
+      setCorrectCount(correctCountRef.current);
+    }
     setCombo(nextCombo);
     setScore((s) => s + gained);
     setFeedback({
@@ -176,6 +189,10 @@ export function NBackPlayScreen({
         : '',
     });
 
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
     if (res.correct) {
       playCorrect(nextCombo, soundEnabled, hapticsEnabled);
       timerRef.current = window.setTimeout(advanceStep, 600);

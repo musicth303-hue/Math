@@ -142,9 +142,9 @@ const FALLBACK_LEN5: readonly string[] = [
   '48-19',
   '6*7+3',
   '9*8-5',
-  '72/8+6',
-  '54/6+8',
-  '36/4+7',
+  '8/2+5',
+  '9/3+7',
+  '6/2+8',
   '14+27',
 ];
 
@@ -189,13 +189,13 @@ function tryBuildLen5(level: number, rng: Rng): string | null {
     const c = randInt(1, Math.min(9, a * b - 2), rng);
     return `${a}*${b}-${c}`;
   }
-  // ab/c+d (exact division)
-  const c = randInt(2, 9, rng);
-  const q = randInt(2, Math.floor(99 / c), rng);
-  const ab = c * q;
-  if (ab < 10 || ab > 99) return null;
+  // a/c+d (single-digit exact division so length is exactly 5)
+  const c = randInt(2, 4, rng);
+  const q = randInt(2, Math.floor(9 / c), rng);
+  const a = c * q;
+  if (a < 4 || a > 9) return null;
   const d = randInt(1, 9, rng);
-  return `${ab}/${c}+${d}`;
+  return `${a}/${c}+${d}`;
 }
 
 function tryBuildLen6(rng: Rng): string | null {

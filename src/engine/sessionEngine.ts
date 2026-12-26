@@ -51,7 +51,7 @@ export function ratingToElo(rawRating: number): number {
 }
 
 export function getEloRankInfo(rawElo: number): EloRankInfo {
-  const elo = Math.round(rawElo);
+  const elo = Number.isFinite(rawElo) ? Math.round(rawElo) : 1000;
   if (elo < 1150) {
     const minElo = 1000;
     const nextElo = 1150;
@@ -111,7 +111,9 @@ export function getEloRankInfo(rawElo: number): EloRankInfo {
 }
 
 export function applyEloDelta(currentElo: number, delta: number): number {
-  return Math.max(ELO_FLOOR, Math.round(currentElo + delta));
+  const safeBase = Number.isFinite(currentElo) ? currentElo : 1000;
+  const safeDelta = Number.isFinite(delta) ? delta : 0;
+  return Math.max(ELO_FLOOR, Math.round(safeBase + safeDelta));
 }
 
 export const SLOW_THRESHOLD_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, number>([
@@ -251,7 +253,7 @@ export function calculateQuestionScore(params: {
   if (!params.correct) return 0;
   const base = 100 + params.level * 2;
   const speedBonus = Math.max(0, Math.round((8000 - Math.max(0, params.responseMs)) / 160));
-  const comboMultiplier = 1 + Math.min(params.combo - 1, 10) * 0.1;
+  const comboMultiplier = 1 + Math.min(Math.max(0, params.combo - 1), 10) * 0.1;
   return Math.round((base + speedBonus) * comboMultiplier);
 }
 
@@ -321,7 +323,9 @@ export function calculateRatingDelta(params: {
 }
 
 export function applyRatingDelta(currentRating: number, delta: number): number {
-  return Math.max(0, Math.min(40, Math.round(currentRating + delta)));
+  const safeBase = Number.isFinite(currentRating) ? currentRating : 0;
+  const safeDelta = Number.isFinite(delta) ? delta : 0;
+  return Math.max(0, Math.min(40, Math.round(safeBase + safeDelta)));
 }
 
 export function summarizeSession(params: {

@@ -138,7 +138,7 @@ export function advanceRaindrops(
   drops: readonly RaindropItem[],
   dtSec: number
 ): { active: RaindropItem[]; missed: RaindropItem[] } {
-  const safeDt = Math.max(0, dtSec);
+  const safeDt = Number.isFinite(dtSec) ? Math.max(0, dtSec) : 0;
   const active: RaindropItem[] = [];
   const missed: RaindropItem[] = [];
 

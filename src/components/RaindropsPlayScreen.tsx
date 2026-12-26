@@ -82,9 +82,17 @@ export function RaindropsPlayScreen({
   const attemptsRef = useRef<QuestionAttempt[]>([]);
   const burstKeyRef = useRef(1);
   const startedRef = useRef(false);
+  const flashTimerRef = useRef<number | null>(null);
+  const finishedRef = useRef(false);
 
   const paused = introOpen || helpOpen || gameOver;
   const isInstant = inputMode === 'instant';
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const updateSize = () => {
@@ -110,6 +118,12 @@ export function RaindropsPlayScreen({
   }, [baseLevel]);
 
   const finishGame = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = null;
+    }
     const summary = summarizeSession({
       mode: 'raindrops',
       ratingBefore,
@@ -204,7 +218,11 @@ export function RaindropsPlayScreen({
   const triggerWrongFlash = useCallback(() => {
     setFlashWrong(true);
     playWrong(soundEnabled, hapticsEnabled);
-    window.setTimeout(() => setFlashWrong(false), 260);
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = null;
+      setFlashWrong(false);
+    }, 260);
   }, [hapticsEnabled, soundEnabled]);
 
   const popDrop = useCallback(

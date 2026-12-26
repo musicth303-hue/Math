@@ -79,6 +79,7 @@ export function SumpletePlayScreen({
   const [helpOpen, setHelpOpen] = useState(false);
 
   const attemptsRef = useRef<QuestionAttempt[]>([]);
+  const completedRef = useRef(false);
   const isNewTimeBestRef = useRef(false);
 
   const paused = introOpen || helpOpen;
@@ -109,6 +110,7 @@ export function SumpletePlayScreen({
 
   const startNewBoard = useCallback(
     (nextSize: SumpleteSize) => {
+      completedRef.current = false;
       setSize(nextSize);
       setPuzzle(generateSumpletePuzzle(nextSize, ratingBefore));
       setMarks(createEmptySumpleteMarks(nextSize));
@@ -121,7 +123,7 @@ export function SumpletePlayScreen({
   );
 
   const handleCellTap = (r: number, c: number) => {
-    if (paused || completedMs !== null) return;
+    if (paused || completedRef.current || completedMs !== null) return;
     playTap(soundEnabled, hapticsEnabled);
 
     const prevSnapshot = cloneMarks(marks);
@@ -133,6 +135,7 @@ export function SumpletePlayScreen({
 
     const nextEval = evaluateSumpleteState(puzzle, nextMarks);
     if (nextEval.isSolved) {
+      completedRef.current = true;
       const totalMs = Math.max(500, Math.round(elapsedMs));
       const levelEq = size === 3 ? 10 : size === 4 ? 22 : 34;
       const gained = calculateQuestionScore({

@@ -1,11 +1,21 @@
-/* MathReflex — Offline Service Worker v7.2 (GitHub Pages subpath + lazy chunks safe) */
-const CACHE_VERSION = 'mathreflex-v7.2';
+/* MathReflex — Offline Service Worker v7.3 (GitHub Pages subpath + lazy chunks safe) */
+const CACHE_VERSION = 'mathreflex-v7.3';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg?v=5',
 ];
+
+function isCodeOrStyleUrl(url) {
+  const pathname = url.pathname.toLowerCase();
+  return pathname.endsWith('.js') || pathname.endsWith('.mjs') || pathname.endsWith('.css');
+}
+
+function isHtmlResponse(response) {
+  const contentType = response && response.headers ? (response.headers.get('content-type') || '') : '';
+  return contentType.toLowerCase().includes('text/html');
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -91,9 +101,17 @@ self.addEventListener('fetch', (event) => {
   // Same-origin static assets & hashed JS/CSS bundles: cache-first with runtime caching
   event.respondWith(
     caches.match(request).then((cached) => {
-      if (cached) return cached;
+      if (cached) {
+        if (isCodeOrStyleUrl(url) && isHtmlResponse(cached)) {
+          return Response.error();
+        }
+        return cached;
+      }
       return fetch(request)
         .then((response) => {
+          if (isCodeOrStyleUrl(url) && isHtmlResponse(response)) {
+            return Response.error();
+          }
           if (response && response.ok && (response.type === 'basic' || response.type === 'cors')) {
             const copy = response.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));

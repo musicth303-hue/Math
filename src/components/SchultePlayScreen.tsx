@@ -73,6 +73,7 @@ export function SchultePlayScreen({
   const tapStartRef = useRef<number>(performance.now());
   const pausedAtRef = useRef<number | null>(null);
   const wrongTimerRef = useRef<number | null>(null);
+  const completedRef = useRef(false);
   const isNewTimeBestRef = useRef(false);
 
   const paused = introOpen || helpOpen;
@@ -109,6 +110,7 @@ export function SchultePlayScreen({
 
   const resetBoard = useCallback((nextSize: SchulteSize) => {
     if (wrongTimerRef.current !== null) window.clearTimeout(wrongTimerRef.current);
+    completedRef.current = false;
     setSize(nextSize);
     setGrid(generateSchulteGrid(nextSize));
     setExpected(1);
@@ -123,7 +125,7 @@ export function SchultePlayScreen({
   }, []);
 
   const handleCellTap = (num: number) => {
-    if (paused || completedMs !== null) return;
+    if (paused || completedRef.current || completedMs !== null) return;
 
     const now = performance.now();
     const tapMs = Math.max(100, Math.round(now - tapStartRef.current));
@@ -158,6 +160,7 @@ export function SchultePlayScreen({
       setExpected(res.nextExpected);
 
       if (res.completed) {
+        completedRef.current = true;
         const totalMs = Math.max(100, Math.round(elapsedMs));
         setCompletedMs(totalMs);
         isNewTimeBestRef.current = bestForSize === undefined || totalMs < bestForSize;
