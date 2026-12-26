@@ -34,9 +34,11 @@ import {
   type SessionModeId,
 } from '../engine/types';
 import { DEFAULT_AMBIENT_VOLUME } from '../utils/ambientAudio';
+import { buildHybridRows, getModeArtworkMeta } from '../utils/homeLayout';
 import { AmbientControl } from './AmbientControl';
 import { GuideModal } from './GuideModal';
-import { ModeIcon, getModeAccent } from './ModeIcon';
+import { ModeCardArtwork } from './ModeCardArtwork';
+import { ModeIcon, ModeIconBadge, getModeAccent } from './ModeIcon';
 import { OnboardingModal } from './OnboardingModal';
 
 const RANGE_DISPLAY_LABEL_MAP: ReadonlyMap<LevelRange['id'], string> = new Map([
@@ -132,6 +134,11 @@ export function HomeScreen({
     return tab.modes;
   }, [activeTab]);
 
+  const hybridRows = useMemo(
+    () => buildHybridRows(visibleModes, activeTab),
+    [visibleModes, activeTab]
+  );
+
   const activeGuide = guideMode ? getSessionGuide(guideMode) : undefined;
 
   // SVG circular progress ring math (tracks progress toward next rank tier)
@@ -207,12 +214,10 @@ export function HomeScreen({
       {/* Header */}
       <header className="flex items-center justify-between gap-1.5 min-[400px]:gap-2">
         <div className="min-w-0">
-          <h1 className="text-lg font-extrabold tracking-tight text-[#F1F5F9] min-[400px]:text-xl">
-            <span className="bg-gradient-to-r from-[#22D3EE] to-[#2DD4BF] bg-clip-text text-transparent">
-              MathReflex
-            </span>
+          <h1 className="text-lg font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-xl">
+            Math<span className="text-[#2DD4BF]">Reflex</span>
           </h1>
-          <p className="truncate text-[10px] text-[#94A3B8] min-[400px]:text-[11px]">
+          <p className="truncate text-[10px] font-medium text-[#94A3B8] min-[400px]:text-[11px]">
             Phản xạ toán nhanh · {ALL_HUB_MODE_IDS.length} chế độ
           </p>
         </div>
@@ -222,7 +227,7 @@ export function HomeScreen({
             type="button"
             onClick={() => setShowOnboarding(true)}
             aria-label="Hướng dẫn nhanh"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#11192C]/80 text-sm font-bold text-[#94A3B8] transition active:scale-95 active:text-[#2DD4BF] min-[400px]:h-9 min-[400px]:w-9"
+            className="mr-surface-badge flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold text-[#CBD5E1] transition active:scale-95 active:text-[#2DD4BF] min-[400px]:h-9 min-[400px]:w-9"
           >
             ?
           </button>
@@ -232,10 +237,10 @@ export function HomeScreen({
             onClick={onToggleSound}
             aria-label={state.preferences.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
             aria-pressed={state.preferences.soundEnabled}
-            className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
+            className={`mr-surface-badge flex h-8 w-8 items-center justify-center rounded-xl text-sm transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
               state.preferences.soundEnabled
-                ? 'border-[#22D3EE]/40 bg-[#22D3EE]/12 text-[#22D3EE]'
-                : 'border-white/10 bg-[#11192C]/80 text-[#64748B]'
+                ? '!border-[#22D3EE]/45 text-[#22D3EE]'
+                : 'text-[#64748B]'
             }`}
           >
             {state.preferences.soundEnabled ? (
@@ -279,10 +284,10 @@ export function HomeScreen({
             onClick={onToggleHaptics}
             aria-label={state.preferences.hapticsEnabled ? 'Tắt rung' : 'Bật rung'}
             aria-pressed={state.preferences.hapticsEnabled}
-            className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
+            className={`mr-surface-badge flex h-8 w-8 items-center justify-center rounded-xl text-sm transition active:scale-95 min-[400px]:h-9 min-[400px]:w-9 ${
               state.preferences.hapticsEnabled
-                ? 'border-[#A78BFA]/40 bg-[#A78BFA]/12 text-[#A78BFA]'
-                : 'border-white/10 bg-[#11192C]/80 text-[#64748B]'
+                ? '!border-[#A78BFA]/45 text-[#A78BFA]'
+                : 'text-[#64748B]'
             }`}
           >
             <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
@@ -303,10 +308,10 @@ export function HomeScreen({
               setShowStats((v) => !v);
               setShowBackup(false);
             }}
-            className={`flex h-8 items-center justify-center rounded-xl border px-2 text-[11px] font-semibold transition active:scale-95 min-[400px]:h-9 min-[400px]:px-2.5 min-[400px]:text-xs ${
+            className={`mr-surface-badge flex h-8 items-center justify-center rounded-xl px-2 text-[11px] font-semibold transition active:scale-95 min-[400px]:h-9 min-[400px]:px-2.5 min-[400px]:text-xs ${
               showStats
-                ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/15 text-[#2DD4BF]'
-                : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
+                ? '!border-[#2DD4BF]/50 text-[#2DD4BF]'
+                : 'text-[#CBD5E1]'
             }`}
           >
             <svg
@@ -332,10 +337,10 @@ export function HomeScreen({
               setShowStats(false);
               setBackupMsg(null);
             }}
-            className={`h-8 rounded-xl border px-2 text-[11px] font-semibold transition active:scale-95 min-[400px]:h-9 min-[400px]:px-2.5 min-[400px]:text-xs ${
+            className={`mr-surface-badge h-8 rounded-xl px-2 text-[11px] font-semibold transition active:scale-95 min-[400px]:h-9 min-[400px]:px-2.5 min-[400px]:text-xs ${
               showBackup
-                ? 'border-[#FBBF24]/50 bg-[#FBBF24]/15 text-[#FBBF24]'
-                : 'border-white/10 bg-[#11192C]/80 text-[#CBD5E1]'
+                ? '!border-[#FBBF24]/50 text-[#FBBF24]'
+                : 'text-[#CBD5E1]'
             }`}
           >
             Lưu
@@ -343,20 +348,27 @@ export function HomeScreen({
         </div>
       </header>
 
-      {/* Hero Progress Ring Card */}
-      <section data-tour="hero-elo" className="mr-glass relative overflow-hidden rounded-3xl p-4">
+      {/* Hero Progress Ring Card — Raised 2.5D charcoal/navy slab */}
+      <section
+        data-tour="hero-elo"
+        className="mr-surface-raised mr-bevel-highlight relative overflow-hidden rounded-[24px] p-4"
+        style={{
+          backgroundImage:
+            'linear-gradient(128deg, rgba(22, 31, 48, 0.96) 0%, rgba(11, 17, 30, 0.96) 56%, rgba(45, 212, 191, 0.14) 100%)',
+        }}
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[#22D3EE]/12 blur-2xl"
+          className="pointer-events-none absolute -top-10 -right-8 h-28 w-28 rounded-full bg-white/[0.06]"
         />
         <div className="relative flex items-center gap-4">
-          <div className="relative shrink-0" style={{ width: ringSize, height: ringSize }}>
+          <div className="mr-surface-well relative shrink-0 rounded-full p-1" style={{ width: ringSize + 8, height: ringSize + 8 }}>
             <svg width={ringSize} height={ringSize} className="-rotate-90">
               <defs>
                 <linearGradient id="mr-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#22D3EE" />
-                  <stop offset="55%" stopColor="#2DD4BF" />
-                  <stop offset="100%" stopColor="#A78BFA" />
+                  <stop offset="0%" stopColor="#F8FAFC" />
+                  <stop offset="48%" stopColor="#2DD4BF" />
+                  <stop offset="100%" stopColor="#22D3EE" />
                 </linearGradient>
               </defs>
               <circle
@@ -381,10 +393,10 @@ export function HomeScreen({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg leading-none font-extrabold text-[#F8FAFC] tabular-nums">
+              <span className="text-lg leading-none font-black text-[#F8FAFC] tabular-nums">
                 {currentElo}
               </span>
-              <span className="mt-0.5 text-[9px] font-bold tracking-wider text-[#2DD4BF]">
+              <span className="mt-0.5 text-[9px] font-bold tracking-widest text-[#2DD4BF]">
                 ELO
               </span>
             </div>
@@ -392,10 +404,10 @@ export function HomeScreen({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-lg border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 px-2 py-0.5 text-[11px] font-bold text-[#2DD4BF]">
+              <span className="mr-surface-badge rounded-lg !border-[#2DD4BF]/35 px-2 py-0.5 text-[11px] font-extrabold text-[#F8FAFC]">
                 {rankInfo.title}
               </span>
-              <span className="rounded-md bg-white/8 px-1.5 py-0.5 text-[10px] font-semibold text-[#CBD5E1]">
+              <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-[#CBD5E1]">
                 {rankInfo.zone}
               </span>
             </div>
@@ -403,35 +415,35 @@ export function HomeScreen({
             {/* Progress bar to next rank tier */}
             <div className="mt-2">
               <div className="flex items-center justify-between text-[10px] text-[#94A3B8] tabular-nums">
-                <span>
+                <span className="truncate">
                   {rankInfo.nextElo !== null && rankInfo.nextTitle
                     ? `Tiếp: ${rankInfo.nextTitle}`
                     : 'Đỉnh cao phản xạ'}
                 </span>
-                <span>
+                <span className="shrink-0 pl-2 font-semibold text-[#CBD5E1]">
                   {rankInfo.nextElo !== null
                     ? `${currentElo} / ${rankInfo.nextElo}`
                     : `${currentElo}+ ELO`}
                 </span>
               </div>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="mr-surface-recessed mt-1 h-2 w-full overflow-hidden rounded-full p-[1px]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#22D3EE] via-[#2DD4BF] to-[#A78BFA] transition-[width] duration-500 ease-out"
+                  className="h-full rounded-full bg-gradient-to-r from-[#2DD4BF] via-[#22D3EE] to-[#F8FAFC] transition-[width] duration-500 ease-out"
                   style={{ width: `${Math.round(progress * 100)}%` }}
                 />
               </div>
             </div>
 
             <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-1.5">
+              <div className="mr-surface-well rounded-xl px-3 py-1.5">
                 <p className="text-[10px] text-[#94A3B8]">Chính xác TB</p>
-                <p className="mt-0.5 text-sm font-bold text-[#E2E8F0] tabular-nums">
+                <p className="mt-0.5 text-sm font-extrabold text-[#F8FAFC] tabular-nums">
                   {overallStats.accuracy !== null ? `${overallStats.accuracy}%` : '—'}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#080E1A]/70 px-3 py-1.5">
+              <div className="mr-surface-well rounded-xl px-3 py-1.5">
                 <p className="text-[10px] text-[#94A3B8]">Số phiên đã lưu</p>
-                <p className="mt-0.5 text-sm font-bold text-[#E2E8F0] tabular-nums">
+                <p className="mt-0.5 text-sm font-extrabold text-[#F8FAFC] tabular-nums">
                   {overallStats.totalSessions}
                 </p>
               </div>
@@ -440,46 +452,70 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* Primary CTA: Adaptive Workout */}
+      {/* Primary Hero Banner CTA: Adaptive Workout (1-column wide, reference aesthetic + safe text zone) */}
       <div className="relative flex items-stretch gap-2">
         <button
           type="button"
           data-tour="adaptive-cta"
           onClick={() => onSelectMode('adaptive')}
-          className="flex min-h-[60px] flex-1 items-center justify-between rounded-2xl border-b-4 border-[#0E7490] bg-gradient-to-r from-[#2DD4BF] via-[#22D3EE] to-[#38BDF8] px-4 py-3 text-left text-[#06202B] shadow-lg transition active:translate-y-0.5 active:border-b-2"
+          className="mr-surface-raised mr-bevel-highlight relative min-h-[106px] flex-1 overflow-hidden rounded-[22px] p-4 text-left transition active:scale-[0.985]"
+          style={{
+            backgroundImage:
+              'linear-gradient(124deg, rgba(16, 24, 40, 0.97) 0%, rgba(12, 20, 34, 0.94) 50%, rgba(45, 212, 191, 0.3) 100%)',
+            borderColor: 'rgba(45, 212, 191, 0.42)',
+          }}
         >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#06202B]/15">
-              <ModeIcon mode="adaptive" className="h-5 w-5 [&_path]:stroke-[#06202B]" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-base leading-tight font-extrabold">
-                Luyện Thích Ứng
+          {/* Left accent bar */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-[3.5px] bg-[#2DD4BF]"
+          />
+
+          {/* Safe text & badge zone — leaves clear gap before tilted 2.5D artwork */}
+          <div className="relative z-10 flex h-full flex-col justify-between pr-[108px] min-[400px]:pr-[124px]">
+            <div className="flex items-center gap-2">
+              <ModeIconBadge mode="adaptive" size="md" />
+              <span className="mr-surface-badge rounded-full !border-[#2DD4BF]/40 px-2 py-0.5 text-[9px] font-black tracking-wider uppercase text-[#2DD4BF]">
+                Đề xuất
+              </span>
+            </div>
+
+            <div className="mt-3">
+              <p className="text-[19px] leading-none font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-[21px]">
+                LUYỆN THÍCH ỨNG
               </p>
-              <p className="mt-0.5 truncate text-[11px] font-semibold text-[#06202B]/80">
+              <p className="mt-1.5 truncate text-[11px] font-medium text-[#CBD5E1]">
                 {adaptiveSubtitle}
               </p>
+              <span className="mr-surface-cta mt-2.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-black tracking-wide uppercase">
+                Bắt đầu <span>→</span>
+              </span>
             </div>
           </div>
-          <span className="ml-2 shrink-0 text-xl font-black">→</span>
+
+          <ModeCardArtwork
+            mode="adaptive"
+            variant="banner"
+            className="absolute -right-4 -bottom-4 h-[108px] w-[108px] min-[400px]:h-[124px] min-[400px]:w-[124px]"
+          />
         </button>
 
         <button
           type="button"
           onClick={() => setGuideMode('adaptive')}
           aria-label={`Cách rèn đúng cho ${ADAPTIVE_GUIDE.title}`}
-          className="mr-glass-soft flex w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-[#94A3B8] transition active:scale-95 active:text-[#2DD4BF]"
+          className="mr-surface-badge flex w-11 shrink-0 items-center justify-center rounded-[18px] text-sm font-bold text-[#CBD5E1] transition active:scale-95 active:text-[#2DD4BF]"
         >
           ?
         </button>
       </div>
 
-      {/* Segmented Controls: Duration, Input Mode & Difficulty */}
-      <section className="mr-glass-soft space-y-2.5 rounded-2xl p-3">
+      {/* Segmented Controls: Recessed tracks inside raised tray */}
+      <section className="mr-surface-raised-sm space-y-2.5 rounded-[20px] p-3">
         <div className="flex items-center gap-2">
           <div
             data-tour="duration-picker"
-            className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-[#080E1A]/80 p-1"
+            className="mr-surface-recessed grid flex-1 grid-cols-3 gap-1 rounded-xl p-1"
           >
             {DURATION_OPTIONS.map((opt) => {
               const active = state.preferences.durationSec === opt.value;
@@ -488,10 +524,10 @@ export function HomeScreen({
                   key={opt.label}
                   type="button"
                   onClick={() => onChangeDuration(opt.value)}
-                  className={`min-h-[36px] rounded-lg text-xs font-bold transition ${
+                  className={`min-h-[36px] rounded-lg text-xs font-extrabold transition ${
                     active
-                      ? 'bg-[#2DD4BF] text-[#080E1A] shadow-sm'
-                      : 'text-[#94A3B8] active:text-[#E2E8F0]'
+                      ? 'bg-[#F8FAFC] text-[#060B14] shadow-[0_2px_6px_rgba(0,0,0,0.45)]'
+                      : 'text-[#94A3B8] active:text-[#F8FAFC]'
                   }`}
                 >
                   {opt.value === null ? 'Zen · ∞' : opt.label}
@@ -504,7 +540,7 @@ export function HomeScreen({
             data-tour="input-mode"
             role="group"
             aria-label="Cách bấm"
-            className="grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-[#080E1A]/80 p-1"
+            className="mr-surface-recessed grid shrink-0 grid-cols-2 gap-1 rounded-xl p-1"
           >
             {(
               [
@@ -519,10 +555,10 @@ export function HomeScreen({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onChangeInputMode(opt.id)}
-                  className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap transition ${
+                  className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-extrabold whitespace-nowrap transition ${
                     active
-                      ? 'bg-[#A78BFA] text-[#080E1A] shadow-sm'
-                      : 'text-[#94A3B8] active:text-[#E2E8F0]'
+                      ? 'bg-[#2DD4BF] text-[#060B14] shadow-[0_2px_6px_rgba(0,0,0,0.45)]'
+                      : 'text-[#94A3B8] active:text-[#F8FAFC]'
                   }`}
                 >
                   {opt.label}
@@ -532,7 +568,7 @@ export function HomeScreen({
           </div>
         </div>
 
-        <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl bg-[#080E1A]/80 p-1">
+        <div className="no-scrollbar mr-surface-recessed flex gap-1 overflow-x-auto rounded-xl p-1">
           {LEVEL_RANGES.map((range) => {
             const active = state.preferences.rangeId === range.id;
             const label = RANGE_DISPLAY_LABEL_MAP.get(range.id) ?? range.label;
@@ -541,10 +577,10 @@ export function HomeScreen({
                 key={range.id}
                 type="button"
                 onClick={() => onChangeRange(range.id)}
-                className={`min-h-[34px] flex-1 rounded-lg px-2 text-[11px] font-bold whitespace-nowrap transition ${
+                className={`min-h-[34px] flex-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition ${
                   active
-                    ? 'bg-[#FBBF24] text-[#080E1A] shadow-sm'
-                    : 'text-[#94A3B8] active:text-[#E2E8F0]'
+                    ? 'bg-[#FBBF24] text-[#060B14] shadow-[0_2px_6px_rgba(0,0,0,0.45)]'
+                    : 'text-[#94A3B8] active:text-[#F8FAFC]'
                 }`}
               >
                 {label}
@@ -688,11 +724,11 @@ export function HomeScreen({
         </section>
       )}
 
-      {/* Horizontal Hub Filter Tabs */}
+      {/* Horizontal Hub Filter Tabs — sunken recessed track */}
       <nav
         data-tour="category-tabs"
         aria-label="Nhóm bài luyện"
-        className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5"
+        className="no-scrollbar mr-surface-recessed flex gap-1 overflow-x-auto rounded-full p-1"
       >
         {HUB_TABS.map((tab) => {
           const active = activeTab === tab.id;
@@ -702,10 +738,10 @@ export function HomeScreen({
               type="button"
               onClick={() => setActiveTab(tab.id)}
               aria-pressed={active}
-              className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-bold whitespace-nowrap transition active:scale-95 ${
+              className={`min-h-[34px] shrink-0 rounded-full px-3.5 text-xs font-extrabold whitespace-nowrap transition active:scale-95 ${
                 active
-                  ? 'border-[#2DD4BF]/60 bg-[#2DD4BF] text-[#06202B] shadow-sm'
-                  : 'border-white/10 bg-[#11192C]/80 text-[#94A3B8] active:text-[#E2E8F0]'
+                  ? 'bg-[#F8FAFC] text-[#060B14] shadow-[0_2px_6px_rgba(0,0,0,0.45)]'
+                  : 'text-[#94A3B8] active:text-[#F8FAFC]'
               }`}
             >
               {tab.label}
@@ -714,100 +750,217 @@ export function HomeScreen({
         })}
       </nav>
 
-      {/* Mode Cards — 2-column mobile-first grid */}
-      <section className="grid grid-cols-2 gap-2.5">
-        {visibleModes.map((mode, modeIdx) => {
-          const guide = MODE_GUIDE_MAP.get(mode)!;
-          const accent = getModeAccent(mode);
-          const level = state.ratings[mode];
-          const best = state.bestScores[mode];
-          const stat = getModeSummaryStats(state, mode);
-          const isMiniGame = MINI_GAME_SET.has(mode);
-          return (
-            <article
-              key={mode}
-              className="mr-glass relative flex flex-col justify-between overflow-hidden rounded-2xl p-3 transition active:scale-[0.98]"
-              style={{ borderColor: accent.border }}
-            >
-              {/* Top accent bar */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-[3px]"
-                style={{ backgroundColor: accent.hex }}
-              />
-
-              <div className="flex items-start justify-between gap-1.5 pt-0.5">
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: accent.softBg }}
-                >
-                  <ModeIcon mode={mode} className="h-5 w-5" />
+      {/* Hybrid Mode Cards — balanced 1-column banners + 2-column raised tiles */}
+      <section className="flex flex-col gap-2.5">
+        {hybridRows.map((row, rowIdx) => {
+          const renderBestChip = (mode: ModeId, best: number) => {
+            if (mode === 'schulte' && bestSchulteTime) {
+              return (
+                <span className="truncate text-[10px] font-bold text-[#4ADE80]">
+                  ⏱ {formatSchulteTime(bestSchulteTime.ms)}
                 </span>
+              );
+            }
+            if (mode === 'sumplete' && bestSumpleteTime) {
+              return (
+                <span className="truncate text-[10px] font-bold text-[#14B8A6]">
+                  ⏱ {formatSumpleteTime(bestSumpleteTime.ms)}
+                </span>
+              );
+            }
+            if (mode === 'calcudoku' && bestCalcudokuTime) {
+              return (
+                <span className="truncate text-[10px] font-bold text-[#10B981]">
+                  ⏱ {formatCalcudokuTime(bestCalcudokuTime.ms)}
+                </span>
+              );
+            }
+            if (best > 0) {
+              return (
+                <span className="truncate text-[10px] font-bold text-[#FBBF24]">
+                  ★ {best}
+                </span>
+              );
+            }
+            return null;
+          };
 
-                <div className="flex items-center gap-1">
-                  {isMiniGame && (
-                    <span
-                      className="rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase"
-                      style={{ backgroundColor: accent.softBg, color: accent.hex }}
-                    >
-                      Game
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    data-tour={modeIdx === 0 ? 'mode-guide-btn' : undefined}
-                    aria-label={`Cách rèn đúng cho ${guide.title}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setGuideMode(mode);
-                    }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#080E1A]/75 text-xs font-bold text-[#94A3B8] active:text-[#E2E8F0]"
-                  >
-                    ?
-                  </button>
-                </div>
-              </div>
+          if (row.kind === 'banner') {
+            const mode = row.mode;
+            const guide = MODE_GUIDE_MAP.get(mode)!;
+            const accent = getModeAccent(mode);
+            const art = getModeArtworkMeta(mode);
+            const level = state.ratings[mode];
+            const best = state.bestScores[mode];
+            const stat = getModeSummaryStats(state, mode);
+            const isMiniGame = MINI_GAME_SET.has(mode);
+            const isFirstCard = rowIdx === 0;
 
-              <button
-                type="button"
-                onClick={() => onSelectMode(mode)}
-                className="mt-2.5 text-left"
+            return (
+              <article
+                key={`banner-${mode}`}
+                className="mr-surface-raised mr-bevel-highlight relative min-h-[118px] overflow-hidden rounded-[22px] p-4 transition active:scale-[0.985]"
+                style={{
+                  borderColor: accent.border,
+                  backgroundImage: `linear-gradient(124deg, rgba(16, 23, 38, 0.97) 0%, rgba(12, 18, 31, 0.94) 50%, ${art.tintRgba} 100%)`,
+                }}
               >
-                <h2 className="text-sm leading-tight font-bold text-[#F1F5F9]">
-                  {accent.shortTitle}
-                </h2>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 tabular-nums">
-                  <span
-                    className="rounded-md px-1.5 py-0.5 text-[10px] font-bold"
-                    style={{ backgroundColor: accent.softBg, color: accent.hex }}
+                {/* Left accent edge stripe */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-[3.5px]"
+                  style={{ backgroundColor: accent.hex }}
+                />
+
+                {/* Guide button anchored cleanly in top-right corner */}
+                <button
+                  type="button"
+                  data-tour={isFirstCard ? 'mode-guide-btn' : undefined}
+                  aria-label={`Cách rèn đúng cho ${guide.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setGuideMode(mode);
+                  }}
+                  className="mr-surface-badge absolute top-3 right-3 z-20 flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold text-[#CBD5E1] transition active:scale-95 active:text-[#F8FAFC]"
+                >
+                  ?
+                </button>
+
+                {/* Safe text & badge zone — clears the right-edge 2.5D artwork by >= 16px */}
+                <button
+                  type="button"
+                  onClick={() => onSelectMode(mode)}
+                  className="relative z-10 flex w-full flex-col justify-between pr-[108px] text-left min-[400px]:pr-[124px]"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                    <ModeIconBadge mode={mode} size="md" className="mr-0.5" />
+                    <span
+                      className="mr-surface-badge rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
+                      style={{ borderColor: accent.border, color: accent.hex }}
+                    >
+                      {ratingToElo(level)} ELO
+                    </span>
+                    {isMiniGame && (
+                      <span
+                        className="rounded-md px-1.5 py-0.5 text-[9px] font-black tracking-wider uppercase"
+                        style={{ backgroundColor: accent.softBg, color: accent.hex }}
+                      >
+                        Game
+                      </span>
+                    )}
+                    {renderBestChip(mode, best)}
+                  </div>
+
+                  <div className="mt-3">
+                    <h2 className="text-[19px] leading-none font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-[21px]">
+                      {art.displayTitle}
+                    </h2>
+                    <p className="mt-1.5 truncate text-[11px] font-medium text-[#CBD5E1] tabular-nums">
+                      {stat.accuracy !== null && stat.avgResponseMs !== null
+                        ? `${stat.accuracy}% · ${stat.avgResponseMs}ms · ${stat.sessions} phiên`
+                        : guide.shortDesc}
+                    </p>
+                  </div>
+                </button>
+
+                <ModeCardArtwork
+                  mode={mode}
+                  variant="banner"
+                  className="absolute -right-4 -bottom-4 h-[108px] w-[108px] min-[400px]:h-[124px] min-[400px]:w-[124px]"
+                />
+              </article>
+            );
+          }
+
+          return (
+            <div key={`pair-${row.modes[0]}-${row.modes[1]}`} className="grid grid-cols-2 gap-2.5">
+              {row.modes.map((mode, pairIdx) => {
+                const guide = MODE_GUIDE_MAP.get(mode)!;
+                const accent = getModeAccent(mode);
+                const art = getModeArtworkMeta(mode);
+                const level = state.ratings[mode];
+                const best = state.bestScores[mode];
+                const stat = getModeSummaryStats(state, mode);
+                const isMiniGame = MINI_GAME_SET.has(mode);
+                const isFirstCard = rowIdx === 0 && pairIdx === 0;
+
+                return (
+                  <article
+                    key={mode}
+                    className="mr-surface-raised mr-bevel-highlight relative flex min-h-[138px] flex-col justify-between overflow-hidden rounded-[20px] p-3 transition active:scale-[0.98]"
+                    style={{
+                      borderColor: accent.border,
+                      backgroundImage: `linear-gradient(135deg, rgba(17, 24, 39, 0.96) 0%, rgba(12, 18, 30, 0.94) 56%, ${art.tintRgba} 100%)`,
+                    }}
                   >
-                    {ratingToElo(level)} ELO
-                  </span>
-                  {mode === 'schulte' && bestSchulteTime ? (
-                    <span className="truncate text-[10px] font-semibold text-[#4ADE80]">
-                      ⏱ {formatSchulteTime(bestSchulteTime.ms)}
-                    </span>
-                  ) : mode === 'sumplete' && bestSumpleteTime ? (
-                    <span className="truncate text-[10px] font-semibold text-[#14B8A6]">
-                      ⏱ {formatSumpleteTime(bestSumpleteTime.ms)}
-                    </span>
-                  ) : mode === 'calcudoku' && bestCalcudokuTime ? (
-                    <span className="truncate text-[10px] font-semibold text-[#10B981]">
-                      ⏱ {formatCalcudokuTime(bestCalcudokuTime.ms)}
-                    </span>
-                  ) : best > 0 ? (
-                    <span className="truncate text-[10px] font-semibold text-[#FBBF24]">
-                      ★ {best}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-1.5 text-[10px] font-medium text-[#94A3B8] tabular-nums">
-                  {stat.accuracy !== null && stat.avgResponseMs !== null
-                    ? `${stat.accuracy}% · ${stat.avgResponseMs}ms`
-                    : 'Chưa luyện'}
-                </p>
-              </button>
-            </article>
+                    {/* Top accent bar */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                      style={{ backgroundColor: accent.hex }}
+                    />
+
+                    <div className="relative z-20 flex items-start justify-between gap-1.5 pt-0.5">
+                      <ModeIconBadge mode={mode} size="md" />
+
+                      <div className="flex items-center gap-1">
+                        {isMiniGame && (
+                          <span
+                            className="rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase"
+                            style={{ backgroundColor: accent.softBg, color: accent.hex }}
+                          >
+                            Game
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          data-tour={isFirstCard ? 'mode-guide-btn' : undefined}
+                          aria-label={`Cách rèn đúng cho ${guide.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setGuideMode(mode);
+                          }}
+                          className="mr-surface-badge flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-[#CBD5E1] active:text-[#F8FAFC]"
+                        >
+                          ?
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Safe text zone — keeps clear margin from lower-right 2.5D artwork */}
+                    <button
+                      type="button"
+                      onClick={() => onSelectMode(mode)}
+                      className="relative z-10 mt-3 w-full pr-[42px] text-left min-[400px]:pr-[48px]"
+                    >
+                      <h2 className="text-[13px] leading-[1.12] font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-[14px]">
+                        {art.displayTitle}
+                      </h2>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1 tabular-nums">
+                        <span
+                          className="mr-surface-badge rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
+                          style={{ borderColor: accent.border, color: accent.hex }}
+                        >
+                          {ratingToElo(level)} ELO
+                        </span>
+                        {renderBestChip(mode, best)}
+                      </div>
+                      <p className="mt-1.5 truncate text-[10px] font-medium text-[#94A3B8] tabular-nums">
+                        {stat.accuracy !== null && stat.avgResponseMs !== null
+                          ? `${stat.accuracy}% · ${stat.avgResponseMs}ms`
+                          : 'Chưa luyện'}
+                      </p>
+                    </button>
+
+                    <ModeCardArtwork
+                      mode={mode}
+                      variant="tile"
+                      className="absolute -right-4 -bottom-[14px] h-[54px] w-[54px] min-[400px]:h-[62px] min-[400px]:w-[62px]"
+                    />
+                  </article>
+                );
+              })}
+            </div>
           );
         })}
       </section>
