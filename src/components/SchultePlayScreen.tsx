@@ -17,6 +17,7 @@ import {
 import type { LevelRange, ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 
@@ -171,8 +172,10 @@ export function SchultePlayScreen({
         isNewTimeBestRef.current = bestForSize === undefined || totalMs < bestForSize;
         onRecordBestTime(size, totalMs);
         playSessionEnd(isNewTimeBestRef.current, soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: 'combo', combo: 6, accent: accent.hex });
       } else {
         playCorrect(expected, soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: expected >= 3 ? 'combo' : 'correct', combo: expected, accent: accent.hex });
       }
     } else {
       attemptsRef.current.push({
@@ -192,6 +195,7 @@ export function SchultePlayScreen({
       });
 
       playWrong(soundEnabled, hapticsEnabled);
+      emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
       setErrors((e) => e + 1);
       setWrongCell(num);
       if (wrongTimerRef.current !== null) window.clearTimeout(wrongTimerRef.current);
@@ -228,13 +232,13 @@ export function SchultePlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát về trang chủ"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           ← Thoát
         </button>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex rounded-xl bg-[#080E1A]/85 p-1">
+          <div className="mr-surface-recessed flex rounded-xl p-1">
             {SCHULTE_SIZES.map((s) => (
               <button
                 key={s}
@@ -242,8 +246,8 @@ export function SchultePlayScreen({
                 onClick={() => resetBoard(s)}
                 className={`min-h-[30px] rounded-lg px-2.5 text-xs font-bold transition ${
                   size === s
-                    ? 'bg-[#4ADE80] text-[#080E1A]'
-                    : 'text-[#94A3B8] active:text-[#F1F5F9]'
+                    ? 'mr-bevel-highlight bg-[#4ADE80] text-[#060B14]'
+                    : 'text-[#94A3B8] active:text-[#F8FAFC]'
                 }`}
               >
                 {s}×{s}
@@ -256,16 +260,16 @@ export function SchultePlayScreen({
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="Xem cách rèn đúng"
-          className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          className="mr-surface-key flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
         >
           ?
         </button>
       </header>
 
       {/* Status Bar */}
-      <section className="mr-glass-soft mt-3 grid grid-cols-3 gap-2 rounded-2xl p-3 text-center">
+      <section className="mr-surface-recessed mt-3 grid grid-cols-3 gap-2 rounded-2xl p-3 text-center">
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Tìm số</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Tìm số</p>
           <p
             className="mt-0.5 text-xl font-extrabold tabular-nums"
             style={{ color: accent.hex }}
@@ -274,13 +278,13 @@ export function SchultePlayScreen({
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Thời gian</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Thời gian</p>
           <p className="mt-0.5 text-xl font-extrabold text-[#F8FAFC] tabular-nums">
             {formatSchulteTime(completedMs ?? elapsedMs)}
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Kỷ lục {size}×{size}</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Kỷ lục {size}×{size}</p>
           <p className="mt-0.5 text-base font-extrabold text-[#FBBF24] tabular-nums">
             {bestForSize !== undefined ? formatSchulteTime(bestForSize) : '—'}
           </p>
@@ -289,42 +293,44 @@ export function SchultePlayScreen({
 
       {/* Schulte Grid */}
       <main className="mt-4 flex flex-1 flex-col items-center justify-center">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold" style={{ color: accent.hex }}>
-          <ModeIcon mode="schulte" className="h-4 w-4" />
+        <div className="mr-surface-badge mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold" style={{ color: accent.hex }}>
+          <ModeIcon mode="schulte" className="h-3.5 w-3.5" />
           <span>
-            Giữ mắt gần tâm · Chạm tăng dần 1 → {grid.total}
+            Giữ mắt gần tâm · Chạm 1 → {grid.total}
             {errors > 0 ? ` · Nhầm ${errors}` : ''}
           </span>
         </div>
 
-        <div className={`grid w-full max-w-[380px] gap-2 ${gridColsClass}`}>
-          {grid.cells.map((num) => {
-            const done = num < expected;
-            const isWrong = wrongCell === num;
-            return (
-              <button
-                key={num}
-                type="button"
-                disabled={paused || completedMs !== null || done}
-                onClick={() => handleCellTap(num)}
-                className={`flex aspect-square items-center justify-center rounded-2xl border font-extrabold tabular-nums transition select-none ${cellTextClass} ${
-                  done
-                    ? 'border-[#4ADE80]/30 bg-[#4ADE80]/15 text-[#4ADE80]/60'
-                    : isWrong
-                      ? 'animate-mr-shake border-[#FB7185] bg-[#FB7185]/25 text-[#FB7185]'
-                      : 'border-white/12 border-b-4 border-b-[#050914] bg-[#141F36] text-[#F8FAFC] active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47]'
-                }`}
-              >
-                {num}
-              </button>
-            );
-          })}
+        <div className="mr-surface-raised w-full max-w-[392px] rounded-[24px] p-2.5">
+          <div className={`grid w-full gap-2 ${gridColsClass}`}>
+            {grid.cells.map((num) => {
+              const done = num < expected;
+              const isWrong = wrongCell === num;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  disabled={paused || completedMs !== null || done}
+                  onClick={() => handleCellTap(num)}
+                  className={`flex aspect-square items-center justify-center rounded-2xl font-extrabold tabular-nums transition select-none ${cellTextClass} ${
+                    done
+                      ? 'mr-surface-recessed text-[#4ADE80]/60'
+                      : isWrong
+                        ? 'animate-mr-shake border border-[#FB7185] bg-[#FB7185]/25 text-[#FB7185]'
+                        : 'mr-surface-key text-[#F8FAFC]'
+                  }`}
+                >
+                  {num}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {completedMs !== null && (
-          <div className="mr-glass animate-mr-pop mt-5 w-full rounded-3xl p-4 text-center" style={{ borderColor: accent.border }}>
+          <div className="mr-surface-raised animate-mr-pop mt-5 w-full rounded-[26px] p-4 text-center" style={{ borderColor: accent.border }}>
             {isNewTimeBestRef.current && (
-              <span className="mb-1.5 inline-block rounded-full border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-3 py-0.5 text-[11px] font-extrabold text-[#FBBF24]">
+              <span className="mr-surface-badge mb-1.5 inline-block rounded-full px-3 py-0.5 text-[11px] font-extrabold text-[#FBBF24]" style={{ borderColor: 'rgba(251, 191, 36, 0.5)', color: '#FBBF24' }}>
                 ★ Kỷ lục thời gian mới!
               </span>
             )}
@@ -339,15 +345,18 @@ export function SchultePlayScreen({
               <button
                 type="button"
                 onClick={() => resetBoard(size)}
-                className="mr-glass-soft min-h-[48px] rounded-2xl text-sm font-bold text-[#CBD5E1] active:scale-[0.98]"
+                className="mr-surface-key min-h-[48px] rounded-2xl text-sm font-bold text-[#E2E8F0]"
               >
                 Lưới mới
               </button>
               <button
                 type="button"
                 onClick={handleFinishSummary}
-                style={{ backgroundColor: accent.hex }}
-                className="min-h-[48px] rounded-2xl border-b-4 border-black/30 text-sm font-extrabold text-[#080E1A] active:translate-y-0.5 active:border-b-2"
+                style={{
+                  backgroundColor: accent.hex,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(4,8,16,0.9)',
+                }}
+                className="min-h-[48px] rounded-2xl text-sm font-extrabold text-[#060B14] transition-transform active:translate-y-[2px]"
               >
                 Lưu &amp; Tổng kết
               </button>

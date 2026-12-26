@@ -17,6 +17,7 @@ import {
 import type { LevelRange, ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 
@@ -200,9 +201,15 @@ export function NBackPlayScreen({
     }
     if (res.correct) {
       playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+      emitBackdropReaction({
+        kind: nextCombo >= 3 ? 'combo' : 'correct',
+        combo: nextCombo,
+        accent: accent.hex,
+      });
       timerRef.current = window.setTimeout(advanceStep, 600);
     } else {
       playWrong(soundEnabled, hapticsEnabled);
+      emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
       timerRef.current = window.setTimeout(advanceStep, 1250);
     }
   };
@@ -233,19 +240,19 @@ export function NBackPlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát về trang chủ"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           ← Thoát
         </button>
 
-        <div className="flex rounded-xl bg-[#080E1A]/85 p-1">
+        <div className="mr-surface-recessed flex rounded-xl p-1">
           {NBACK_LEVELS.map((n) => (
             <button
               key={n}
               type="button"
               onClick={() => startNewRun(n)}
               className={`min-h-[30px] rounded-lg px-2.5 text-xs font-bold transition ${
-                nLevel === n ? 'bg-[#C084FC] text-[#080E1A]' : 'text-[#94A3B8]'
+                nLevel === n ? 'mr-bevel-highlight bg-[#C084FC] text-[#060B14]' : 'text-[#94A3B8]'
               }`}
             >
               {n}-Back
@@ -257,25 +264,25 @@ export function NBackPlayScreen({
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="Xem cách rèn đúng"
-          className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          className="mr-surface-key flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
         >
           ?
         </button>
       </header>
 
-      <section className="mr-glass-soft mt-3 grid grid-cols-3 gap-2 rounded-2xl p-2.5 text-center tabular-nums">
+      <section className="mr-surface-recessed mt-3 grid grid-cols-3 gap-2 rounded-2xl p-2.5 text-center tabular-nums">
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Nhịp</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Nhịp</p>
           <p className="text-lg font-extrabold text-[#F8FAFC]">
             {Math.min(stepIdx + 1, sequence.length)}/{sequence.length}
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Combo</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Combo</p>
           <p className="text-lg font-extrabold text-[#FBBF24]">×{combo}</p>
         </div>
         <div>
-          <p className="text-[10px] text-[#94A3B8]">Điểm</p>
+          <p className="text-[10px] font-medium text-[#94A3B8]">Điểm</p>
           <p className="text-lg font-extrabold" style={{ color: accent.hex }}>
             {score}
           </p>
@@ -285,40 +292,52 @@ export function NBackPlayScreen({
       <main className="mt-4 flex flex-1 flex-col items-center justify-center">
         {!done ? (
           <div className="w-full max-w-sm">
-            <div className="mb-2.5 flex items-center justify-center gap-1.5 text-xs font-bold" style={{ color: accent.hex }}>
-              <ModeIcon mode="nback" className="h-4 w-4" />
-              <span>
-                {isWarmup
-                  ? `Khởi động ${stepIdx + 1}/${nLevel} — hãy nhớ kết quả`
-                  : `So với kết quả cách đây ${nLevel} bước`}
-              </span>
+            <div className="mb-3 flex justify-center">
+              <div className="mr-surface-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold" style={{ color: accent.hex }}>
+                <ModeIcon mode="nback" className="h-3.5 w-3.5" />
+                <span>
+                  {isWarmup
+                    ? `Khởi động ${stepIdx + 1}/${nLevel} — nhớ kết quả`
+                    : `So với kết quả cách đây ${nLevel} bước`}
+                </span>
+              </div>
             </div>
 
             <div
-              className={`mr-glass flex min-h-[190px] flex-col items-center justify-center rounded-3xl p-6 text-center transition ${
-                feedback && !feedback.correct ? 'animate-mr-shake border-[#FB7185]' : ''
+              className={`mr-surface-raised relative flex min-h-[200px] flex-col items-center justify-center overflow-hidden rounded-[26px] p-6 text-center transition ${
+                feedback && !feedback.correct ? 'animate-mr-shake' : ''
               }`}
-              style={
-                feedback?.correct
-                  ? { borderColor: '#34D399' }
-                  : !feedback
-                    ? { borderColor: accent.border }
-                    : undefined
-              }
+              style={{
+                borderColor: feedback
+                  ? feedback.correct
+                    ? 'rgba(52, 211, 153, 0.72)'
+                    : 'rgba(251, 113, 133, 0.72)'
+                  : accent.border,
+              }}
             >
-              <span className="rounded-full bg-white/8 px-3 py-0.5 text-[10px] font-bold tracking-wider text-[#94A3B8] uppercase">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[3px]"
+                style={{ backgroundColor: accent.hex }}
+              />
+              <span className="mr-surface-badge rounded-full px-3 py-0.5 text-[10px] font-bold tracking-wider text-[#CBD5E1] uppercase">
                 Bước #{stepIdx + 1}
               </span>
-              <p className="mt-4 text-5xl font-extrabold tracking-tight text-[#F8FAFC] tabular-nums">
-                {currentStep.expression}
-              </p>
+              <div className="mr-surface-well mt-4 w-full rounded-2xl px-4 py-5">
+                <p className="text-5xl font-extrabold tracking-tight text-[#F8FAFC] tabular-nums">
+                  {currentStep.expression}
+                </p>
+              </div>
               {feedback && (
                 <p
-                  className={`mt-4 rounded-xl px-3 py-1.5 text-xs font-bold ${
-                    feedback.correct
-                      ? 'bg-[#34D399]/15 text-[#34D399]'
-                      : 'bg-[#FB7185]/15 text-[#FB7185]'
+                  className={`mr-surface-recessed mt-3 rounded-xl px-3 py-1.5 text-xs font-bold ${
+                    feedback.correct ? 'text-[#34D399]' : 'text-[#FB7185]'
                   }`}
+                  style={{
+                    borderColor: feedback.correct
+                      ? 'rgba(52, 211, 153, 0.35)'
+                      : 'rgba(251, 113, 133, 0.35)',
+                  }}
                 >
                   {feedback.correct ? 'Đúng! ' : 'Sai! '}
                   {feedback.text}
@@ -332,18 +351,24 @@ export function NBackPlayScreen({
                   type="button"
                   disabled={paused}
                   onClick={handleWarmupNext}
-                  style={{ backgroundColor: accent.hex }}
-                  className="min-h-[60px] w-full rounded-2xl border-b-4 border-black/30 text-lg font-extrabold text-[#080E1A] shadow-lg active:translate-y-0.5 active:border-b-2"
+                  style={{
+                    backgroundColor: accent.hex,
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(4,8,16,0.9)',
+                  }}
+                  className="min-h-[60px] w-full rounded-2xl text-lg font-extrabold text-[#060B14] transition-transform active:translate-y-[2px]"
                 >
                   Đã nhớ → Tiếp theo
                 </button>
               ) : (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="mr-surface-recessed grid grid-cols-2 gap-2.5 rounded-[22px] p-2">
                   <button
                     type="button"
                     disabled={paused || feedback !== null}
                     onClick={() => handleChoice('match')}
-                    className="min-h-[72px] rounded-2xl border-b-4 border-[#047857] bg-[#34D399] text-xl font-extrabold text-[#062016] shadow-lg transition active:translate-y-0.5 active:border-b-2 disabled:opacity-50"
+                    style={{
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 0 #064E3B',
+                    }}
+                    className="min-h-[70px] rounded-[14px] bg-[#34D399] text-xl font-extrabold text-[#052E1E] transition-transform active:translate-y-[2px] disabled:opacity-50"
                   >
                     GIỐNG
                   </button>
@@ -351,7 +376,10 @@ export function NBackPlayScreen({
                     type="button"
                     disabled={paused || feedback !== null}
                     onClick={() => handleChoice('different')}
-                    className="min-h-[72px] rounded-2xl border-b-4 border-[#9F1239] bg-[#FB7185] text-xl font-extrabold text-[#2A0611] shadow-lg transition active:translate-y-0.5 active:border-b-2 disabled:opacity-50"
+                    style={{
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 0 #881337',
+                    }}
+                    className="min-h-[70px] rounded-[14px] bg-[#FB7185] text-xl font-extrabold text-[#2A0611] transition-transform active:translate-y-[2px] disabled:opacity-50"
                   >
                     KHÁC
                   </button>
@@ -360,7 +388,7 @@ export function NBackPlayScreen({
             </div>
 
             {/* Tiny progress bar */}
-            <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="mr-surface-recessed mt-5 h-2 w-full overflow-hidden rounded-full">
               <div
                 className="h-full rounded-full transition-[width] duration-300"
                 style={{
@@ -371,27 +399,30 @@ export function NBackPlayScreen({
             </div>
           </div>
         ) : (
-          <div className="mr-glass animate-mr-pop w-full max-w-sm rounded-3xl p-5 text-center" style={{ borderColor: accent.border }}>
+          <div className="mr-surface-raised animate-mr-pop w-full max-w-sm rounded-[26px] p-5 text-center" style={{ borderColor: accent.border }}>
             <p className="text-xs font-bold text-[#94A3B8]">Hoàn thành {nLevel}-Back Toán</p>
             <p className="mt-2 text-4xl font-extrabold tabular-nums" style={{ color: accent.hex }}>
               {score} điểm
             </p>
-            <p className="mt-1 text-sm font-semibold text-[#CBD5E1] tabular-nums">
+            <p className="mt-1 text-sm font-semibold text-[#E2E8F0] tabular-nums">
               Đúng {correctCount}/{totalDecisions} nhịp ({accuracy}%)
             </p>
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => startNewRun(nLevel)}
-                className="mr-glass-soft min-h-[48px] rounded-2xl text-sm font-bold text-[#CBD5E1] active:scale-[0.98]"
+                className="mr-surface-key min-h-[48px] rounded-2xl text-sm font-bold text-[#E2E8F0]"
               >
                 Chơi lại
               </button>
               <button
                 type="button"
                 onClick={handleFinish}
-                style={{ backgroundColor: accent.hex }}
-                className="min-h-[48px] rounded-2xl border-b-4 border-black/30 text-sm font-extrabold text-[#080E1A] active:translate-y-0.5 active:border-b-2"
+                style={{
+                  backgroundColor: accent.hex,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(4,8,16,0.9)',
+                }}
+                className="min-h-[48px] rounded-2xl text-sm font-extrabold text-[#060B14] transition-transform active:translate-y-[2px]"
               >
                 Lưu &amp; Tổng kết
               </button>

@@ -20,6 +20,7 @@ import {
 import type { LevelRange, ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playSessionEnd, playTap, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 
@@ -241,12 +242,15 @@ export function MathlerPlayScreen({
         setWins((w) => w + 1);
         setScore((s) => s + gained);
         playSessionEnd(true, soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: 'combo', combo: 6, accent: accent.hex });
       } else {
         setStatus('lost');
         playWrong(soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
       }
     } else {
       playCorrect(1, soundEnabled, hapticsEnabled);
+      emitBackdropReaction({ kind: 'correct', combo: 1, accent: accent.hex });
     }
   };
 
@@ -278,14 +282,14 @@ export function MathlerPlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát về trang chủ"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           ← Thoát
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="mr-surface-badge flex items-center gap-1.5 rounded-full px-3 py-1">
           <ModeIcon mode="mathler" className="h-4 w-4" />
-          <span className="text-sm font-extrabold text-[#F8FAFC]">Mathler</span>
+          <span className="text-xs font-extrabold text-[#F8FAFC]">Mathler</span>
           <span
             className="rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
             style={{ backgroundColor: accent.softBg, color: accent.hex }}
@@ -298,7 +302,7 @@ export function MathlerPlayScreen({
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="Xem cách rèn đúng"
-          className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          className="mr-surface-key flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
         >
           ?
         </button>
@@ -306,9 +310,14 @@ export function MathlerPlayScreen({
 
       {/* Target Banner */}
       <section
-        className="mr-glass mt-2.5 flex items-center justify-between rounded-2xl px-4 py-2.5"
+        className="mr-surface-raised relative mt-2.5 flex items-center justify-between overflow-hidden rounded-2xl px-4 py-2.5"
         style={{ borderColor: accent.border }}
       >
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[3px]"
+          style={{ backgroundColor: accent.hex }}
+        />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">
             Tìm biểu thức ẩn bằng
@@ -320,14 +329,14 @@ export function MathlerPlayScreen({
             = {puzzle.target}
           </p>
         </div>
-        <div className="text-right tabular-nums">
+        <div className="mr-surface-well rounded-xl px-3 py-1.5 text-right tabular-nums">
           <p className="text-[10px] text-[#94A3B8]">Thắng {wins} · Điểm</p>
           <p className="text-lg font-extrabold text-[#FBBF24]">{score}</p>
         </div>
       </section>
 
       {/* 6-Row Grid */}
-      <section className="mx-auto mt-3 flex w-full max-w-[340px] flex-col gap-1.5">
+      <section className="mr-surface-raised mx-auto mt-3 flex w-full max-w-[356px] flex-col gap-1.5 rounded-[22px] p-2.5">
         {Array.from({ length: MATHLER_MAX_ATTEMPTS }).map((_, rIdx) => {
           const submitted = rows[rIdx];
           const isCurrent = !submitted && rIdx === rows.length && status === 'playing';
@@ -344,9 +353,9 @@ export function MathlerPlayScreen({
                 return (
                   <div
                     key={`tile-${rIdx}-${cIdx}`}
-                    className={`flex aspect-square items-center justify-center rounded-xl border text-2xl font-extrabold tabular-nums transition ${tileClasses(
-                      tileStatus
-                    )} ${isCurrent && rawCh ? 'border-[#F97316]/70' : ''}`}
+                    className={`flex aspect-square items-center justify-center rounded-xl border text-2xl font-extrabold tabular-nums transition ${
+                      tileStatus ? tileClasses(tileStatus) : 'mr-surface-well text-[#F8FAFC]'
+                    } ${isCurrent && rawCh ? 'border-[#F97316]/80' : ''}`}
                   >
                     {rawCh ? toDisplayMathlerChar(rawCh) : ''}
                   </div>
@@ -360,17 +369,17 @@ export function MathlerPlayScreen({
       {/* Inline Feedback / Validation Error */}
       <div className="mt-2 min-h-[26px] text-center">
         {errorMsg && (
-          <p className="inline-block rounded-lg bg-[#FB7185]/15 px-3 py-1 text-xs font-bold text-[#FB7185]">
+          <p className="mr-surface-recessed inline-block rounded-lg px-3 py-1 text-xs font-bold text-[#FB7185]" style={{ borderColor: 'rgba(251,113,133,0.4)' }}>
             {errorMsg}
           </p>
         )}
         {status === 'won' && (
-          <p className="inline-block rounded-lg bg-[#34D399]/15 px-3 py-1 text-xs font-extrabold text-[#34D399]">
+          <p className="mr-surface-recessed inline-block rounded-lg px-3 py-1 text-xs font-extrabold text-[#34D399]" style={{ borderColor: 'rgba(52,211,153,0.4)' }}>
             Tuyệt vời! Đoán trúng sau {rows.length}/{MATHLER_MAX_ATTEMPTS} lượt.
           </p>
         )}
         {status === 'lost' && (
-          <p className="inline-block rounded-lg bg-[#FB7185]/15 px-3 py-1 text-xs font-bold text-[#FB7185] tabular-nums">
+          <p className="mr-surface-recessed inline-block rounded-lg px-3 py-1 text-xs font-bold text-[#FB7185] tabular-nums" style={{ borderColor: 'rgba(251,113,133,0.4)' }}>
             Hết lượt! Đáp án là: <span className="font-mono text-[#FBBF24]">{formatMathlerDisplay(puzzle.secret)}</span>
           </p>
         )}
@@ -378,7 +387,7 @@ export function MathlerPlayScreen({
 
       {/* Mini Built-in Mathler Keypad */}
       {status === 'playing' ? (
-        <section className="mt-2 select-none space-y-2">
+        <section className="mr-surface-recessed mt-2 select-none space-y-2 rounded-[22px] p-2">
           <div className="grid grid-cols-5 gap-1.5">
             {DIGIT_KEYS.map((d) => {
               const st = keyStatusMap.get(d);
@@ -388,9 +397,9 @@ export function MathlerPlayScreen({
                   type="button"
                   disabled={paused}
                   onClick={() => handleKey(d)}
-                  className={`flex min-h-[48px] items-center justify-center rounded-xl border border-b-4 text-xl font-extrabold tabular-nums transition active:translate-y-0.5 active:border-b-2 ${keyClasses(
-                    st
-                  )}`}
+                  className={`flex min-h-[48px] items-center justify-center rounded-xl text-xl font-extrabold tabular-nums transition active:translate-y-[2px] ${
+                    st ? `border border-b-4 active:border-b-2 ${keyClasses(st)}` : 'mr-surface-key text-[#F8FAFC]'
+                  }`}
                 >
                   {d}
                 </button>
@@ -407,9 +416,9 @@ export function MathlerPlayScreen({
                   type="button"
                   disabled={paused}
                   onClick={() => handleKey(op)}
-                  className={`flex min-h-[50px] items-center justify-center rounded-xl border border-b-4 text-xl font-extrabold transition active:translate-y-0.5 active:border-b-2 ${keyClasses(
-                    st
-                  )}`}
+                  className={`flex min-h-[50px] items-center justify-center rounded-xl text-xl font-extrabold transition active:translate-y-[2px] ${
+                    st ? `border border-b-4 active:border-b-2 ${keyClasses(st)}` : 'mr-surface-key text-[#F8FAFC]'
+                  }`}
                 >
                   {toDisplayMathlerChar(op)}
                 </button>
@@ -420,7 +429,7 @@ export function MathlerPlayScreen({
               disabled={paused || currentGuess.length === 0}
               onClick={handleBackspace}
               aria-label="Xóa một ký tự"
-              className="col-span-2 flex min-h-[50px] items-center justify-center rounded-xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-xs font-extrabold text-[#FB7185] transition active:translate-y-0.5 active:border-b-2 disabled:opacity-45"
+              className="mr-surface-key col-span-2 flex min-h-[50px] items-center justify-center rounded-xl text-xs font-extrabold text-[#FB7185] disabled:opacity-45"
             >
               ⌫ Xóa
             </button>
@@ -432,13 +441,16 @@ export function MathlerPlayScreen({
             onClick={handleSubmit}
             style={
               currentGuess.length === puzzle.length
-                ? { backgroundColor: accent.hex }
+                ? {
+                    backgroundColor: accent.hex,
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(4,8,16,0.9)',
+                  }
                 : undefined
             }
-            className={`min-h-[52px] w-full rounded-2xl text-base font-extrabold transition active:translate-y-0.5 ${
+            className={`min-h-[52px] w-full rounded-2xl text-base font-extrabold transition-transform ${
               currentGuess.length === puzzle.length
-                ? 'border-b-4 border-black/30 text-[#080E1A] shadow-md active:border-b-2'
-                : 'border border-white/10 bg-[#11192C]/80 text-[#64748B]'
+                ? 'text-[#060B14] active:translate-y-[2px]'
+                : 'mr-surface-well text-[#64748B]'
             }`}
           >
             Thử ({currentGuess.length}/{puzzle.length})
@@ -449,15 +461,18 @@ export function MathlerPlayScreen({
           <button
             type="button"
             onClick={startNextPuzzle}
-            style={{ backgroundColor: accent.hex }}
-            className="min-h-[52px] rounded-2xl border-b-4 border-black/30 text-sm font-extrabold text-[#080E1A] active:translate-y-0.5 active:border-b-2"
+            style={{
+              backgroundColor: accent.hex,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(4,8,16,0.9)',
+            }}
+            className="min-h-[52px] rounded-2xl text-sm font-extrabold text-[#060B14] transition-transform active:translate-y-[2px]"
           >
             Ván tiếp theo →
           </button>
           <button
             type="button"
             onClick={handleFinishSummary}
-            className="mr-glass-soft min-h-[52px] rounded-2xl text-sm font-bold text-[#2DD4BF] active:scale-[0.98]"
+            className="mr-surface-key min-h-[52px] rounded-2xl text-sm font-bold text-[#2DD4BF]"
           >
             Lưu &amp; Tổng kết
           </button>
@@ -468,7 +483,7 @@ export function MathlerPlayScreen({
         <button
           type="button"
           onClick={handleFinishSummary}
-          className="mr-glass-soft mt-2.5 min-h-[40px] w-full rounded-xl text-xs font-semibold text-[#94A3B8] active:scale-[0.98]"
+          className="mr-surface-key mt-2.5 min-h-[42px] w-full rounded-xl text-xs font-semibold text-[#CBD5E1]"
         >
           Lưu &amp; Tổng kết phiên
         </button>

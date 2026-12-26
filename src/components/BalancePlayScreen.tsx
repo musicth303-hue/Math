@@ -17,6 +17,7 @@ import {
 import type { InputMode, LevelRange, MathQuestion, ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 import { NumericKeypad } from './NumericKeypad';
@@ -291,13 +292,19 @@ export function BalancePlayScreen({
       }
       if (correct) {
         playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+        emitBackdropReaction({
+          kind: nextCombo >= 3 ? 'combo' : 'correct',
+          combo: nextCombo,
+          accent: accent.hex,
+        });
         nextTimerRef.current = window.setTimeout(advancePuzzle, 720);
       } else {
         playWrong(soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
         nextTimerRef.current = window.setTimeout(advancePuzzle, 1650);
       }
     },
-    [advancePuzzle, combo, feedback, hapticsEnabled, paused, puzzle, soundEnabled]
+    [advancePuzzle, combo, feedback, hapticsEnabled, paused, puzzle, soundEnabled, accent.hex]
   );
 
   const currentQuestion: MathQuestion = useMemo(
@@ -337,31 +344,33 @@ export function BalancePlayScreen({
           type="button"
           onClick={finishSession}
           aria-label="Kết thúc phiên"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           {durationSec === null ? '← Xong' : '← Thoát'}
         </button>
 
-        <SessionTimer
-          durationSec={durationSec}
-          paused={paused}
-          resetToken={resetToken}
-          onExpire={finishSession}
-          onTickRemaining={handleTickRemaining}
-        />
+        <div className="mr-surface-recessed min-w-0 flex-1 rounded-2xl px-2.5 py-1.5">
+          <SessionTimer
+            durationSec={durationSec}
+            paused={paused}
+            resetToken={resetToken}
+            onExpire={finishSession}
+            onTickRemaining={handleTickRemaining}
+          />
+        </div>
 
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="Xem cách rèn đúng"
-          className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          className="mr-surface-key flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
         >
           ?
         </button>
       </header>
 
       {/* Score Strip */}
-      <section className="mt-2.5 flex items-center justify-between px-1 text-xs tabular-nums">
+      <section className="mr-surface-recessed mt-2.5 flex items-center justify-between rounded-xl px-3 py-1.5 text-xs tabular-nums">
         <div className="flex items-center gap-1.5 font-bold" style={{ color: accent.hex }}>
           <ModeIcon mode="balance" className="h-4 w-4" />
           <span>{puzzle.scales.length === 1 ? 'Cân 1 ẩn' : 'Hệ 2 cân'}</span>
@@ -376,22 +385,27 @@ export function BalancePlayScreen({
 
       {/* SVG Scales Card */}
       <section
-        className={`mr-glass mt-2.5 rounded-3xl p-3 ${
-          feedback && !feedback.correct ? 'animate-mr-shake border-[#FB7185]' : ''
+        className={`mr-surface-raised relative mt-2.5 overflow-hidden rounded-[26px] p-3 ${
+          feedback && !feedback.correct ? 'animate-mr-shake' : ''
         }`}
-        style={
-          feedback?.correct
-            ? { borderColor: '#34D399' }
-            : !feedback
-              ? { borderColor: accent.border }
-              : undefined
-        }
+        style={{
+          borderColor: feedback
+            ? feedback.correct
+              ? 'rgba(52, 211, 153, 0.72)'
+              : 'rgba(251, 113, 133, 0.72)'
+            : accent.border,
+        }}
       >
-        <div className="space-y-2">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[3px]"
+          style={{ backgroundColor: accent.hex }}
+        />
+        <div className="space-y-2 pt-1">
           {puzzle.scales.map((sc, idx) => (
             <div
               key={`${puzzle.id}-${idx}`}
-              className="rounded-2xl bg-[#080E1A]/75 px-2 py-1"
+              className="mr-surface-well rounded-2xl px-2 py-1"
             >
               <BalanceScaleSvg spec={sc} label={`Cân ${idx + 1}`} />
             </div>
@@ -399,7 +413,7 @@ export function BalancePlayScreen({
         </div>
 
         {/* Question Prompt + Input readout */}
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-[#080E1A]/85 px-4 py-2.5">
+        <div className="mr-surface-well mt-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
           <div className="flex items-center gap-2 text-lg font-extrabold text-[#F8FAFC]">
             <span>Tìm</span>
             {puzzle.askShape === 'circle' ? (
@@ -416,11 +430,14 @@ export function BalancePlayScreen({
 
         {feedback && (
           <div
-            className={`mt-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed font-semibold ${
-              feedback.correct
-                ? 'bg-[#34D399]/15 text-[#34D399]'
-                : 'bg-[#FB7185]/15 text-[#FB7185]'
+            className={`mr-surface-recessed mt-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed font-semibold ${
+              feedback.correct ? 'text-[#34D399]' : 'text-[#FB7185]'
             }`}
+            style={{
+              borderColor: feedback.correct
+                ? 'rgba(52, 211, 153, 0.35)'
+                : 'rgba(251, 113, 133, 0.35)',
+            }}
           >
             <p className="font-extrabold">
               {feedback.correct

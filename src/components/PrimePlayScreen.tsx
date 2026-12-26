@@ -17,6 +17,7 @@ import {
 import { LEVEL_RANGE_MAP, type LevelRange, type ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 import { SessionTimer } from './Timer';
@@ -171,6 +172,11 @@ export function PrimePlayScreen({
       });
 
       playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+      emitBackdropReaction({
+        kind: nextCombo >= 3 ? 'combo' : 'correct',
+        combo: nextCombo,
+        accent: accent.hex,
+      });
       setCombo(nextCombo);
       setScore((s) => s + gained);
       setPeeled((prev) => [...prev, prime]);
@@ -208,6 +214,7 @@ export function PrimePlayScreen({
       });
 
       playWrong(soundEnabled, hapticsEnabled);
+      emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
       setCombo(0);
       setFlashState('bad');
       if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
@@ -231,48 +238,49 @@ export function PrimePlayScreen({
           type="button"
           onClick={onExit}
           aria-label="Thoát về trang chủ"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           ← Thoát
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="mr-surface-recessed flex items-center gap-1.5 rounded-xl px-2 py-1">
           <span
-            className="rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+            className="mr-bevel-highlight rounded-lg px-2 py-0.5 text-xs font-extrabold tabular-nums"
             style={{ backgroundColor: accent.softBg, color: accent.hex }}
           >
             Lv.{puzzle.level}
           </span>
           {combo >= 2 && (
-            <span className="animate-mr-combo rounded-lg border border-[#FBBF24]/50 bg-[#FBBF24]/20 px-2 py-1 text-xs font-extrabold text-[#FBBF24] tabular-nums">
+            <span className="mr-bevel-highlight animate-mr-combo rounded-lg border border-[#FBBF24]/50 bg-[#FBBF24]/20 px-2 py-0.5 text-xs font-extrabold text-[#FDE68A] tabular-nums">
               {combo}×
             </span>
           )}
-          <span className="mr-glass-soft rounded-lg px-2.5 py-1 text-xs font-bold text-[#F1F5F9] tabular-nums">
+          <span className="px-1 text-xs font-extrabold text-[#F8FAFC] tabular-nums">
             {score}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
             aria-label="Xem cách rèn đúng"
-            className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+            className="mr-surface-key flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
           >
             ?
           </button>
           <button
             type="button"
             onClick={finishSession}
-            className="flex h-10 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#2DD4BF]/15 px-2.5 text-xs font-bold text-[#2DD4BF] active:scale-95"
+            className="mr-surface-badge flex h-10 items-center justify-center rounded-xl px-2.5 text-xs font-extrabold whitespace-nowrap active:translate-y-[1px]"
+            style={{ borderColor: 'rgba(45, 212, 191, 0.45)', color: '#2DD4BF' }}
           >
             Xong
           </button>
         </div>
       </header>
 
-      <div className="mt-3">
+      <div className="mr-surface-recessed mt-3 rounded-2xl px-3 py-2">
         <SessionTimer
           durationSec={durationSec}
           paused={paused}
@@ -288,7 +296,8 @@ export function PrimePlayScreen({
           <div
             key={scorePop.id}
             aria-hidden="true"
-            className="animate-mr-float-up pointer-events-none absolute top-4 left-1/2 z-20 rounded-full border border-[#34D399]/50 bg-[#080E1A]/90 px-3 py-0.5 text-sm font-extrabold text-[#34D399] tabular-nums shadow-lg"
+            className="mr-surface-badge animate-mr-float-up pointer-events-none absolute top-4 left-1/2 z-20 rounded-full px-3 py-0.5 text-sm font-extrabold tabular-nums"
+            style={{ borderColor: 'rgba(52, 211, 153, 0.6)', color: '#34D399' }}
           >
             +{scorePop.gained}
           </div>
@@ -298,87 +307,97 @@ export function PrimePlayScreen({
           style={{
             borderColor:
               flashState === 'ok' || flashState === 'done'
-                ? 'rgba(52, 211, 153, 0.7)'
+                ? 'rgba(52, 211, 153, 0.72)'
                 : flashState === 'bad'
-                  ? 'rgba(251, 113, 133, 0.7)'
+                  ? 'rgba(251, 113, 133, 0.72)'
                   : accent.border,
           }}
-          className={`mr-glass relative overflow-hidden rounded-3xl p-6 text-center transition-colors ${
-            flashState === 'bad'
-              ? 'animate-mr-shake bg-[#FB7185]/12'
-              : flashState === 'ok' || flashState === 'done'
-                ? 'bg-[#34D399]/12'
-                : ''
+          className={`mr-surface-raised relative overflow-hidden rounded-[26px] p-6 text-center transition-colors ${
+            flashState === 'bad' ? 'animate-mr-shake' : ''
           }`}
         >
+          {flashState !== 'none' && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 ${
+                flashState === 'bad' ? 'bg-[#FB7185]/12' : 'bg-[#34D399]/12'
+              }`}
+            />
+          )}
           <div
             aria-hidden="true"
             className="absolute inset-x-0 top-0 h-[3px]"
             style={{ backgroundColor: accent.hex }}
           />
 
-          <div className="flex items-center justify-center gap-1.5">
-            <ModeIcon mode="prime" className="h-4 w-4" />
-            <p className="text-xs font-semibold" style={{ color: accent.hex }}>
-              Chẻ Nguyên Tố · Đã xong {clearedCount} số
-            </p>
+          <div className="relative flex items-center justify-center">
+            <div className="mr-surface-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+              <ModeIcon mode="prime" className="h-3.5 w-3.5" />
+              <p className="text-[11px] font-bold" style={{ color: accent.hex }}>
+                Chẻ Nguyên Tố · Đã xong {clearedCount} số
+              </p>
+            </div>
           </div>
 
-          <p className="mt-2 text-xs text-[#94A3B8]">
-            Gốc: <span className="font-bold text-[#CBD5E1] tabular-nums">{puzzle.value}</span>
-          </p>
+          <div className="relative">
+            <p className="mt-3 text-xs font-medium text-[#94A3B8]">
+              Gốc: <span className="font-bold text-[#E2E8F0] tabular-nums">{puzzle.value}</span>
+            </p>
 
-          <p className="mt-3 text-6xl font-extrabold tracking-tight text-[#F8FAFC] tabular-nums sm:text-7xl">
-            {currentValue}
-          </p>
+            <div className="mr-surface-well mt-3 rounded-2xl px-4 py-5">
+              <p className="text-6xl font-extrabold tracking-tight text-[#F8FAFC] tabular-nums sm:text-7xl">
+                {currentValue}
+              </p>
+            </div>
 
-          <div className="mt-4 flex min-h-[32px] flex-wrap items-center justify-center gap-1.5">
-            {peeled.length === 0 ? (
-              <span className="text-xs text-[#64748B]">
-                Chọn thừa số nguyên tố để chia hết số này
-              </span>
-            ) : (
-              peeled.map((f, idx) => (
-                <span
-                  key={`${idx}-${f}`}
-                  className="inline-flex items-center gap-1 text-xs font-bold tabular-nums"
-                >
-                  {idx > 0 && <span className="text-[#64748B]">×</span>}
-                  <span
-                    className="rounded-lg px-2 py-0.5"
-                    style={{ backgroundColor: accent.softBg, color: accent.hex }}
-                  >
-                    {f}
-                  </span>
+            <div className="mt-4 flex min-h-[32px] flex-wrap items-center justify-center gap-1.5">
+              {peeled.length === 0 ? (
+                <span className="text-xs text-[#94A3B8]">
+                  Chọn thừa số nguyên tố để chia hết số này
                 </span>
-              ))
-            )}
-            {peeled.length > 0 && currentValue > 1 && (
-              <span className="text-xs font-bold text-[#64748B]">× ?</span>
-            )}
-            {currentValue === 1 && (
-              <span className="rounded-lg bg-[#34D399]/20 px-2 py-0.5 text-xs font-extrabold text-[#34D399]">
-                ✓ Hoàn thành!
-              </span>
-            )}
+              ) : (
+                peeled.map((f, idx) => (
+                  <span
+                    key={`${idx}-${f}`}
+                    className="inline-flex items-center gap-1 text-xs font-bold tabular-nums"
+                  >
+                    {idx > 0 && <span className="text-[#64748B]">×</span>}
+                    <span
+                      className="mr-bevel-highlight rounded-lg px-2 py-0.5"
+                      style={{ backgroundColor: accent.softBg, color: accent.hex }}
+                    >
+                      {f}
+                    </span>
+                  </span>
+                ))
+              )}
+              {peeled.length > 0 && currentValue > 1 && (
+                <span className="text-xs font-bold text-[#64748B]">× ?</span>
+              )}
+              {currentValue === 1 && (
+                <span className="rounded-lg bg-[#34D399]/20 px-2 py-0.5 text-xs font-extrabold text-[#34D399]">
+                  ✓ Hoàn thành!
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </main>
 
       {/* Prime Factor Keypad */}
       <footer className="mt-auto">
-        <p className="mb-2 text-center text-[11px] font-medium text-[#94A3B8]">
+        <p className="mb-2 text-center text-[11px] font-medium text-[#CBD5E1]">
           Chạm thừa số nguyên tố chia hết cho{' '}
-          <span className="font-bold text-[#E2E8F0] tabular-nums">{currentValue}</span>
+          <span className="font-extrabold text-[#F8FAFC] tabular-nums">{currentValue}</span>
         </p>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="mr-surface-recessed grid grid-cols-3 gap-2.5 rounded-[22px] p-2">
           {PRIME_FACTORS.map((prime) => (
             <button
               key={prime}
               type="button"
               disabled={paused || flashState === 'done'}
               onClick={() => handlePrimeTap(prime)}
-              className="min-h-[68px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-2xl font-extrabold text-[#F8FAFC] tabular-nums transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50"
+              className="mr-surface-key min-h-[68px] rounded-[14px] text-2xl font-extrabold text-[#F8FAFC] tabular-nums disabled:opacity-50"
             >
               ÷{prime}
             </button>

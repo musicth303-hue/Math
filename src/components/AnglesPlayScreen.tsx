@@ -16,6 +16,7 @@ import {
 import type { InputMode, LevelRange, MathQuestion, ModeId } from '../engine/types';
 import { ambientAudio } from '../utils/ambientAudio';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
+import { emitBackdropReaction } from '../utils/mathBackdrop';
 import { GuideModal } from './GuideModal';
 import { ModeIcon, getModeAccent } from './ModeIcon';
 import { NumericKeypad } from './NumericKeypad';
@@ -401,13 +402,19 @@ export function AnglesPlayScreen({
       }
       if (correct) {
         playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+        emitBackdropReaction({
+          kind: nextCombo >= 3 ? 'combo' : 'correct',
+          combo: nextCombo,
+          accent: accent.hex,
+        });
         nextTimerRef.current = window.setTimeout(advancePuzzle, 720);
       } else {
         playWrong(soundEnabled, hapticsEnabled);
+        emitBackdropReaction({ kind: 'wrong', accent: '#FB7185' });
         nextTimerRef.current = window.setTimeout(advancePuzzle, 1750);
       }
     },
-    [advancePuzzle, combo, currentQuestion, feedback, hapticsEnabled, paused, puzzle, soundEnabled]
+    [advancePuzzle, combo, currentQuestion, feedback, hapticsEnabled, paused, puzzle, soundEnabled, accent.hex]
   );
 
   const handleInputChange = (nextVal: string) => {
@@ -434,28 +441,30 @@ export function AnglesPlayScreen({
           type="button"
           onClick={finishSession}
           aria-label="Kết thúc phiên"
-          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+          className="mr-surface-key flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#E2E8F0]"
         >
           {durationSec === null ? '← Xong' : '← Thoát'}
         </button>
-        <SessionTimer
-          durationSec={durationSec}
-          paused={paused}
-          resetToken={resetToken}
-          onExpire={finishSession}
-          onTickRemaining={handleTickRemaining}
-        />
+        <div className="mr-surface-recessed min-w-0 flex-1 rounded-2xl px-2.5 py-1.5">
+          <SessionTimer
+            durationSec={durationSec}
+            paused={paused}
+            resetToken={resetToken}
+            onExpire={finishSession}
+            onTickRemaining={handleTickRemaining}
+          />
+        </div>
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="Xem cách rèn đúng"
-          className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          className="mr-surface-key flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-[#CBD5E1]"
         >
           ?
         </button>
       </header>
 
-      <section className="mt-2.5 flex items-center justify-between px-1 text-xs tabular-nums">
+      <section className="mr-surface-recessed mt-2.5 flex items-center justify-between rounded-xl px-3 py-1.5 text-xs tabular-nums">
         <div className="flex items-center gap-1.5 font-bold" style={{ color: accent.hex }}>
           <ModeIcon mode="angles" className="h-4 w-4" />
           <span>Săn góc SVG · Lv {puzzle.level}</span>
@@ -467,24 +476,29 @@ export function AnglesPlayScreen({
       </section>
 
       <section
-        className={`mr-glass mt-2.5 rounded-3xl p-3.5 ${
-          feedback && !feedback.correct ? 'animate-mr-shake border-[#FB7185]' : ''
+        className={`mr-surface-raised relative mt-2.5 overflow-hidden rounded-[26px] p-3.5 ${
+          feedback && !feedback.correct ? 'animate-mr-shake' : ''
         }`}
-        style={
-          feedback?.correct
-            ? { borderColor: '#34D399' }
-            : !feedback
-              ? { borderColor: accent.border }
-              : undefined
-        }
+        style={{
+          borderColor: feedback
+            ? feedback.correct
+              ? 'rgba(52, 211, 153, 0.72)'
+              : 'rgba(251, 113, 133, 0.72)'
+            : accent.border,
+        }}
       >
-        <p className="text-center text-sm font-bold text-[#E2E8F0]">{puzzle.prompt}</p>
-        <div className="mt-2 rounded-2xl bg-[#080E1A]/80 p-2">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[3px]"
+          style={{ backgroundColor: accent.hex }}
+        />
+        <p className="pt-0.5 text-center text-sm font-bold text-[#F1F5F9]">{puzzle.prompt}</p>
+        <div className="mr-surface-well mt-2 rounded-2xl p-2">
           <AngleDiagramSvg spec={puzzle.spec} />
         </div>
 
-        <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#080E1A]/85 px-4 py-2.5">
-          <span className="text-base font-bold text-[#CBD5E1]">Góc ?° =</span>
+        <div className="mr-surface-well mt-3 flex items-center justify-between rounded-2xl px-4 py-2.5">
+          <span className="text-base font-bold text-[#E2E8F0]">Góc ?° =</span>
           <span className="min-w-[76px] text-right text-3xl font-extrabold text-[#38BDF8] tabular-nums">
             {inputValue ? `${inputValue}°` : '?°'}
           </span>
@@ -492,9 +506,14 @@ export function AnglesPlayScreen({
 
         {feedback && (
           <div
-            className={`mt-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed font-semibold ${
-              feedback.correct ? 'bg-[#34D399]/15 text-[#34D399]' : 'bg-[#FB7185]/15 text-[#FB7185]'
+            className={`mr-surface-recessed mt-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed font-semibold ${
+              feedback.correct ? 'text-[#34D399]' : 'text-[#FB7185]'
             }`}
+            style={{
+              borderColor: feedback.correct
+                ? 'rgba(52, 211, 153, 0.35)'
+                : 'rgba(251, 113, 133, 0.35)',
+            }}
           >
             <p className="font-extrabold">
               {feedback.correct ? 'Chính xác!' : `Chưa đúng (đáp án: ${feedback.answer}°)`}
