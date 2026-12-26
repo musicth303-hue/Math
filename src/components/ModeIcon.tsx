@@ -66,6 +66,51 @@ export const MODE_ACCENT_MAP: ReadonlyMap<SessionModeId, ModeAccent> = new Map<
     },
   ],
   [
+    'fractions',
+    {
+      hex: '#F472B6',
+      softBg: 'rgba(244, 114, 182, 0.14)',
+      border: 'rgba(244, 114, 182, 0.36)',
+      shortTitle: 'Phân số & %',
+    },
+  ],
+  [
+    'numtheory',
+    {
+      hex: '#818CF8',
+      softBg: 'rgba(129, 140, 248, 0.15)',
+      border: 'rgba(129, 140, 248, 0.36)',
+      shortTitle: 'Số học & Cơ số',
+    },
+  ],
+  [
+    'prime',
+    {
+      hex: '#FB923C',
+      softBg: 'rgba(251, 146, 60, 0.15)',
+      border: 'rgba(251, 146, 60, 0.36)',
+      shortTitle: 'Chẻ Nguyên Tố',
+    },
+  ],
+  [
+    'schulte',
+    {
+      hex: '#4ADE80',
+      softBg: 'rgba(74, 222, 128, 0.14)',
+      border: 'rgba(74, 222, 128, 0.36)',
+      shortTitle: 'Bảng Schulte',
+    },
+  ],
+  [
+    'flash',
+    {
+      hex: '#38BDF8',
+      softBg: 'rgba(56, 189, 248, 0.15)',
+      border: 'rgba(56, 189, 248, 0.36)',
+      shortTitle: 'Flash Anzan',
+    },
+  ],
+  [
     'adaptive',
     {
       hex: '#2DD4BF',
@@ -164,6 +209,44 @@ export function ModeIcon({ mode, className = 'h-5 w-5' }: ModeIconProps) {
             strokeLinejoin="round"
           />
           <path d="M4 20H20" stroke={accent} strokeWidth="1.5" strokeOpacity="0.6" strokeLinecap="round" />
+        </svg>
+      );
+    case 'fractions':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M6 18L18 6" stroke={accent} strokeWidth="2.1" strokeLinecap="round" />
+          <circle cx="7.5" cy="7.5" r="2.6" stroke={accent} strokeWidth="1.9" />
+          <circle cx="16.5" cy="16.5" r="2.6" stroke={accent} strokeWidth="1.9" />
+        </svg>
+      );
+    case 'numtheory':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M5 9H19M5 15H19M9.5 4.5L7.5 19.5M16.5 4.5L14.5 19.5" stroke={accent} strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'prime':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <circle cx="12" cy="5.5" r="2.5" stroke={accent} strokeWidth="1.9" />
+          <circle cx="6.5" cy="17.5" r="2.5" stroke={accent} strokeWidth="1.9" />
+          <circle cx="17.5" cy="17.5" r="2.5" stroke={accent} strokeWidth="1.9" />
+          <path d="M10.7 7.8L7.8 15.2M13.3 7.8L16.2 15.2" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'schulte':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke={accent} strokeWidth="1.9" />
+          <path d="M9.2 3.5V20.5M14.8 3.5V20.5M3.5 9.2H20.5M3.5 14.8H20.5" stroke={accent} strokeWidth="1.5" />
+          <circle cx="12" cy="12" r="1.4" fill={accent} />
+        </svg>
+      );
+    case 'flash':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="4" y="6" width="16" height="12" rx="3" stroke={accent} strokeWidth="1.9" />
+          <path d="M13 8.5L9.5 12.5H12L11 15.5L14.5 11.5H12L13 8.5Z" fill={accent} />
         </svg>
       );
     case 'adaptive':

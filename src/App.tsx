@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { FlashPlayScreen } from './components/FlashPlayScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { PlayScreen } from './components/PlayScreen';
+import { PrimePlayScreen } from './components/PrimePlayScreen';
+import { SchultePlayScreen } from './components/SchultePlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
+import type { SchulteSize } from './engine/schulteEngine';
 import {
   ratingToElo,
   type QuestionAttempt,
@@ -12,6 +16,7 @@ import {
   getOverallRating,
   loadState,
   recordAdaptiveSession,
+  recordSchulteBestTime,
   recordSession,
   saveState,
   type PersistedState,
@@ -164,6 +169,13 @@ export function App() {
     [commitState]
   );
 
+  const handleRecordSchulteTime = useCallback(
+    (size: SchulteSize, elapsedMs: number) => {
+      commitState((prev) => recordSchulteBestTime(prev, size, elapsedMs));
+    },
+    [commitState]
+  );
+
   const handleImportState = useCallback((next: PersistedState) => {
     stateRef.current = next;
     saveState(next);
@@ -191,6 +203,72 @@ export function App() {
     const ratingBefore =
       screen.mode === 'adaptive' ? overallRating : state.ratings[screen.mode];
     const eloBefore = state.elo ?? ratingToElo(overallRating);
+
+    if (screen.mode === 'prime') {
+      return (
+        <>
+          <PrimePlayScreen
+            key={screen.sessionKey}
+            ratingBefore={ratingBefore}
+            eloBefore={eloBefore}
+            durationSec={state.preferences.durationSec}
+            rangeId={state.preferences.rangeId}
+            soundEnabled={state.preferences.soundEnabled}
+            hapticsEnabled={state.preferences.hapticsEnabled}
+            showFirstTimeIntro={!dismissedSet.has('prime')}
+            onDismissGuide={handleDismissGuide}
+            onFinish={handleFinishSession}
+            onExit={() => setScreen({ name: 'home' })}
+          />
+          {updateBanner}
+        </>
+      );
+    }
+
+    if (screen.mode === 'schulte') {
+      return (
+        <>
+          <SchultePlayScreen
+            key={screen.sessionKey}
+            ratingBefore={ratingBefore}
+            eloBefore={eloBefore}
+            rangeId={state.preferences.rangeId}
+            schulteBestTimes={state.schulteBestTimes}
+            soundEnabled={state.preferences.soundEnabled}
+            hapticsEnabled={state.preferences.hapticsEnabled}
+            showFirstTimeIntro={!dismissedSet.has('schulte')}
+            onDismissGuide={handleDismissGuide}
+            onRecordBestTime={handleRecordSchulteTime}
+            onFinish={handleFinishSession}
+            onExit={() => setScreen({ name: 'home' })}
+          />
+          {updateBanner}
+        </>
+      );
+    }
+
+    if (screen.mode === 'flash') {
+      return (
+        <>
+          <FlashPlayScreen
+            key={screen.sessionKey}
+            ratingBefore={ratingBefore}
+            eloBefore={eloBefore}
+            durationSec={state.preferences.durationSec}
+            rangeId={state.preferences.rangeId}
+            inputMode={state.preferences.inputMode ?? 'standard'}
+            soundEnabled={state.preferences.soundEnabled}
+            hapticsEnabled={state.preferences.hapticsEnabled}
+            showFirstTimeIntro={!dismissedSet.has('flash')}
+            onDismissGuide={handleDismissGuide}
+            onFinish={handleFinishSession}
+            onExit={() => setScreen({ name: 'home' })}
+          />
+          {updateBanner}
+        </>
+      );
+    }
+
     return (
       <>
         <PlayScreen

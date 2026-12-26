@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
   ADAPTIVE_GUIDE,
+  ALL_MODE_IDS,
   MODE_GUIDE_MAP,
   MODE_IDS,
   getSessionGuide,
 } from '../engine/modeGuides';
+import { formatSchulteTime } from '../engine/schulteEngine';
 import {
   TARGET_SPEED_MS_MAP,
   getEloRankInfo,
@@ -22,8 +24,10 @@ import {
 import {
   DURATION_OPTIONS,
   LEVEL_RANGES,
+  type HubCategoryId,
   type InputMode,
   type LevelRange,
+  type ModeId,
   type SessionModeId,
 } from '../engine/types';
 import { GuideModal } from './GuideModal';
@@ -36,6 +40,23 @@ const RANGE_DISPLAY_LABEL_MAP: ReadonlyMap<LevelRange['id'], string> = new Map([
   ['21-30', 'Nâng cao'],
   ['31-40', 'HSG'],
 ]);
+
+interface HubTab {
+  id: HubCategoryId;
+  label: string;
+  modes: readonly ModeId[];
+}
+
+const HUB_TABS: readonly HubTab[] = [
+  { id: 'all', label: 'Tất cả', modes: ALL_MODE_IDS },
+  { id: 'reflex', label: 'Phản xạ', modes: ['arithmetic', 'fractions'] },
+  { id: 'visual', label: 'Giải mắt', modes: ['compare', 'estimation'] },
+  { id: 'logic', label: 'Logic', modes: ['sequence', 'operators'] },
+  { id: 'hsg', label: 'HSG & Tin', modes: ['algebra', 'numtheory', 'prime'] },
+  { id: 'memory', label: 'Trí nhớ', modes: ['schulte', 'flash'] },
+];
+
+const MINI_GAME_SET: ReadonlySet<ModeId> = new Set<ModeId>(['prime', 'schulte', 'flash']);
 
 interface HomeScreenProps {
   state: PersistedState;
@@ -58,6 +79,7 @@ export function HomeScreen({
   onToggleHaptics,
   onImportState,
 }: HomeScreenProps) {
+  const [activeTab, setActiveTab] = useState<HubCategoryId>('all');
   const [guideMode, setGuideMode] = useState<SessionModeId | null>(null);
   const [showStats, setShowStats] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
@@ -73,6 +95,11 @@ export function HomeScreen({
     () => pickWeakestModes(state.modeStats, state.ratings),
     [state.modeStats, state.ratings]
   );
+
+  const visibleModes = useMemo(() => {
+    const tab = HUB_TABS.find((t) => t.id === activeTab) ?? HUB_TABS[0];
+    return tab.modes;
+  }, [activeTab]);
 
   const activeGuide = guideMode ? getSessionGuide(guideMode) : undefined;
 
@@ -108,10 +135,22 @@ export function HomeScreen({
   const adaptiveSubtitle =
     weakestModes.length > 0
       ? `Ưu tiên: ${weakestModes.map((m) => getModeAccent(m).shortTitle).join(' · ')}`
-      : 'Trộn đều cả 6 dạng toán theo ELO';
+      : `Trộn đều ${MODE_IDS.length} dạng toán theo ELO`;
+
+  const bestSchulteTime = useMemo(() => {
+    const times = state.schulteBestTimes;
+    if (!times) return null;
+    const entries: { size: string; ms: number }[] = [];
+    for (const k of ['3', '4', '5'] as const) {
+      const val = times[k];
+      if (typeof val === 'number' && val > 0) entries.push({ size: k, ms: val });
+    }
+    if (entries.length === 0) return null;
+    return entries[0];
+  }, [state.schulteBestTimes]);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-4 pt-4 pb-8">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-4 pt-4 pb-24">
       {/* Header */}
       <header className="flex items-center justify-between gap-2">
         <div className="min-w-0">
@@ -121,7 +160,7 @@ export function HomeScreen({
             </span>
           </h1>
           <p className="text-[11px] text-[#94A3B8]">
-            Phản xạ toán nhanh · 6 chế độ
+            Phản xạ toán nhanh · {ALL_MODE_IDS.length} chế độ
           </p>
         </div>
 
@@ -404,7 +443,7 @@ export function HomeScreen({
           </div>
         </div>
 
-        <div className="flex gap-1 overflow-x-auto rounded-xl bg-[#080E1A]/80 p-1">
+        <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl bg-[#080E1A]/80 p-1">
           {LEVEL_RANGES.map((range) => {
             const active = state.preferences.rangeId === range.id;
             const label = RANGE_DISPLAY_LABEL_MAP.get(range.id) ?? range.label;
@@ -445,7 +484,7 @@ export function HomeScreen({
             Màu vàng: chậm hơn mục tiêu · màu đỏ: chính xác dưới 75%.
           </p>
           <div className="mt-3 space-y-2">
-            {MODE_IDS.map((mode) => {
+            {ALL_MODE_IDS.map((mode) => {
               const accent = getModeAccent(mode);
               const stat = getModeSummaryStats(state, mode);
               const targetMs = TARGET_SPEED_MS_MAP.get(mode) ?? 4500;
@@ -560,14 +599,40 @@ export function HomeScreen({
         </section>
       )}
 
-      {/* 6 Mode Cards — 2-column mobile-first grid */}
+      {/* Horizontal Hub Filter Tabs */}
+      <nav
+        aria-label="Nhóm bài luyện"
+        className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5"
+      >
+        {HUB_TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              aria-pressed={active}
+              className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-bold whitespace-nowrap transition active:scale-95 ${
+                active
+                  ? 'border-[#2DD4BF]/60 bg-[#2DD4BF] text-[#06202B] shadow-sm'
+                  : 'border-white/10 bg-[#11192C]/80 text-[#94A3B8] active:text-[#E2E8F0]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Mode Cards — 2-column mobile-first grid */}
       <section className="grid grid-cols-2 gap-2.5">
-        {MODE_IDS.map((mode) => {
+        {visibleModes.map((mode) => {
           const guide = MODE_GUIDE_MAP.get(mode)!;
           const accent = getModeAccent(mode);
           const level = state.ratings[mode];
           const best = state.bestScores[mode];
           const stat = getModeSummaryStats(state, mode);
+          const isMiniGame = MINI_GAME_SET.has(mode);
           return (
             <article
               key={mode}
@@ -589,17 +654,27 @@ export function HomeScreen({
                   <ModeIcon mode={mode} className="h-5 w-5" />
                 </span>
 
-                <button
-                  type="button"
-                  aria-label={`Cách rèn đúng cho ${guide.title}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setGuideMode(mode);
-                  }}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#080E1A]/75 text-xs font-bold text-[#94A3B8] active:text-[#E2E8F0]"
-                >
-                  ?
-                </button>
+                <div className="flex items-center gap-1">
+                  {isMiniGame && (
+                    <span
+                      className="rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase"
+                      style={{ backgroundColor: accent.softBg, color: accent.hex }}
+                    >
+                      Game
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`Cách rèn đúng cho ${guide.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setGuideMode(mode);
+                    }}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#080E1A]/75 text-xs font-bold text-[#94A3B8] active:text-[#E2E8F0]"
+                  >
+                    ?
+                  </button>
+                </div>
               </div>
 
               <button
@@ -610,18 +685,22 @@ export function HomeScreen({
                 <h2 className="text-sm leading-tight font-bold text-[#F1F5F9]">
                   {accent.shortTitle}
                 </h2>
-                <div className="mt-1.5 flex items-center gap-1.5 tabular-nums">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 tabular-nums">
                   <span
                     className="rounded-md px-1.5 py-0.5 text-[10px] font-bold"
                     style={{ backgroundColor: accent.softBg, color: accent.hex }}
                   >
                     {ratingToElo(level)} ELO
                   </span>
-                  {best > 0 && (
+                  {mode === 'schulte' && bestSchulteTime ? (
+                    <span className="truncate text-[10px] font-semibold text-[#4ADE80]">
+                      ⏱ {formatSchulteTime(bestSchulteTime.ms)}
+                    </span>
+                  ) : best > 0 ? (
                     <span className="truncate text-[10px] font-semibold text-[#FBBF24]">
                       ★ {best}
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 <p className="mt-1.5 text-[10px] font-medium text-[#94A3B8] tabular-nums">
                   {stat.accuracy !== null && stat.avgResponseMs !== null

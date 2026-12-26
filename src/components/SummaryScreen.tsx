@@ -44,7 +44,7 @@ export function SummaryScreen({
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 pt-6 pb-8">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 pt-6 pb-24">
       <header className="text-center">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#11192C]/80 px-3 py-1">
           <ModeIcon mode={summary.mode} className="h-4 w-4" />
@@ -132,7 +132,7 @@ export function SummaryScreen({
             Rất gọn! Bạn không có câu sai hoặc quá chậm trong phiên này.
           </p>
         ) : (
-          <ul className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-1">
+          <ul className="mt-3 space-y-2">
             {summary.reviewItems.map((item) => {
               const itemAccent = getModeAccent(item.question.mode);
               return (
@@ -144,7 +144,7 @@ export function SummaryScreen({
                     <div className="flex min-w-0 items-center gap-1.5">
                       <ModeIcon mode={item.question.mode} className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate font-bold text-[#F1F5F9] tabular-nums">
-                        {item.question.mode === 'compare' && item.question.subPrompt
+                        {item.question.subPrompt?.includes('|')
                           ? item.question.subPrompt.replace('|', ' vs ')
                           : item.question.prompt}
                       </span>

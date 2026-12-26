@@ -1,13 +1,23 @@
-import type { ModeGuide, ModeId } from './types';
+import type { GeneratorModeId, MiniGameModeId, ModeGuide, ModeId, SessionModeId } from './types';
 
-export const MODE_IDS: readonly ModeId[] = [
+export const MODE_IDS: readonly GeneratorModeId[] = [
   'arithmetic',
   'compare',
   'sequence',
   'operators',
   'estimation',
   'algebra',
+  'fractions',
+  'numtheory',
 ];
+
+export const MINI_GAME_IDS: readonly MiniGameModeId[] = [
+  'prime',
+  'schulte',
+  'flash',
+];
+
+export const ALL_MODE_IDS: readonly ModeId[] = [...MODE_IDS, ...MINI_GAME_IDS];
 
 export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
   arithmetic: {
@@ -100,17 +110,92 @@ export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
     ],
     quickTip: 'x₁² + x₂² = S² − 2P; tận cùng của aⁿ chỉ phụ thuộc vào n mod 4.',
   },
+  fractions: {
+    mode: 'fractions',
+    title: 'Phân số, % & Mẹo nhẩm',
+    shortDesc: 'Phân số gọn, tính nhanh %, ×11, ×99, bình phương tận cùng 5',
+    goal: 'Tối ưu tốc độ tính phân số, phần trăm theo mốc chuẩn và áp dụng thành thạo các mẹo nhân nhanh kinh điển.',
+    doList: [
+      'Tách % thành các mốc dễ: 15% = 10% + 5%; 75% = 3/4; 25% = chia 4.',
+      'Dùng mẹo nhân đôi–chia đôi (16×35 = 8×70), ×99 = ×100 − chính nó, (10k+5)² = k(k+1) ghép 25.',
+    ],
+    avoidList: [
+      'KHÔNG đặt tính nhân dài cho các bài ×11, ×99 hay tận cùng 5.',
+      'Đừng quên rút gọn phân số về tối giản hoặc kiểm tra bằng nhân chéo khi so sánh.',
+    ],
+    quickTip: '47 × 11: 4+7=11 (viết 1 nhớ 1) → 517; 75²: 7×8 = 56 ghép 25 → 5625.',
+  },
+  numtheory: {
+    mode: 'numtheory',
+    title: 'Số học & Hệ cơ số',
+    shortDesc: 'Chia hết 3/4/7/8/9/11, ƯCLN/BCNN, Thập phân ↔ Nhị phân ↔ Hex',
+    goal: 'Rèn nền tảng số học chuyên Toán & Tin học: nhận diện chia hết, tìm ƯCLN/BCNN và chuyển cơ số 2/10/16 trong vài giây.',
+    doList: [
+      'Nhớ nhanh trọng số nhị phân 64–32–16–8–4–2–1 và bảng Hex A=10..F=15.',
+      'Với BCNN(a,b), luôn rút ƯCLN trước rồi nhân chéo để số nhỏ gọn.',
+    ],
+    avoidList: [
+      'KHÔNG chia thử dài dòng khi có dấu hiệu tổng chữ số (3, 9), 2–3 số cuối (4, 8) hoặc xen kẽ (11).',
+      'Đừng nhân a×b rồi mới chia ƯCLN — hãy chia trước để tránh tràn nhẩm.',
+    ],
+    quickTip: '2F₁₆ = 2×16 + 15 = 47; 10110₂ = 16 + 4 + 2 = 22.',
+  },
+  prime: {
+    mode: 'prime',
+    title: 'Chẻ Nguyên Tố',
+    shortDesc: 'Phân tích nhanh hợp số ra các thừa số 2, 3, 5, 7, 11, 13',
+    goal: 'Tăng phản xạ nhận diện tính chia hết và phân rã hợp số xuống 1 nhanh nhất bằng các nút nguyên tố 2, 3, 5, 7, 11, 13.',
+    doList: [
+      'Quét theo thứ tự dễ trước: số chẵn bấm 2, tận cùng 0/5 bấm 5, tổng chữ số chia hết 3 bấm 3.',
+      'Khi đã gọt sạch 2, 3, 5 thì mới kiểm tra 7, 11, 13 để giữ nhịp combo.',
+    ],
+    avoidList: [
+      'Đừng bấm thử bừa liên tục làm đứt combo và tụt độ chính xác.',
+      'Đừng cố tìm thừa số lớn trước khi loại bỏ hết thừa số nhỏ 2, 3, 5.',
+    ],
+    quickTip: 'Tận cùng 0 → chẻ ngay 2 và 5; hiệu chữ số chẵn/lẻ bằng 0 hoặc ±11 → chẻ 11.',
+  },
+  schulte: {
+    mode: 'schulte',
+    title: 'Bảng Schulte',
+    shortDesc: 'Mở rộng tầm nhìn ngoại vi bằng lưới 3×3 / 4×4 / 5×5',
+    goal: 'Chạm tăng dần từ 1 → N càng nhanh càng tốt để luyện tầm nhìn ngoại vi, tốc độ quét mắt và sự tập trung.',
+    doList: [
+      'Giữ ánh nhìn gần tâm bảng và dùng tầm nhìn ngoại vi bắt số kế tiếp.',
+      'Giữ nhịp đều tay thay vì vội vàng chạm nhầm gây mất thời gian.',
+    ],
+    avoidList: [
+      'Đừng dí sát mắt dò từng hàng một cách máy móc.',
+      'Đừng vội chọn lưới 5×5 trước khi quét mượt 3×3 và 4×4.',
+    ],
+    quickTip: 'Bắt đầu với điểm nhìn ngay ô giữa bảng — não sẽ tự bắt sáng con số kế tiếp ở vùng rìa.',
+  },
+  flash: {
+    mode: 'flash',
+    title: 'Flash Anzan',
+    shortDesc: 'Cộng dồn chuỗi số nháy tốc độ cao kiểu Soroban',
+    goal: 'Ghi nhớ và cộng dồn từng số vừa nháy rồi nhập chính xác tổng cuối cùng (hỗ trợ cả bấm Thường & Tức thì).',
+    doList: [
+      'Cộng dồn ngay khi mỗi số xuất hiện thay vì cố nhớ cả dãy rồi mới cộng.',
+      'Tập trung vào nhịp trống giữa 2 số liên tiếp (nhất là khi 2 số giống hệt nhau).',
+    ],
+    avoidList: [
+      'Đừng đọc nhẩm cả câu dài — chỉ giữ duy nhất MỘT biến tổng trong đầu.',
+      'Đừng liếc sang đồng hồ khi chuỗi số đang nháy.',
+    ],
+    quickTip: 'Chỉ lưu 1 con số running sum: số mới hiện ra là cộng gộp và quên ngay số cũ.',
+  },
 };
 
 export const MODE_GUIDE_MAP: ReadonlyMap<ModeId, ModeGuide> = new Map(
-  MODE_IDS.map((mode) => [mode, MODE_GUIDES[mode]])
+  ALL_MODE_IDS.map((mode) => [mode, MODE_GUIDES[mode]])
 );
 
 export const ADAPTIVE_GUIDE: ModeGuide = {
   mode: 'adaptive',
   title: 'Luyện Thích Ứng',
   shortDesc: 'Tự ghép bài ưu tiên 2 dạng toán bạn đang yếu hoặc chậm nhất',
-  goal: 'Dồn ~60% câu hỏi vào tối đa 2 mode có độ chính xác thấp nhất hoặc tốc độ chậm hơn mục tiêu, 40% còn lại xoay vòng các mode khác để giữ phản xạ cân bằng.',
+  goal: 'Dồn ~60% câu hỏi vào tối đa 2 mode generator có độ chính xác thấp nhất hoặc tốc độ chậm hơn mục tiêu, 40% còn lại xoay vòng các mode khác để giữ phản xạ cân bằng.',
   doList: [
     'Đổi nhanh nhịp tư duy theo nhãn dạng toán hiển thị ở đầu mỗi câu.',
     'Ưu tiên chính xác trước ở 2 mode yếu, sau đó mới đẩy tốc độ.',
@@ -119,10 +204,10 @@ export const ADAPTIVE_GUIDE: ModeGuide = {
     'Bỏ cuộc khi gặp liên tiếp câu thuộc dạng bạn còn ngại.',
     'Dùng cùng một cách tính cho mọi mode — nhớ quy tắc ước lượng của So sánh và Ước lượng SVG.',
   ],
-  quickTip: 'Chưa có lịch sử sẽ tự trộn đều cả 6 mode. Sau vài phiên, bài tập sẽ bám sát điểm yếu của riêng bạn.',
+  quickTip: 'Tự xoay vòng cả 8 bộ sinh câu hỏi (kể cả Phân số & Số học/Cơ số). Sau vài phiên sẽ bám sát điểm yếu của riêng bạn.',
 };
 
-export function getSessionGuide(mode: ModeId | 'adaptive'): ModeGuide {
+export function getSessionGuide(mode: SessionModeId): ModeGuide {
   if (mode === 'adaptive') return ADAPTIVE_GUIDE;
   return MODE_GUIDE_MAP.get(mode)!;
 }

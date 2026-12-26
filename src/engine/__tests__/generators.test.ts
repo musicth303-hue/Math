@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateQuestion, GENERATOR_MAP } from '../generators';
 import { createSeededRng, randInt, shuffle, clampLevel } from '../rng';
-import type { ModeId } from '../types';
+import type { GeneratorModeId } from '../types';
 
 function evalOperatorExpr(expr: string): number {
   const normalized = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
@@ -55,17 +55,19 @@ describe('rng helpers', () => {
 });
 
 describe('plugin generators registry', () => {
-  const modes: ModeId[] = [
+  const modes: GeneratorModeId[] = [
     'arithmetic',
     'compare',
     'sequence',
     'operators',
     'estimation',
     'algebra',
+    'fractions',
+    'numtheory',
   ];
 
-  it('registers all 6 wave-1 & wave-2 generators in a Map', () => {
-    expect(GENERATOR_MAP.size).toBe(6);
+  it('registers all 8 generator plugins in a Map', () => {
+    expect(GENERATOR_MAP.size).toBe(8);
     for (const mode of modes) {
       expect(GENERATOR_MAP.has(mode)).toBe(true);
     }

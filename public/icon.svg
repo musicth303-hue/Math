@@ -1,6 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="MathReflex 40">
-  <rect width="192" height="192" rx="40" fill="#0B1120"/>
-  <rect x="16" y="16" width="160" height="160" rx="30" fill="#131C31"/>
-  <text x="96" y="102" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800" fill="#2DD4BF">40</text>
-  <rect x="52" y="124" width="88" height="10" rx="5" fill="#FBBF24"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="MathReflex">
+  <defs>
+    <linearGradient id="mr-bg" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E172A"/>
+      <stop offset="100%" stop-color="#080E1A"/>
+    </linearGradient>
+    <linearGradient id="mr-grad" x1="24" y1="24" x2="168" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="52%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="mr-border" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.48"/>
+    </linearGradient>
+    <radialGradient id="mr-glow" cx="50%" cy="38%" r="58%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#080E1A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="192" height="192" rx="44" fill="#080E1A"/>
+  <rect x="8" y="8" width="176" height="176" rx="38" fill="url(#mr-bg)" stroke="url(#mr-border)" stroke-width="3.5"/>
+  <rect x="8" y="8" width="176" height="176" rx="38" fill="url(#mr-glow)"/>
+
+  <!-- Subtle geometric reference axes -->
+  <path d="M36 144H156" stroke="#22D3EE" stroke-opacity="0.18" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Minimalist M + Reflex Pulse monogram -->
+  <path
+    d="M44 136V62L80 106L96 84L112 106L148 62V136"
+    fill="none"
+    stroke="url(#mr-grad)"
+    stroke-width="15"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Sharp reflex spark dot -->
+  <circle cx="96" cy="52" r="9" fill="#34D399"/>
+  <path d="M96 43L99 52L96 61L93 52Z" fill="#E6FFFA" fill-opacity="0.8"/>
 </svg>

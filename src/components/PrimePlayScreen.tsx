@@ -1,0 +1,379 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getSessionGuide } from '../engine/modeGuides';
+import {
+  PRIME_FACTORS,
+  generatePrimePuzzle,
+  tryDivideByPrime,
+  type PrimeFactor,
+  type PrimePuzzle,
+} from '../engine/primeEngine';
+import { randInt } from '../engine/rng';
+import {
+  calculateQuestionScore,
+  summarizeSession,
+  type QuestionAttempt,
+  type SessionSummary,
+} from '../engine/sessionEngine';
+import { LEVEL_RANGE_MAP, type LevelRange, type ModeId } from '../engine/types';
+import { playCorrect, playWrong } from '../utils/feedback';
+import { GuideModal } from './GuideModal';
+import { ModeIcon, getModeAccent } from './ModeIcon';
+import { SessionTimer } from './Timer';
+
+interface PrimePlayScreenProps {
+  ratingBefore: number;
+  eloBefore: number;
+  durationSec: number | null;
+  rangeId: LevelRange['id'];
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
+  showFirstTimeIntro: boolean;
+  onDismissGuide: (mode: ModeId) => void;
+  onFinish: (summary: SessionSummary, attempts: QuestionAttempt[]) => void;
+  onExit: () => void;
+}
+
+function pickLevel(rating: number, rangeId: LevelRange['id']): number {
+  const range = LEVEL_RANGE_MAP.get(rangeId);
+  if (range && range.min !== undefined && range.max !== undefined) {
+    return randInt(range.min, range.max);
+  }
+  return Math.max(0, Math.min(40, rating + randInt(-2, 2)));
+}
+
+export function PrimePlayScreen({
+  ratingBefore,
+  eloBefore,
+  durationSec,
+  rangeId,
+  soundEnabled,
+  hapticsEnabled,
+  showFirstTimeIntro,
+  onDismissGuide,
+  onFinish,
+  onExit,
+}: PrimePlayScreenProps) {
+  const guide = useMemo(() => getSessionGuide('prime'), []);
+  const accent = useMemo(() => getModeAccent('prime'), []);
+
+  const [introOpen, setIntroOpen] = useState(showFirstTimeIntro);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [resetToken, setResetToken] = useState(0);
+
+  const [puzzle, setPuzzle] = useState<PrimePuzzle>(() =>
+    generatePrimePuzzle(pickLevel(ratingBefore, rangeId))
+  );
+  const [currentValue, setCurrentValue] = useState(() => puzzle.value);
+  const [peeled, setPeeled] = useState<PrimeFactor[]>([]);
+  const [combo, setCombo] = useState(0);
+  const [score, setScore] = useState(0);
+  const [clearedCount, setClearedCount] = useState(0);
+  const [flashState, setFlashState] = useState<'none' | 'ok' | 'bad' | 'done'>('none');
+  const [scorePop, setScorePop] = useState<{ id: number; gained: number } | null>(null);
+
+  const attemptsRef = useRef<QuestionAttempt[]>([]);
+  const stepStartRef = useRef<number>(performance.now());
+  const pausedAtRef = useRef<number | null>(null);
+  const nextTimerRef = useRef<number | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+  const finishedRef = useRef(false);
+  const seqRef = useRef(0);
+  const popSeqRef = useRef(0);
+
+  const paused = introOpen || helpOpen;
+
+  useEffect(() => {
+    if (paused) {
+      if (pausedAtRef.current === null) pausedAtRef.current = performance.now();
+    } else if (pausedAtRef.current !== null) {
+      stepStartRef.current += performance.now() - pausedAtRef.current;
+      pausedAtRef.current = null;
+    }
+  }, [paused]);
+
+  useEffect(() => {
+    return () => {
+      if (nextTimerRef.current !== null) window.clearTimeout(nextTimerRef.current);
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
+  const finishSession = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    if (nextTimerRef.current !== null) window.clearTimeout(nextTimerRef.current);
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+
+    const summary = summarizeSession({
+      mode: 'prime',
+      ratingBefore,
+      eloBefore,
+      durationSec,
+      attempts: attemptsRef.current,
+    });
+    onFinish(summary, attemptsRef.current);
+  }, [ratingBefore, eloBefore, durationSec, onFinish]);
+
+  const spawnNext = useCallback(() => {
+    const next = generatePrimePuzzle(pickLevel(ratingBefore, rangeId));
+    setPuzzle(next);
+    setCurrentValue(next.value);
+    setPeeled([]);
+    setFlashState('none');
+    stepStartRef.current = performance.now();
+  }, [ratingBefore, rangeId]);
+
+  const handlePrimeTap = (prime: PrimeFactor) => {
+    if (paused || finishedRef.current || flashState === 'done') return;
+
+    const responseMs = Math.max(120, Math.round(performance.now() - stepStartRef.current));
+    const res = tryDivideByPrime(currentValue, prime);
+    seqRef.current += 1;
+
+    if (res.ok) {
+      const nextCombo = combo + 1;
+      const gained = calculateQuestionScore({
+        correct: true,
+        combo: nextCombo,
+        responseMs,
+        level: puzzle.level,
+      });
+
+      attemptsRef.current.push({
+        question: {
+          id: `prime-${seqRef.current}`,
+          mode: 'prime',
+          level: puzzle.level,
+          prompt: `Chẻ ${currentValue} ÷ ${prime}`,
+          inputType: 'choice',
+          answer: String(prime),
+          explain: `${currentValue} ÷ ${prime} = ${res.next}.`,
+        },
+        userAnswer: String(prime),
+        correct: true,
+        responseMs,
+        score: gained,
+      });
+
+      playCorrect(nextCombo, soundEnabled, hapticsEnabled);
+      setCombo(nextCombo);
+      setScore((s) => s + gained);
+      setPeeled((prev) => [...prev, prime]);
+      setCurrentValue(res.next);
+      popSeqRef.current += 1;
+      setScorePop({ id: popSeqRef.current, gained });
+      stepStartRef.current = performance.now();
+
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+      if (res.next === 1) {
+        setClearedCount((c) => c + 1);
+        setFlashState('done');
+        nextTimerRef.current = window.setTimeout(spawnNext, 340);
+      } else {
+        setFlashState('ok');
+        flashTimerRef.current = window.setTimeout(() => setFlashState('none'), 190);
+      }
+    } else {
+      attemptsRef.current.push({
+        question: {
+          id: `prime-${seqRef.current}`,
+          mode: 'prime',
+          level: puzzle.level,
+          prompt: `Chẻ ${currentValue}`,
+          inputType: 'choice',
+          answer: String(puzzle.factors.find((f) => currentValue % f === 0) ?? 2),
+          explain: `${currentValue} không chia hết cho ${prime}.`,
+        },
+        userAnswer: String(prime),
+        correct: false,
+        responseMs,
+        score: 0,
+      });
+
+      playWrong(soundEnabled, hapticsEnabled);
+      setCombo(0);
+      setFlashState('bad');
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => setFlashState('none'), 260);
+    }
+  };
+
+  const handleIntroClose = (dontShowAgain?: boolean) => {
+    if (dontShowAgain) onDismissGuide('prime');
+    setIntroOpen(false);
+    setResetToken((t) => t + 1);
+    stepStartRef.current = performance.now();
+    pausedAtRef.current = null;
+  };
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-3 pb-24">
+      {/* Header */}
+      <header className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onExit}
+          aria-label="Thoát về trang chủ"
+          className="mr-glass-soft flex h-10 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[#CBD5E1] active:scale-95"
+        >
+          ← Thoát
+        </button>
+
+        <div className="flex items-center gap-1.5">
+          <span
+            className="rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+            style={{ backgroundColor: accent.softBg, color: accent.hex }}
+          >
+            Lv.{puzzle.level}
+          </span>
+          {combo >= 2 && (
+            <span className="animate-mr-combo rounded-lg border border-[#FBBF24]/50 bg-[#FBBF24]/20 px-2 py-1 text-xs font-extrabold text-[#FBBF24] tabular-nums">
+              {combo}×
+            </span>
+          )}
+          <span className="mr-glass-soft rounded-lg px-2.5 py-1 text-xs font-bold text-[#F1F5F9] tabular-nums">
+            {score}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            aria-label="Xem cách rèn đúng"
+            className="mr-glass-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-[#94A3B8] active:scale-95"
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            onClick={finishSession}
+            className="flex h-10 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#2DD4BF]/15 px-2.5 text-xs font-bold text-[#2DD4BF] active:scale-95"
+          >
+            Xong
+          </button>
+        </div>
+      </header>
+
+      <div className="mt-3">
+        <SessionTimer
+          durationSec={durationSec}
+          paused={paused}
+          resetToken={resetToken}
+          onExpire={finishSession}
+        />
+      </div>
+
+      {/* Center Stage */}
+      <main className="relative flex flex-1 flex-col justify-center py-4">
+        {scorePop && (
+          <div
+            key={scorePop.id}
+            aria-hidden="true"
+            className="animate-mr-float-up pointer-events-none absolute top-4 left-1/2 z-20 rounded-full border border-[#34D399]/50 bg-[#080E1A]/90 px-3 py-0.5 text-sm font-extrabold text-[#34D399] tabular-nums shadow-lg"
+          >
+            +{scorePop.gained}
+          </div>
+        )}
+
+        <div
+          style={{
+            borderColor:
+              flashState === 'ok' || flashState === 'done'
+                ? 'rgba(52, 211, 153, 0.7)'
+                : flashState === 'bad'
+                  ? 'rgba(251, 113, 133, 0.7)'
+                  : accent.border,
+          }}
+          className={`mr-glass relative overflow-hidden rounded-3xl p-6 text-center transition-colors ${
+            flashState === 'bad'
+              ? 'animate-mr-shake bg-[#FB7185]/12'
+              : flashState === 'ok' || flashState === 'done'
+                ? 'bg-[#34D399]/12'
+                : ''
+          }`}
+        >
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-[3px]"
+            style={{ backgroundColor: accent.hex }}
+          />
+
+          <div className="flex items-center justify-center gap-1.5">
+            <ModeIcon mode="prime" className="h-4 w-4" />
+            <p className="text-xs font-semibold" style={{ color: accent.hex }}>
+              Chẻ Nguyên Tố · Đã xong {clearedCount} số
+            </p>
+          </div>
+
+          <p className="mt-2 text-xs text-[#94A3B8]">
+            Gốc: <span className="font-bold text-[#CBD5E1] tabular-nums">{puzzle.value}</span>
+          </p>
+
+          <p className="mt-3 text-6xl font-extrabold tracking-tight text-[#F8FAFC] tabular-nums sm:text-7xl">
+            {currentValue}
+          </p>
+
+          <div className="mt-4 flex min-h-[32px] flex-wrap items-center justify-center gap-1.5">
+            {peeled.length === 0 ? (
+              <span className="text-xs text-[#64748B]">
+                Chọn thừa số nguyên tố để chia hết số này
+              </span>
+            ) : (
+              peeled.map((f, idx) => (
+                <span
+                  key={`${idx}-${f}`}
+                  className="inline-flex items-center gap-1 text-xs font-bold tabular-nums"
+                >
+                  {idx > 0 && <span className="text-[#64748B]">×</span>}
+                  <span
+                    className="rounded-lg px-2 py-0.5"
+                    style={{ backgroundColor: accent.softBg, color: accent.hex }}
+                  >
+                    {f}
+                  </span>
+                </span>
+              ))
+            )}
+            {peeled.length > 0 && currentValue > 1 && (
+              <span className="text-xs font-bold text-[#64748B]">× ?</span>
+            )}
+            {currentValue === 1 && (
+              <span className="rounded-lg bg-[#34D399]/20 px-2 py-0.5 text-xs font-extrabold text-[#34D399]">
+                ✓ Hoàn thành!
+              </span>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* Prime Factor Keypad */}
+      <footer className="mt-auto">
+        <p className="mb-2 text-center text-[11px] font-medium text-[#94A3B8]">
+          Chạm thừa số nguyên tố chia hết cho{' '}
+          <span className="font-bold text-[#E2E8F0] tabular-nums">{currentValue}</span>
+        </p>
+        <div className="grid grid-cols-3 gap-2.5">
+          {PRIME_FACTORS.map((prime) => (
+            <button
+              key={prime}
+              type="button"
+              disabled={paused || flashState === 'done'}
+              onClick={() => handlePrimeTap(prime)}
+              className="min-h-[68px] rounded-2xl border border-white/10 border-b-4 border-b-[#050914] bg-[#141F36] text-2xl font-extrabold text-[#F8FAFC] tabular-nums transition active:translate-y-0.5 active:border-b-2 active:bg-[#1C2A47] disabled:opacity-50"
+            >
+              ÷{prime}
+            </button>
+          ))}
+        </div>
+      </footer>
+
+      {introOpen && (
+        <GuideModal guide={guide} variant="intro" onClose={handleIntroClose} />
+      )}
+      {helpOpen && (
+        <GuideModal guide={guide} variant="info" onClose={() => setHelpOpen(false)} />
+      )}
+    </div>
+  );
+}

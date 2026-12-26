@@ -17,7 +17,7 @@ export function GuideModal({ guide, variant, onClose }: GuideModalProps) {
       aria-modal="true"
       aria-labelledby="guide-modal-title"
     >
-      <div className="animate-mr-pop w-full max-w-md rounded-2xl border border-white/10 bg-[#131C31] p-5 shadow-2xl">
+      <div className="animate-mr-pop max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-[#131C31] p-5 shadow-2xl">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold tracking-wider text-[#2DD4BF] uppercase">

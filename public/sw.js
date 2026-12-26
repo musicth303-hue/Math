@@ -1,10 +1,10 @@
-/* MathReflex — Offline Service Worker v4 (GitHub Pages subpath safe) */
-const CACHE_VERSION = 'mathreflex-v4';
+/* MathReflex — Offline Service Worker v5 (GitHub Pages subpath safe) */
+const CACHE_VERSION = 'mathreflex-v5';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon.svg',
+  './icon.svg?v=5',
 ];
 
 self.addEventListener('install', (event) => {

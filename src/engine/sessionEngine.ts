@@ -1,6 +1,6 @@
 import { MODE_IDS } from './modeGuides';
 import { clampLevel, pick } from './rng';
-import type { MathQuestion, ModeId, SessionModeId } from './types';
+import type { GeneratorModeId, MathQuestion, ModeId, SessionModeId } from './types';
 
 export interface ModeStatLike {
   sessions: number;
@@ -121,6 +121,11 @@ export const SLOW_THRESHOLD_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId
   ['operators', 7000],
   ['estimation', 4800],
   ['algebra', 8500],
+  ['fractions', 7500],
+  ['numtheory', 8500],
+  ['prime', 2500],
+  ['schulte', 2000],
+  ['flash', 9000],
 ]);
 
 export const TARGET_SPEED_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, number>([
@@ -130,6 +135,11 @@ export const TARGET_SPEED_MS_MAP: ReadonlyMap<ModeId, number> = new Map<ModeId, 
   ['operators', 4800],
   ['estimation', 3400],
   ['algebra', 5800],
+  ['fractions', 4800],
+  ['numtheory', 5600],
+  ['prime', 1600],
+  ['schulte', 1200],
+  ['flash', 5500],
 ]);
 
 export function getRatingTier(rawRating: number): string {
@@ -142,14 +152,14 @@ export function getRatingTier(rawRating: number): string {
 }
 
 /**
- * Picks up to 2 weakest/slowest modes using recorded accuracy and speed relative to target.
+ * Picks up to 2 weakest/slowest generator modes using recorded accuracy and speed relative to target.
  * Returns [] when there is no recorded attempt data yet.
  */
 export function pickWeakestModes(
   modeStats: Record<ModeId, ModeStatLike>,
   ratings: Record<ModeId, number>
-): ModeId[] {
-  const scored: { mode: ModeId; weakness: number }[] = [];
+): GeneratorModeId[] {
+  const scored: { mode: GeneratorModeId; weakness: number }[] = [];
 
   for (const mode of MODE_IDS) {
     const stat = modeStats[mode];
@@ -174,21 +184,21 @@ export function pickWeakestModes(
 
 /**
  * Adaptive Workout selector:
- * - 60% of questions target up to 2 weakest/slowest modes.
- * - 40% rotate across the remaining modes.
- * - If no stats exist yet, distributes evenly across all 6 modes.
+ * - 60% of questions target up to 2 weakest/slowest compatible generator modes.
+ * - 40% rotate across the remaining generator modes.
+ * - If no stats exist yet, distributes evenly across all generator modes.
  */
 export function selectAdaptiveMode(
   modeStats: Record<ModeId, ModeStatLike>,
   ratings: Record<ModeId, number>,
   rng: () => number = Math.random
-): ModeId {
+): GeneratorModeId {
   const weakest = pickWeakestModes(modeStats, ratings);
   if (weakest.length === 0) {
     return pick(MODE_IDS, rng);
   }
 
-  const weakSet = new Set<ModeId>(weakest);
+  const weakSet = new Set<GeneratorModeId>(weakest);
   const others = MODE_IDS.filter((m) => !weakSet.has(m));
   if (others.length === 0) {
     return pick(weakest, rng);

@@ -1,12 +1,20 @@
-export type ModeId =
+export type GeneratorModeId =
   | 'arithmetic'
   | 'compare'
   | 'sequence'
   | 'operators'
   | 'estimation'
-  | 'algebra';
+  | 'algebra'
+  | 'fractions'
+  | 'numtheory';
+
+export type MiniGameModeId = 'prime' | 'schulte' | 'flash';
+
+export type ModeId = GeneratorModeId | MiniGameModeId;
 
 export type SessionModeId = ModeId | 'adaptive';
+
+export type HubCategoryId = 'all' | 'reflex' | 'visual' | 'logic' | 'hsg' | 'memory';
 
 export type InputType = 'number' | 'choice' | 'operator';
 
@@ -43,7 +51,7 @@ export interface ModeGuide {
 }
 
 export interface QuestionGenerator {
-  mode: ModeId;
+  mode: GeneratorModeId;
   generate(level: number, rng?: () => number): MathQuestion;
 }
 

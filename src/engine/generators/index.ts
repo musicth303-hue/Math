@@ -1,13 +1,15 @@
-import type { MathQuestion, ModeId, QuestionGenerator } from '../types';
+import type { GeneratorModeId, MathQuestion, QuestionGenerator } from '../types';
 import { algebraGenerator } from './algebra';
 import { arithmeticGenerator } from './arithmetic';
 import { compareGenerator } from './compare';
 import { estimationGenerator } from './estimation';
+import { fractionsGenerator } from './fractions';
+import { numtheoryGenerator } from './numtheory';
 import { operatorsGenerator } from './operators';
 import { sequenceGenerator } from './sequence';
 
-export const GENERATOR_MAP: ReadonlyMap<ModeId, QuestionGenerator> = new Map<
-  ModeId,
+export const GENERATOR_MAP: ReadonlyMap<GeneratorModeId, QuestionGenerator> = new Map<
+  GeneratorModeId,
   QuestionGenerator
 >([
   ['arithmetic', arithmeticGenerator],
@@ -16,10 +18,12 @@ export const GENERATOR_MAP: ReadonlyMap<ModeId, QuestionGenerator> = new Map<
   ['operators', operatorsGenerator],
   ['estimation', estimationGenerator],
   ['algebra', algebraGenerator],
+  ['fractions', fractionsGenerator],
+  ['numtheory', numtheoryGenerator],
 ]);
 
 export function generateQuestion(
-  mode: ModeId,
+  mode: GeneratorModeId,
   level: number,
   rng?: () => number
 ): MathQuestion {

@@ -34,3 +34,17 @@
 - [x] Hiển thị **ELO kiểu cờ vua + Tên Hạng** (`Khởi động` → `Tăng tốc` → `Sắc bén` → `Phản xạ HSG` → `Đại kiện tướng`), giữ nguyên trục độ khó 0–40 bên trong generators, backfill ELO an toàn cho save cũ (`1000 + Math.round(rating * 25)`), Hero Card có thanh tiến trình hướng tới mốc kế tiếp + nhãn vùng độ khó, SummaryScreen hiển thị biến động `+/− ELO`.
 - [x] Chế độ bấm **Tức thì** (`inputMode: 'standard' | 'instant'`, mặc định `'standard'`): tự chốt ĐÚNG ngay khi khớp, tự chốt SAI + nháy đỏ/rung nhẹ ~420ms khi đủ độ dài `targetLen` rồi tự chuyển câu mới; chỉ áp dụng cho câu nhập số `inputType === 'number'`.
 - [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v4'`.
+
+## Đợt 5 — MathReflex v5: Vá cuộn Android, Icon mới, Hub Tab & 5 Mode mới (Hoàn thành)
+- [x] Vá dứt điểm lỗi khóa cuộn dọc trên Android (`overflow-x: clip`, bỏ `overscroll-behavior-y: contain` và `background-attachment: fixed`, tách nền glow/dot-grid sang `body::before`, thêm `pb-24` thoáng ở HomeScreen/SummaryScreen/mini-games).
+- [x] Thiết kế lại `public/icon.svg` tối giản chữ M/tia phản xạ trên nền `#080E1A` gradient cyan–teal (bỏ hẳn số "40"), gắn `?v=5` trong `manifest.webmanifest`, `index.html` và `sw.js`.
+- [x] Tổ chức lại `HomeScreen` thành Hub có thanh Tab ngang (`Tất cả` · `Phản xạ` · `Giải mắt` · `Logic` · `HSG & Tin` · `Trí nhớ`), giữ Hero ELO + Adaptive (tự xoay vòng 8 generator tương thích).
+- [x] Bổ sung 2 generator plugin mới: `fractions` (phân số, %, mẹo ×11/×99/tận cùng 5/nhân đôi–chia đôi) và `numtheory` (chia hết 3/4/7/8/9/11, ƯCLN/BCNN, Thập phân ↔ Nhị phân ↔ Hex).
+- [x] Bổ sung 3 mini-game tương tác: `prime` (Chẻ Nguyên Tố), `schulte` (Bảng Schulte 3×3/4×4/5×5 kèm lưu kỷ lục giây), `flash` (Flash Anzan dùng lại `NumericKeypad` Thường/Tức thì).
+- [x] Nâng `CACHE_VERSION` trong `public/sw.js` lên `'mathreflex-v5'` và bổ sung unit test TDD (`v5.test.ts`).
+
+## Đợt 6 — MathReflex v6: Mini-game Suy luận nâng cao (Dự kiến)
+- [ ] Nerdle / Mathler (đoán phương trình mục tiêu).
+- [ ] Game 24 (tạo 24 từ 4 số bằng `+, −, ×, ÷` và ngoặc).
+- [ ] Sumplete (gạch số trên ma trận để khớp tổng hàng & cột).
+- [ ] Balance Scale (cân thăng bằng suy luận ẩn số).

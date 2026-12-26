@@ -14,11 +14,11 @@ import {
 import type { ModeStat } from '../engine/storage';
 import {
   LEVEL_RANGE_MAP,
+  type GeneratorModeId,
   type InputMode,
   type LevelRange,
   type MathQuestion,
   type ModeId,
-  type SessionModeId,
 } from '../engine/types';
 import { playCorrect, playTap, playWrong } from '../utils/feedback';
 import { EstimationVisual } from './EstimationVisual';
@@ -29,7 +29,7 @@ import { ScratchpadDrawer } from './ScratchpadDrawer';
 import { SessionTimer } from './Timer';
 
 interface PlayScreenProps {
-  mode: SessionModeId;
+  mode: GeneratorModeId | 'adaptive';
   ratings: Record<ModeId, number>;
   modeStats: Record<ModeId, ModeStat>;
   ratingBefore: number;
@@ -54,12 +54,12 @@ function pickQuestionLevel(rating: number, rangeId: LevelRange['id']): number {
 }
 
 function makeNextQuestion(
-  sessionMode: SessionModeId,
+  sessionMode: GeneratorModeId | 'adaptive',
   ratings: Record<ModeId, number>,
   modeStats: Record<ModeId, ModeStat>,
   rangeId: LevelRange['id']
 ): MathQuestion {
-  const targetMode: ModeId =
+  const targetMode: GeneratorModeId =
     sessionMode === 'adaptive' ? selectAdaptiveMode(modeStats, ratings) : sessionMode;
   const level = pickQuestionLevel(ratings[targetMode], rangeId);
   return generateQuestion(targetMode, level);
@@ -243,12 +243,12 @@ export function PlayScreen({
   };
 
   const compareParts =
-    question.mode === 'compare' && question.subPrompt
+    question.options?.length === 3 && question.subPrompt?.includes('|')
       ? question.subPrompt.split('|').map((s) => s.trim())
       : null;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-3 pb-5">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-3 pb-16">
       {/* Top Bar */}
       <header className="flex items-center justify-between gap-2">
         <button

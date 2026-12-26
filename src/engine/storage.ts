@@ -1,5 +1,6 @@
-import { MODE_IDS } from './modeGuides';
+import { ALL_MODE_IDS, MODE_IDS } from './modeGuides';
 import { clampLevel } from './rng';
+import type { SchulteSize } from './schulteEngine';
 import { ELO_FLOOR, ratingToElo } from './sessionEngine';
 import type { InputMode, LevelRange, ModeId } from './types';
 
@@ -34,6 +35,7 @@ export interface PersistedState {
   ratings: Record<ModeId, number>;
   elo?: number;
   bestScores: Record<ModeId, number>;
+  schulteBestTimes?: Partial<Record<'3' | '4' | '5', number>>;
   adaptiveBestScore?: number;
   modeStats: Record<ModeId, ModeStat>;
   history: SessionRecord[];
@@ -52,7 +54,7 @@ export interface StorageAdapter {
   setItem(key: string, value: string): void;
 }
 
-const VALID_MODE_SET: ReadonlySet<string> = new Set(MODE_IDS);
+const VALID_MODE_SET: ReadonlySet<string> = new Set(ALL_MODE_IDS);
 const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
   'auto',
   '0-10',
@@ -60,6 +62,7 @@ const VALID_RANGE_IDS: ReadonlySet<string> = new Set([
   '21-30',
   '31-40',
 ]);
+const VALID_SCHULTE_KEYS: readonly ('3' | '4' | '5')[] = ['3', '4', '5'];
 
 function createEmptyModeStat(): ModeStat {
   return {
@@ -68,6 +71,14 @@ function createEmptyModeStat(): ModeStat {
     correctCount: 0,
     totalResponseMs: 0,
   };
+}
+
+function createRecordForModes<T>(factory: (mode: ModeId) => T): Record<ModeId, T> {
+  const out = {} as Record<ModeId, T>;
+  for (const mode of ALL_MODE_IDS) {
+    out[mode] = factory(mode);
+  }
+  return out;
 }
 
 function getDefaultAdapter(): StorageAdapter | null {
@@ -84,32 +95,12 @@ function getDefaultAdapter(): StorageAdapter | null {
 export function createDefaultState(): PersistedState {
   return {
     schemaVersion: SCHEMA_VERSION,
-    ratings: {
-      arithmetic: DEFAULT_RATING,
-      compare: DEFAULT_RATING,
-      sequence: DEFAULT_RATING,
-      operators: DEFAULT_RATING,
-      estimation: DEFAULT_RATING,
-      algebra: DEFAULT_RATING,
-    },
+    ratings: createRecordForModes(() => DEFAULT_RATING),
     elo: ratingToElo(DEFAULT_RATING),
-    bestScores: {
-      arithmetic: 0,
-      compare: 0,
-      sequence: 0,
-      operators: 0,
-      estimation: 0,
-      algebra: 0,
-    },
+    bestScores: createRecordForModes(() => 0),
+    schulteBestTimes: {},
     adaptiveBestScore: 0,
-    modeStats: {
-      arithmetic: createEmptyModeStat(),
-      compare: createEmptyModeStat(),
-      sequence: createEmptyModeStat(),
-      operators: createEmptyModeStat(),
-      estimation: createEmptyModeStat(),
-      algebra: createEmptyModeStat(),
-    },
+    modeStats: createRecordForModes(() => createEmptyModeStat()),
     history: [],
     dismissedGuides: [],
     preferences: {
@@ -130,14 +121,7 @@ function backfillModeStatsFromHistory(
   history: SessionRecord[],
   baseStats: Record<ModeId, ModeStat>
 ): Record<ModeId, ModeStat> {
-  const stats: Record<ModeId, ModeStat> = {
-    arithmetic: { ...baseStats.arithmetic },
-    compare: { ...baseStats.compare },
-    sequence: { ...baseStats.sequence },
-    operators: { ...baseStats.operators },
-    estimation: { ...baseStats.estimation },
-    algebra: { ...baseStats.algebra },
-  };
+  const stats = createRecordForModes((mode) => ({ ...baseStats[mode] }));
 
   for (const rec of history) {
     if (rec.totalCount <= 0) continue;
@@ -156,9 +140,13 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   const obj = raw as Record<string, unknown>;
 
   const ratings: Record<ModeId, number> = { ...base.ratings };
+  const presentRatingModes: ModeId[] = [];
   if (obj.ratings && typeof obj.ratings === 'object') {
     const r = obj.ratings as Record<string, unknown>;
-    for (const mode of MODE_IDS) {
+    for (const mode of ALL_MODE_IDS) {
+      if (typeof r[mode] === 'number' && Number.isFinite(r[mode])) {
+        presentRatingModes.push(mode);
+      }
       ratings[mode] = clampLevel(sanitizeNumber(r[mode], base.ratings[mode]));
     }
   }
@@ -166,8 +154,20 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   const bestScores: Record<ModeId, number> = { ...base.bestScores };
   if (obj.bestScores && typeof obj.bestScores === 'object') {
     const b = obj.bestScores as Record<string, unknown>;
-    for (const mode of MODE_IDS) {
+    for (const mode of ALL_MODE_IDS) {
       bestScores[mode] = Math.max(0, Math.round(sanitizeNumber(b[mode], base.bestScores[mode])));
+    }
+  }
+
+  const schulteBestTimes: Partial<Record<'3' | '4' | '5', number>> = {
+    ...(base.schulteBestTimes ?? {}),
+  };
+  if (obj.schulteBestTimes && typeof obj.schulteBestTimes === 'object') {
+    const st = obj.schulteBestTimes as Record<string, unknown>;
+    for (const k of VALID_SCHULTE_KEYS) {
+      if (typeof st[k] === 'number' && Number.isFinite(st[k]) && st[k] > 0) {
+        schulteBestTimes[k] = Math.round(st[k]);
+      }
     }
   }
 
@@ -205,15 +205,8 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
   let modeStats: Record<ModeId, ModeStat>;
   if (obj.modeStats && typeof obj.modeStats === 'object') {
     const ms = obj.modeStats as Record<string, unknown>;
-    modeStats = {
-      arithmetic: createEmptyModeStat(),
-      compare: createEmptyModeStat(),
-      sequence: createEmptyModeStat(),
-      operators: createEmptyModeStat(),
-      estimation: createEmptyModeStat(),
-      algebra: createEmptyModeStat(),
-    };
-    for (const mode of MODE_IDS) {
+    modeStats = createRecordForModes(() => createEmptyModeStat());
+    for (const mode of ALL_MODE_IDS) {
       const rawEntry = ms[mode];
       const fallback = base.modeStats[mode] ?? createEmptyModeStat();
       if (rawEntry && typeof rawEntry === 'object') {
@@ -264,16 +257,25 @@ function sanitizeState(raw: unknown, base: PersistedState): PersistedState {
     }
   }
 
+  // Legacy saves without explicit elo compute average from the modes originally present
+  const fallbackRating =
+    presentRatingModes.length > 0
+      ? Math.round(
+          presentRatingModes.reduce((acc, m) => acc + ratings[m], 0) / presentRatingModes.length
+        )
+      : getOverallRating(ratings);
+
   const elo =
     typeof obj.elo === 'number' && Number.isFinite(obj.elo)
       ? Math.max(ELO_FLOOR, Math.round(obj.elo))
-      : ratingToElo(getOverallRating(ratings));
+      : ratingToElo(fallbackRating);
 
   return {
     schemaVersion: SCHEMA_VERSION,
     ratings,
     elo,
     bestScores,
+    schulteBestTimes,
     adaptiveBestScore,
     modeStats,
     history,
@@ -450,6 +452,26 @@ export function recordAdaptiveSession(
   };
 }
 
+export function recordSchulteBestTime(
+  state: PersistedState,
+  size: SchulteSize,
+  elapsedMs: number
+): PersistedState {
+  const safeMs = Math.max(1, Math.round(elapsedMs));
+  const key = String(size) as '3' | '4' | '5';
+  const prev = state.schulteBestTimes?.[key];
+  if (typeof prev === 'number' && prev <= safeMs) {
+    return state;
+  }
+  return {
+    ...state,
+    schulteBestTimes: {
+      ...(state.schulteBestTimes ?? {}),
+      [key]: safeMs,
+    },
+  };
+}
+
 export function getOverallStats(state: PersistedState): {
   totalSessions: number;
   totalCount: number;
@@ -457,7 +479,7 @@ export function getOverallStats(state: PersistedState): {
 } {
   let totalCount = 0;
   let correctCount = 0;
-  for (const mode of MODE_IDS) {
+  for (const mode of ALL_MODE_IDS) {
     const s = state.modeStats[mode];
     if (!s) continue;
     totalCount += s.totalCount;
