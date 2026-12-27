@@ -61,14 +61,14 @@ describe('mathBackdrop pure helpers (v8a-1)', () => {
       expect(allTexts).toContain(required);
     }
 
-    // Keep opacity subtle so backdrop never overpowers math questions
+    // v8.2 vivid cinematic contrast: clearly visible on Android OLED yet bounded below foreground UI
     for (const g of sceneA.glyphs) {
       expect(g.alpha).toBeGreaterThan(0);
-      expect(g.alpha).toBeLessThanOrEqual(0.18);
+      expect(g.alpha).toBeLessThanOrEqual(0.42);
     }
     for (const c of sceneA.curves) {
       expect(c.alpha).toBeGreaterThan(0);
-      expect(c.alpha).toBeLessThanOrEqual(0.2);
+      expect(c.alpha).toBeLessThanOrEqual(0.4);
     }
   });
 

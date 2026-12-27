@@ -5,8 +5,15 @@ import {
   clampDpr,
   computeCurveY,
   computeParallaxOffset,
+  computePointerNormalized,
+  computePointerParallax,
   createBackdropScene,
+  createPointerState,
   createPulseState,
+  evaluateRippleFrame,
+  spawnBackdropRipple,
+  stepBackdropRipples,
+  stepPointerState,
   stepPulseState,
   subscribeBackdropEvents,
   type BackdropAxis,
@@ -14,7 +21,9 @@ import {
   type BackdropGeometry,
   type BackdropGlyph,
   type BackdropLayer,
+  type BackdropPointerState,
   type BackdropPulseState,
+  type BackdropRipple,
   type BackdropScene,
   type BackdropStream,
 } from '../utils/mathBackdrop';
@@ -43,18 +52,20 @@ function drawAxis(
   ctx: CanvasRenderingContext2D,
   axis: BackdropAxis,
   scrollY: number,
+  pointer: BackdropPointerState,
   alphaScale: number,
   pulseBoost: number
 ) {
   const half = axis.length * 0.5;
-  const offsetY = computeParallaxOffset(scrollY, axis.depth, 72);
-  const alpha = Math.min(0.16, (axis.alpha + pulseBoost * 0.025) * alphaScale);
+  const offsetY = computeParallaxOffset(scrollY, axis.depth, 138);
+  const pShift = computePointerParallax(pointer.normX, pointer.normY, axis.depth, 38);
+  const alpha = Math.min(0.32, (axis.alpha + pulseBoost * 0.045) * alphaScale);
 
   ctx.save();
-  ctx.translate(axis.x, axis.y + offsetY);
+  ctx.translate(axis.x + pShift.x, axis.y + offsetY + pShift.y);
   ctx.rotate(axis.angleRad);
-  ctx.strokeStyle = `rgba(226, 232, 240, ${alpha.toFixed(3)})`;
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
+  ctx.lineWidth = axis.layer === 'mid' ? 1.25 : 1.05;
 
   // Primary axes
   ctx.beginPath();
@@ -64,28 +75,35 @@ function drawAxis(
   ctx.lineTo(0, half * 0.65);
   ctx.stroke();
 
-  // Subtle tick marks along the main axis
+  // Crisp tick marks along both axes
   ctx.beginPath();
-  const maxTick = Math.min(half - axis.tickSpacing, 320);
+  const maxTick = Math.min(half - axis.tickSpacing, 340);
   for (let d = axis.tickSpacing; d <= maxTick; d += axis.tickSpacing) {
-    ctx.moveTo(d, -4);
-    ctx.lineTo(d, 4);
-    ctx.moveTo(-d, -4);
-    ctx.lineTo(-d, 4);
+    ctx.moveTo(d, -4.5);
+    ctx.lineTo(d, 4.5);
+    ctx.moveTo(-d, -4.5);
+    ctx.lineTo(-d, 4.5);
   }
-  const maxYTick = Math.min(half * 0.55, 220);
+  const maxYTick = Math.min(half * 0.55, 240);
   for (let d = axis.tickSpacing; d <= maxYTick; d += axis.tickSpacing) {
-    ctx.moveTo(-3.5, d);
-    ctx.lineTo(3.5, d);
-    ctx.moveTo(-3.5, -d);
-    ctx.lineTo(3.5, -d);
+    ctx.moveTo(-4, d);
+    ctx.lineTo(4, d);
+    ctx.moveTo(-4, -d);
+    ctx.lineTo(4, -d);
   }
   ctx.stroke();
 
-  // Crisp small origin ring
+  // Subtle origin ring & faint coordinate labels
   ctx.beginPath();
-  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (axis.layer === 'mid') {
+    ctx.font = 'italic 500 12px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = `rgba(248, 250, 252, ${Math.min(0.36, alpha * 1.15).toFixed(3)})`;
+    ctx.fillText('x', Math.min(half - 16, 170), -8);
+    ctx.fillText('y', 8, -Math.min(half * 0.5, 130));
+  }
 
   ctx.restore();
 }
@@ -97,18 +115,20 @@ function drawCurve(
   sceneH: number,
   elapsed: number,
   scrollY: number,
+  pointer: BackdropPointerState,
   alphaScale: number,
   pulseBoost: number
 ) {
   const span = Math.max(sceneW, sceneH) * curve.spanRatio;
   const half = span * 0.5;
-  const offsetY = computeParallaxOffset(scrollY, curve.depth, 84);
-  const alpha = Math.min(0.22, (curve.alpha + pulseBoost * 0.06) * alphaScale);
+  const offsetY = computeParallaxOffset(scrollY, curve.depth, 152);
+  const pShift = computePointerParallax(pointer.normX, pointer.normY, curve.depth, 46);
+  const alpha = Math.min(0.46, (curve.alpha + pulseBoost * 0.1) * alphaScale);
   const phase = curve.phase + elapsed * curve.driftSpeed;
-  const steps = sceneW >= 640 ? 60 : 42;
+  const steps = sceneW >= 640 ? 64 : 46;
 
   ctx.save();
-  ctx.translate(sceneW * 0.5, sceneH * curve.yCenterRatio + offsetY);
+  ctx.translate(sceneW * 0.5 + pShift.x, sceneH * curve.yCenterRatio + offsetY + pShift.y);
   ctx.rotate(curve.angleRad);
   ctx.beginPath();
 
@@ -116,13 +136,21 @@ function drawCurve(
     const t = i / steps;
     const normX = t * 2 - 1;
     const x = normX * half;
-    const y = computeCurveY(curve.kind, normX, phase, curve.amplitude * (1 + pulseBoost * 0.07));
+    const y = computeCurveY(curve.kind, normX, phase, curve.amplitude * (1 + pulseBoost * 0.08));
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
 
-  ctx.strokeStyle = `rgba(${curve.colorRgb}, ${alpha.toFixed(3)})`;
-  ctx.lineWidth = curve.lineWidth + pulseBoost * 0.35;
+  // Luminous multi-stop monochrome-accent ribbon (pure GPU linear gradient stroke, zero canvas blur)
+  const grad = ctx.createLinearGradient(-half, 0, half, 0);
+  grad.addColorStop(0, `rgba(${curve.colorRgb}, ${(alpha * 0.18).toFixed(3)})`);
+  grad.addColorStop(0.28, `rgba(${curve.colorRgb}, ${alpha.toFixed(3)})`);
+  grad.addColorStop(0.5, `rgba(248, 250, 252, ${Math.min(0.52, alpha * 1.15).toFixed(3)})`);
+  grad.addColorStop(0.74, `rgba(${curve.colorRgb}, ${alpha.toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${curve.colorRgb}, ${(alpha * 0.18).toFixed(3)})`);
+
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = curve.lineWidth + pulseBoost * 0.5;
   ctx.stroke();
   ctx.restore();
 }
@@ -132,19 +160,21 @@ function drawGeometry(
   geo: BackdropGeometry,
   elapsed: number,
   scrollY: number,
+  pointer: BackdropPointerState,
   alphaScale: number,
   pulseBoost: number
 ) {
-  const offsetY = computeParallaxOffset(scrollY, geo.depth, 82);
-  const driftX = Math.sin(elapsed * 0.22 + geo.angleRad * 4) * geo.driftX * 3.2;
-  const driftY = Math.cos(elapsed * 0.18 + geo.x * 0.01) * geo.driftY * 3.2;
-  const alpha = Math.min(0.18, (geo.alpha + pulseBoost * 0.04) * alphaScale);
+  const offsetY = computeParallaxOffset(scrollY, geo.depth, 146);
+  const pShift = computePointerParallax(pointer.normX, pointer.normY, geo.depth, 42);
+  const driftX = Math.sin(elapsed * 0.22 + geo.angleRad * 4) * geo.driftX * 3.4;
+  const driftY = Math.cos(elapsed * 0.18 + geo.x * 0.01) * geo.driftY * 3.4;
+  const alpha = Math.min(0.36, (geo.alpha + pulseBoost * 0.07) * alphaScale);
 
   ctx.save();
-  ctx.translate(geo.x + driftX, geo.y + driftY + offsetY);
-  ctx.rotate(geo.angleRad + Math.sin(elapsed * 0.14 + geo.depth * 10) * 0.035);
+  ctx.translate(geo.x + driftX + pShift.x, geo.y + driftY + offsetY + pShift.y);
+  ctx.rotate(geo.angleRad + Math.sin(elapsed * 0.14 + geo.depth * 10) * 0.04);
   ctx.strokeStyle = `rgba(${geo.colorRgb}, ${alpha.toFixed(3)})`;
-  ctx.lineWidth = 1.05;
+  ctx.lineWidth = 1.4;
 
   const s = geo.size;
   if (geo.kind === 'angle') {
@@ -168,9 +198,9 @@ function drawGeometry(
 
     // Right angle square marker
     ctx.beginPath();
-    ctx.moveTo(-s * 0.45 + 10, s * 0.36);
-    ctx.lineTo(-s * 0.45 + 10, s * 0.36 - 10);
-    ctx.lineTo(-s * 0.45, s * 0.36 - 10);
+    ctx.moveTo(-s * 0.45 + 11, s * 0.36);
+    ctx.lineTo(-s * 0.45 + 11, s * 0.36 - 11);
+    ctx.lineTo(-s * 0.45, s * 0.36 - 11);
     ctx.stroke();
   } else {
     ctx.beginPath();
@@ -195,17 +225,19 @@ function drawStream(
   sceneH: number,
   elapsed: number,
   scrollY: number,
+  pointer: BackdropPointerState,
   alphaScale: number,
   pulseBoost: number
 ) {
-  const offsetY = computeParallaxOffset(scrollY, stream.depth, 76);
-  const alpha = Math.min(0.14, (stream.alpha + pulseBoost * 0.03) * alphaScale);
+  const offsetY = computeParallaxOffset(scrollY, stream.depth, 144);
+  const pShift = computePointerParallax(pointer.normX, pointer.normY, stream.depth, 34);
+  const alpha = Math.min(0.36, (stream.alpha + pulseBoost * 0.06) * alphaScale);
 
   ctx.save();
-  ctx.translate(sceneW * 0.5, sceneH * stream.yRatio + offsetY);
+  ctx.translate(sceneW * 0.5 + pShift.x, sceneH * stream.yRatio + offsetY + pShift.y);
   ctx.rotate(stream.angleRad);
-  ctx.font = `500 ${stream.fontSize}px "JetBrains Mono", "Roboto Mono", ui-monospace, monospace`;
-  ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(3)})`;
+  ctx.font = `600 ${stream.fontSize}px "JetBrains Mono", "Roboto Mono", ui-monospace, monospace`;
+  ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
   ctx.textBaseline = 'middle';
 
   const unitWidth = ctx.measureText(stream.text).width || sceneW * 1.4;
@@ -225,34 +257,101 @@ function drawGlyph(
   sceneH: number,
   elapsed: number,
   scrollY: number,
+  pointer: BackdropPointerState,
   alphaScale: number,
   pulseBoost: number
 ) {
-  const pad = 48;
+  const pad = 56;
   const wrapW = sceneW + pad * 2;
   const wrapH = sceneH + pad * 2;
-  const rawX = glyph.x + elapsed * glyph.driftX + Math.sin(elapsed * 0.35 + glyph.swayPhase) * 6;
-  const rawY = glyph.y + elapsed * glyph.driftY + computeParallaxOffset(scrollY, glyph.depth, 90);
+  const pShift = computePointerParallax(pointer.normX, pointer.normY, glyph.depth, 48);
+  const rawX =
+    glyph.x + elapsed * glyph.driftX + Math.sin(elapsed * 0.35 + glyph.swayPhase) * 6 + pShift.x;
+  const rawY =
+    glyph.y +
+    elapsed * glyph.driftY +
+    computeParallaxOffset(scrollY, glyph.depth, 166) +
+    pShift.y;
   const x = (((rawX + pad) % wrapW) + wrapW) % wrapW - pad;
   const y = (((rawY + pad) % wrapH) + wrapH) % wrapH - pad;
 
   const alpha = Math.min(
-    0.18,
-    (glyph.alpha + (glyph.isAccent ? pulseBoost * 0.055 : pulseBoost * 0.02)) * alphaScale
+    0.44,
+    (glyph.alpha + (glyph.isAccent ? pulseBoost * 0.1 : pulseBoost * 0.045)) * alphaScale
   );
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(glyph.angleRad + Math.sin(elapsed * 0.24 + glyph.swayPhase) * 0.045);
+  ctx.rotate(glyph.angleRad + Math.sin(elapsed * 0.24 + glyph.swayPhase) * 0.048);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font =
     glyph.fontFamily === 'mono'
-      ? `500 ${glyph.fontSize}px "JetBrains Mono", "Roboto Mono", ui-monospace, monospace`
-      : `italic 400 ${glyph.fontSize}px Georgia, "Times New Roman", serif`;
+      ? `600 ${glyph.fontSize}px "JetBrains Mono", "Roboto Mono", ui-monospace, monospace`
+      : `italic 500 ${glyph.fontSize}px Georgia, "Times New Roman", serif`;
   ctx.fillStyle = `rgba(${glyph.colorRgb}, ${alpha.toFixed(3)})`;
   ctx.fillText(glyph.text, 0, 0);
   ctx.restore();
+}
+
+function drawRipples(
+  ctx: CanvasRenderingContext2D,
+  ripples: readonly BackdropRipple[],
+  alphaScale: number
+) {
+  for (const ripple of ripples) {
+    const frame = evaluateRippleFrame(ripple);
+    const alpha = Math.min(0.42, frame.alpha * 0.42 * alphaScale);
+    if (alpha < 0.008) continue;
+
+    ctx.save();
+    ctx.translate(ripple.x, ripple.y);
+
+    // Subtle luminous touch sheen inside the expanding compass wave
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, frame.radius);
+    glow.addColorStop(0, `rgba(${ripple.colorRgb}, ${(alpha * 0.28).toFixed(3)})`);
+    glow.addColorStop(0.55, `rgba(248, 250, 252, ${(alpha * 0.1).toFixed(3)})`);
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, frame.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Primary expanding compass circle
+    ctx.strokeStyle = `rgba(${ripple.colorRgb}, ${(alpha * 0.85).toFixed(3)})`;
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    ctx.arc(0, 0, frame.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Delayed inner monochrome echo ring
+    if (frame.radius > 28) {
+      ctx.strokeStyle = `rgba(248, 250, 252, ${(alpha * 0.46).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, frame.radius * 0.66, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 4 tiny rotating cardinal compass tick marks
+    ctx.rotate(frame.progress * 0.52);
+    ctx.strokeStyle = `rgba(248, 250, 252, ${(alpha * 0.72).toFixed(3)})`;
+    ctx.lineWidth = 1.1;
+    const tIn = Math.max(8, frame.radius - 6);
+    const tOut = frame.radius + 6;
+    ctx.beginPath();
+    ctx.moveTo(tIn, 0);
+    ctx.lineTo(tOut, 0);
+    ctx.moveTo(-tIn, 0);
+    ctx.lineTo(-tOut, 0);
+    ctx.moveTo(0, tIn);
+    ctx.lineTo(0, tOut);
+    ctx.moveTo(0, -tIn);
+    ctx.lineTo(0, -tOut);
+    ctx.stroke();
+
+    ctx.restore();
+  }
 }
 
 function renderSceneLayer(
@@ -261,28 +360,29 @@ function renderSceneLayer(
   layer: BackdropLayer,
   elapsed: number,
   scrollY: number,
+  pointer: BackdropPointerState,
   alphaScale: number,
   pulseBoost: number
 ) {
   for (const axis of scene.axes) {
-    if (axis.layer === layer) drawAxis(ctx, axis, scrollY, alphaScale, pulseBoost);
+    if (axis.layer === layer) drawAxis(ctx, axis, scrollY, pointer, alphaScale, pulseBoost);
   }
   for (const curve of scene.curves) {
     if (curve.layer === layer) {
-      drawCurve(ctx, curve, scene.width, scene.height, elapsed, scrollY, alphaScale, pulseBoost);
+      drawCurve(ctx, curve, scene.width, scene.height, elapsed, scrollY, pointer, alphaScale, pulseBoost);
     }
   }
   for (const geo of scene.geometry) {
-    if (geo.layer === layer) drawGeometry(ctx, geo, elapsed, scrollY, alphaScale, pulseBoost);
+    if (geo.layer === layer) drawGeometry(ctx, geo, elapsed, scrollY, pointer, alphaScale, pulseBoost);
   }
   for (const stream of scene.streams) {
     if (stream.layer === layer) {
-      drawStream(ctx, stream, scene.width, scene.height, elapsed, scrollY, alphaScale, pulseBoost);
+      drawStream(ctx, stream, scene.width, scene.height, elapsed, scrollY, pointer, alphaScale, pulseBoost);
     }
   }
   for (const glyph of scene.glyphs) {
     if (glyph.layer === layer) {
-      drawGlyph(ctx, glyph, scene.width, scene.height, elapsed, scrollY, alphaScale, pulseBoost);
+      drawGlyph(ctx, glyph, scene.width, scene.height, elapsed, scrollY, pointer, alphaScale, pulseBoost);
     }
   }
 }
@@ -314,6 +414,11 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
     let targetScrollY = window.scrollY || 0;
     let smoothScrollY = targetScrollY;
     let pulse: BackdropPulseState = createPulseState();
+    let pointer: BackdropPointerState = createPointerState();
+    let ripples: BackdropRipple[] = [];
+    let lastRippleX = -999;
+    let lastRippleY = -999;
+    let lastRippleAtMs = 0;
     const pendingBeatTimers = new Set<number>();
 
     const motionQuery =
@@ -343,9 +448,9 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
 
     const drawFrame = () => {
       const isPlaying = screenRef.current === 'play';
-      const alphaScale = isPlaying ? 0.72 : 1.0;
-      const beatEnergy = pulse.beat * (isPlaying ? 0.5 : 0.75);
-      const comboEnergy = pulse.reaction * (isPlaying ? 0.85 : 0.6);
+      const alphaScale = isPlaying ? 0.44 : 1.0;
+      const beatEnergy = pulse.beat * (isPlaying ? 0.45 : 0.85);
+      const comboEnergy = pulse.reaction * (isPlaying ? 0.85 : 0.72);
       const pulseBoost = Math.min(1, beatEnergy * 0.65 + comboEnergy * 0.85);
       const activeAccentRgb = pulse.reactionAccent
         ? hexToRgbTriplet(pulse.reactionAccent)
@@ -353,23 +458,52 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
 
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle atmospheric light wash responding softly to music beat & combo
-      const accentGlowAlpha = (0.045 + beatEnergy * 0.025 + comboEnergy * 0.05) * alphaScale;
+      // Cinematic monochrome rim light (upper-left cool white vs deep dark charcoal edges)
+      const rimAlpha = 0.088 * alphaScale;
+      const whiteRim = ctx.createRadialGradient(
+        width * 0.14,
+        height * 0.08,
+        10,
+        width * 0.14,
+        height * 0.08,
+        Math.max(width, height) * 0.66
+      );
+      whiteRim.addColorStop(0, `rgba(248, 250, 252, ${rimAlpha.toFixed(3)})`);
+      whiteRim.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = whiteRim;
+      ctx.fillRect(0, 0, width, height);
+
+      // Accent atmospheric wash responding softly to music beat & combo
+      const accentGlowAlpha = (0.085 + beatEnergy * 0.045 + comboEnergy * 0.075) * alphaScale;
       const glow = ctx.createRadialGradient(
-        width * 0.78,
-        height * 0.16,
+        width * 0.82,
+        height * 0.2,
         12,
-        width * 0.78,
-        height * 0.16,
-        Math.max(width, height) * 0.62
+        width * 0.82,
+        height * 0.2,
+        Math.max(width, height) * 0.64
       );
       glow.addColorStop(0, `rgba(${activeAccentRgb}, ${accentGlowAlpha.toFixed(3)})`);
       glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
 
+      // Subtle living radial spotlight following finger/pointer position
+      const pointerMag = Math.min(1, Math.hypot(pointer.normX, pointer.normY));
+      if (pointer.active || pointerMag > 0.05) {
+        const px = (pointer.normX * 0.5 + 0.5) * width;
+        const py = (pointer.normY * 0.5 + 0.5) * height;
+        const spotAlpha = (pointer.active ? 0.095 : pointerMag * 0.055) * alphaScale;
+        const touchGlow = ctx.createRadialGradient(px, py, 0, px, py, Math.min(width, height) * 0.52);
+        touchGlow.addColorStop(0, `rgba(${activeAccentRgb}, ${spotAlpha.toFixed(3)})`);
+        touchGlow.addColorStop(0.45, `rgba(248, 250, 252, ${(spotAlpha * 0.35).toFixed(3)})`);
+        touchGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = touchGlow;
+        ctx.fillRect(0, 0, width, height);
+      }
+
       if (pulse.wrongFlash > 0.01) {
-        const wrongAlpha = pulse.wrongFlash * 0.06;
+        const wrongAlpha = pulse.wrongFlash * 0.075;
         const warnGrad = ctx.createRadialGradient(
           width * 0.5,
           height * 0.5,
@@ -384,10 +518,15 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
         ctx.fillRect(0, 0, width, height);
       }
 
-      // Render three depth layers back-to-front
-      renderSceneLayer(ctx, scene, 'far', elapsed, smoothScrollY, alphaScale, pulseBoost * 0.55);
-      renderSceneLayer(ctx, scene, 'mid', elapsed, smoothScrollY, alphaScale, pulseBoost * 0.85);
-      renderSceneLayer(ctx, scene, 'near', elapsed, smoothScrollY, alphaScale, pulseBoost);
+      // Render three depth layers back-to-front with scroll + touch parallax
+      renderSceneLayer(ctx, scene, 'far', elapsed, smoothScrollY, pointer, alphaScale, pulseBoost * 0.55);
+      renderSceneLayer(ctx, scene, 'mid', elapsed, smoothScrollY, pointer, alphaScale, pulseBoost * 0.85);
+      renderSceneLayer(ctx, scene, 'near', elapsed, smoothScrollY, pointer, alphaScale, pulseBoost);
+
+      // Mathematical touch compass ripples on top of background planes
+      if (ripples.length > 0) {
+        drawRipples(ctx, ripples, isPlaying ? 0.42 : 1.0);
+      }
     };
 
     const stopLoop = () => {
@@ -410,13 +549,15 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
       const dtSec = Math.min(0.1, Math.max(0, (timestamp - lastTimestamp) / 1000));
       lastTimestamp = timestamp;
 
-      const motionScale = screenRef.current === 'play' ? 0.65 : 1.0;
+      const motionScale = screenRef.current === 'play' ? 0.62 : 1.0;
       elapsed += dtSec * motionScale;
 
-      // Smooth damped parallax tracking
-      const scrollLerp = 1 - Math.exp(-dtSec * 8);
+      // Smooth damped scroll & pointer parallax tracking
+      const scrollLerp = 1 - Math.exp(-dtSec * 8.5);
       smoothScrollY += (targetScrollY - smoothScrollY) * scrollLerp;
 
+      pointer = stepPointerState(pointer, dtSec);
+      ripples = stepBackdropRipples(ripples, dtSec);
       pulse = stepPulseState(pulse, dtSec);
       drawFrame();
 
@@ -442,6 +583,64 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
         smoothScrollY = targetScrollY;
         drawFrame();
       }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (disposed || pageHidden || reducedMotion) return;
+      const norm = computePointerNormalized(event.clientX, event.clientY, width, height);
+      pointer = {
+        ...pointer,
+        targetNormX: norm.normX,
+        targetNormY: norm.normY,
+        active: true,
+      };
+      const activeAccentRgb = pulse.reactionAccent
+        ? hexToRgbTriplet(pulse.reactionAccent)
+        : accentRgbRef.current;
+      ripples = spawnBackdropRipple(ripples, {
+        x: event.clientX,
+        y: event.clientY,
+        maxRadius: screenRef.current === 'play' ? 140 : 190,
+        strength: 0.95,
+        colorRgb: activeAccentRgb,
+        durationSec: 0.95,
+      });
+      lastRippleX = event.clientX;
+      lastRippleY = event.clientY;
+      lastRippleAtMs = performance.now();
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (disposed || pageHidden || reducedMotion) return;
+      const norm = computePointerNormalized(event.clientX, event.clientY, width, height);
+      pointer = {
+        ...pointer,
+        targetNormX: norm.normX,
+        targetNormY: norm.normY,
+        active: true,
+      };
+      const now = performance.now();
+      const dist = Math.hypot(event.clientX - lastRippleX, event.clientY - lastRippleY);
+      if (dist >= 54 && now - lastRippleAtMs >= 105) {
+        const activeAccentRgb = pulse.reactionAccent
+          ? hexToRgbTriplet(pulse.reactionAccent)
+          : accentRgbRef.current;
+        ripples = spawnBackdropRipple(ripples, {
+          x: event.clientX,
+          y: event.clientY,
+          maxRadius: screenRef.current === 'play' ? 92 : 128,
+          strength: 0.56,
+          colorRgb: activeAccentRgb,
+          durationSec: 0.78,
+        });
+        lastRippleX = event.clientX;
+        lastRippleY = event.clientY;
+        lastRippleAtMs = now;
+      }
+    };
+
+    const handlePointerRelease = () => {
+      pointer = { ...pointer, active: false };
     };
 
     const handleResize = () => {
@@ -476,6 +675,8 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
       reducedMotion = event.matches;
       if (reducedMotion) {
         clearBeatTimers();
+        ripples = [];
+        pointer = createPointerState();
         stopLoop();
         drawFrame();
       } else {
@@ -515,6 +716,10 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
 
     window.addEventListener('resize', handleResize, { passive: true });
     window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerup', handlePointerRelease, { passive: true });
+    window.addEventListener('pointercancel', handlePointerRelease, { passive: true });
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('pageshow', handlePageShow);
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -528,6 +733,10 @@ export function MathBackdrop({ screen = 'home', accentRgb }: MathBackdropProps) 
       unsubscribeBeat();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerRelease);
+      window.removeEventListener('pointercancel', handlePointerRelease);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('pageshow', handlePageShow);
       document.removeEventListener('visibilitychange', handleVisibilityChange);

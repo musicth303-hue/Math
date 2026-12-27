@@ -131,11 +131,11 @@
     pointer-events: none;
     background-color: var(--mr-bg-deep);
     background-image:
-      radial-gradient(760px circle at 18% 6%, rgba(255, 255, 255, 0.055), transparent 58%),
-      radial-gradient(640px circle at 84% 16%, rgba(45, 212, 191, 0.065), transparent 60%),
-      radial-gradient(720px circle at 52% 96%, rgba(15, 23, 42, 0.9), transparent 66%),
-      linear-gradient(180deg, #09101D 0%, #070C16 52%, #050911 100%),
-      radial-gradient(rgba(226, 232, 240, 0.07) 1px, transparent 1px);
+      radial-gradient(780px circle at 16% 5%, rgba(255, 255, 255, 0.088), transparent 56%),
+      radial-gradient(660px circle at 86% 16%, rgba(45, 212, 191, 0.082), transparent 58%),
+      radial-gradient(740px circle at 52% 96%, rgba(12, 20, 36, 0.92), transparent 66%),
+      linear-gradient(180deg, #080E1B 0%, #060B15 52%, #040810 100%),
+      radial-gradient(rgba(241, 245, 249, 0.095) 1px, transparent 1px);
     background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 28px 28px;
   }
 
@@ -353,4 +353,62 @@
 .mr-eq-3 {
   animation-delay: 360ms;
   animation-duration: 920ms;
+}
+
+/* v8.2 Tactile 2.5D card tilt, moving spotlight & artwork scroll parallax (GPU transform/opacity only) */
+.mr-tactile-card {
+  transform-style: flat;
+  transform: perspective(680px) rotateX(var(--mr-rx, 0deg)) rotateY(var(--mr-ry, 0deg))
+    translate3d(0, var(--mr-press-y, 0px), 0) scale(var(--mr-scale, 1));
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.mr-tactile-card[data-tilting="true"] {
+  transition: transform 55ms linear;
+}
+
+.mr-tactile-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 240px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 14;
+  opacity: var(--mr-spot-a, 0);
+  transform: translate3d(var(--mr-sx-px, 120px), var(--mr-sy-px, 60px), 0) translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.22) 0%,
+    var(--mr-spot-color, rgba(45, 212, 191, 0.16)) 34%,
+    transparent 70%
+  );
+  transition: opacity 220ms ease;
+  will-change: transform, opacity;
+}
+
+.mr-tactile-card[data-tilting="true"] > .mr-tactile-spot {
+  transition: opacity 80ms ease;
+}
+
+.mr-card-art-parallax {
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-tactile-card,
+  .mr-tactile-card[data-tilting="true"] {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .mr-tactile-spot {
+    display: none;
+  }
+
+  .mr-card-art-parallax {
+    transform: none !important;
+  }
 }

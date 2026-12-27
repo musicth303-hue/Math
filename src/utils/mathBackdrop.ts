@@ -109,15 +109,39 @@ export type BackdropEvent =
       accent?: string;
     };
 
-export type BackdropEventListener = (event: BackdropEvent) => void;
+export const MAX_BACKDROP_RIPPLES = 5;
+
+export interface BackdropPointerState {
+  normX: number;
+  normY: number;
+  targetNormX: number;
+  targetNormY: number;
+  active: boolean;
+}
+
+export interface BackdropRipple {
+  x: number;
+  y: number;
+  ageSec: number;
+  durationSec: number;
+  maxRadius: number;
+  strength: number;
+  colorRgb: string;
+}
+
+export interface BackdropEventListenerEntry {
+  (event: BackdropEvent): void;
+}
+
+export type BackdropEventListener = BackdropEventListenerEntry;
 
 const LAYER_CONFIG: Record<BackdropLayer, { depth: number; alphaScale: number; speedScale: number }> = {
-  far: { depth: 0.08, alphaScale: 0.72, speedScale: 0.55 },
-  mid: { depth: 0.16, alphaScale: 0.96, speedScale: 1.0 },
-  near: { depth: 0.28, alphaScale: 1.15, speedScale: 1.45 },
+  far: { depth: 0.14, alphaScale: 0.84, speedScale: 0.58 },
+  mid: { depth: 0.28, alphaScale: 1.0, speedScale: 1.0 },
+  near: { depth: 0.46, alphaScale: 1.18, speedScale: 1.48 },
 };
 
-// Restrained accent RGB palette so color stays a subtle highlight on charcoal/navy
+// High-contrast monochrome white-silver base paired with restrained luminous accent bands
 const ACCENT_PALETTE_RGB = [
   '45, 212, 191',  // teal
   '34, 211, 238',  // cyan
@@ -155,6 +179,11 @@ const EXTRA_GLYPHS: readonly string[] = ['π', 'e', '∑', '∫', '√2', 'φ', 
 function clampUnit(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(1, value));
+}
+
+function clampSigned(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(-1, Math.min(1, value));
 }
 
 export function clampDpr(rawDpr: number, maxDpr = 1.5): number {
@@ -199,54 +228,54 @@ export function createBackdropScene(width: number, height: number, seed = 202608
   const rng = createSeededRng(seed);
   const diag = Math.hypot(safeW, safeH);
 
-  // Subtle tilted coordinate axes across depth layers
+  // High-contrast tilted coordinate axes across depth layers
   const axes: BackdropAxis[] = [
     {
       x: safeW * 0.18,
       y: safeH * 0.24,
       angleRad: -0.24,
-      length: diag * 0.95,
+      length: diag * 0.98,
       tickSpacing: 44,
       layer: 'far',
       depth: LAYER_CONFIG.far.depth,
-      alpha: 0.075,
+      alpha: 0.155,
     },
     {
       x: safeW * 0.82,
       y: safeH * 0.68,
       angleRad: -0.18,
-      length: diag * 0.9,
+      length: diag * 0.95,
       tickSpacing: 52,
       layer: 'mid',
       depth: LAYER_CONFIG.mid.depth,
-      alpha: 0.095,
+      alpha: 0.225,
     },
     {
       x: safeW * 0.5,
       y: safeH * 0.48,
       angleRad: 0.12,
-      length: diag * 0.78,
+      length: diag * 0.82,
       tickSpacing: 64,
       layer: 'far',
       depth: LAYER_CONFIG.far.depth,
-      alpha: 0.05,
+      alpha: 0.12,
     },
   ];
 
-  // Diagonal drifting graph curves & parabolas
+  // Diagonal drifting graph curves & parabolas with crisp luminance
   const curves: BackdropCurve[] = [
     {
       kind: 'parabola',
-      yCenterRatio: 0.26,
+      yCenterRatio: 0.25,
       angleRad: -0.22,
-      spanRatio: 1.45,
-      amplitude: Math.min(180, safeH * 0.22),
+      spanRatio: 1.48,
+      amplitude: Math.min(185, safeH * 0.23),
       frequency: 1,
       phase: rng() * Math.PI * 2,
-      driftSpeed: 0.18,
+      driftSpeed: 0.2,
       colorRgb: ACCENT_PALETTE_RGB[1],
-      alpha: 0.11,
-      lineWidth: 1.25,
+      alpha: 0.305,
+      lineWidth: 1.9,
       layer: 'mid',
       depth: LAYER_CONFIG.mid.depth,
     },
@@ -254,14 +283,14 @@ export function createBackdropScene(width: number, height: number, seed = 202608
       kind: 'sine',
       yCenterRatio: 0.54,
       angleRad: -0.16,
-      spanRatio: 1.5,
-      amplitude: Math.min(72, safeH * 0.095),
+      spanRatio: 1.52,
+      amplitude: Math.min(78, safeH * 0.1),
       frequency: 1,
       phase: rng() * Math.PI * 2,
-      driftSpeed: 0.26,
+      driftSpeed: 0.28,
       colorRgb: ACCENT_PALETTE_RGB[0],
-      alpha: 0.12,
-      lineWidth: 1.4,
+      alpha: 0.34,
+      lineWidth: 2.15,
       layer: 'near',
       depth: LAYER_CONFIG.near.depth,
     },
@@ -269,58 +298,58 @@ export function createBackdropScene(width: number, height: number, seed = 202608
       kind: 'cubic',
       yCenterRatio: 0.76,
       angleRad: -0.2,
-      spanRatio: 1.45,
-      amplitude: Math.min(140, safeH * 0.17),
+      spanRatio: 1.48,
+      amplitude: Math.min(146, safeH * 0.175),
       frequency: 1,
       phase: rng() * Math.PI * 2,
-      driftSpeed: 0.12,
+      driftSpeed: 0.14,
       colorRgb: ACCENT_PALETTE_RGB[2],
-      alpha: 0.085,
-      lineWidth: 1.1,
+      alpha: 0.225,
+      lineWidth: 1.55,
       layer: 'far',
       depth: LAYER_CONFIG.far.depth,
     },
     {
       kind: 'arc',
-      yCenterRatio: 0.92,
+      yCenterRatio: 0.91,
       angleRad: 0.11,
-      spanRatio: 1.35,
-      amplitude: Math.min(200, safeH * 0.24),
+      spanRatio: 1.38,
+      amplitude: Math.min(205, safeH * 0.25),
       frequency: 1,
       phase: rng() * Math.PI * 2,
-      driftSpeed: 0.1,
-      colorRgb: '226, 232, 240',
-      alpha: 0.065,
-      lineWidth: 1,
+      driftSpeed: 0.11,
+      colorRgb: '241, 245, 249',
+      alpha: 0.185,
+      lineWidth: 1.4,
       layer: 'far',
       depth: LAYER_CONFIG.far.depth,
     },
   ];
 
-  // Subtle geometric angles, right triangle & compass arc marks
+  // Crisp geometric angles, right triangle & compass arc marks
   const geometry: BackdropGeometry[] = [
     {
       kind: 'angle',
       x: safeW * (0.14 + rng() * 0.12),
       y: safeH * (0.16 + rng() * 0.1),
-      size: 62,
+      size: 68,
       angleRad: -0.28 + rng() * 0.2,
       driftX: 3.5,
       driftY: -2.2,
-      alpha: 0.095,
+      alpha: 0.235,
       layer: 'mid',
       depth: LAYER_CONFIG.mid.depth,
-      colorRgb: '226, 232, 240',
+      colorRgb: '241, 245, 249',
     },
     {
       kind: 'triangle',
       x: safeW * (0.78 + rng() * 0.1),
       y: safeH * (0.34 + rng() * 0.12),
-      size: 74,
+      size: 82,
       angleRad: 0.14 + rng() * 0.22,
       driftX: -2.8,
       driftY: 3.1,
-      alpha: 0.085,
+      alpha: 0.26,
       layer: 'near',
       depth: LAYER_CONFIG.near.depth,
       colorRgb: ACCENT_PALETTE_RGB[0],
@@ -329,42 +358,53 @@ export function createBackdropScene(width: number, height: number, seed = 202608
       kind: 'compass',
       x: safeW * (0.24 + rng() * 0.16),
       y: safeH * (0.72 + rng() * 0.12),
-      size: 92,
+      size: 100,
       angleRad: -0.1,
       driftX: 1.8,
       driftY: -1.6,
-      alpha: 0.075,
+      alpha: 0.195,
       layer: 'far',
       depth: LAYER_CONFIG.far.depth,
-      colorRgb: '226, 232, 240',
+      colorRgb: '241, 245, 249',
     },
     {
       kind: 'angle',
       x: safeW * (0.74 + rng() * 0.14),
       y: safeH * (0.82 + rng() * 0.08),
-      size: 56,
+      size: 62,
       angleRad: 0.42,
       driftX: -2.2,
       driftY: -1.8,
-      alpha: 0.08,
+      alpha: 0.225,
       layer: 'mid',
       depth: LAYER_CONFIG.mid.depth,
       colorRgb: ACCENT_PALETTE_RGB[3],
     },
   ];
 
-  // Tilted π decimal streams drifting slowly across the canvas
+  // Tilted π / e / φ decimal streams drifting visibly across depth planes
   const streams: BackdropStream[] = [
     {
       text: `${PI_STREAM}   ${PI_STREAM}`,
-      yRatio: 0.17,
+      yRatio: 0.16,
       angleRad: -0.19,
-      speed: 11,
+      speed: 12,
       offset: rng() * 240,
-      fontSize: safeW >= 640 ? 15 : 13,
-      alpha: 0.085,
+      fontSize: safeW >= 640 ? 18 : 14.5,
+      alpha: 0.28,
       layer: 'mid',
       depth: LAYER_CONFIG.mid.depth,
+    },
+    {
+      text: `φ = 1,618033988749894...   e = 2,718281828459045...   ${PI_STREAM}`,
+      yRatio: 0.51,
+      angleRad: -0.14,
+      speed: 9.5,
+      offset: rng() * 280,
+      fontSize: safeW >= 640 ? 16 : 13,
+      alpha: 0.22,
+      layer: 'near',
+      depth: LAYER_CONFIG.near.depth,
     },
     {
       text: `${PI_STREAM}   2,718281828459045...   1,618033988749894...   ${PI_STREAM}`,
@@ -372,8 +412,8 @@ export function createBackdropScene(width: number, height: number, seed = 202608
       angleRad: -0.16,
       speed: 7.5,
       offset: rng() * 320,
-      fontSize: safeW >= 640 ? 13 : 11.5,
-      alpha: 0.06,
+      fontSize: safeW >= 640 ? 15 : 12.5,
+      alpha: 0.185,
       layer: 'far',
       depth: LAYER_CONFIG.far.depth,
     },
@@ -409,21 +449,21 @@ export function createBackdropScene(width: number, height: number, seed = 202608
     const baseSize =
       baseDef.text.length >= 6
         ? layer === 'near'
-          ? 15
+          ? 17.5
           : layer === 'mid'
-            ? 13
-            : 11.5
+            ? 15
+            : 12.5
         : layer === 'near'
-          ? 24 + rng() * 14
+          ? 28 + rng() * 16
           : layer === 'mid'
-            ? 18 + rng() * 10
-            : 14 + rng() * 7;
+            ? 21 + rng() * 11
+            : 15.5 + rng() * 8;
 
-    const baseAlpha = baseDef.isAccent ? 0.095 : 0.072;
-    const alpha = Math.min(0.15, Math.max(0.04, baseAlpha * cfg.alphaScale + rng() * 0.022));
+    const baseAlpha = baseDef.isAccent ? 0.265 : 0.21;
+    const alpha = Math.min(0.36, Math.max(0.14, baseAlpha * cfg.alphaScale + rng() * 0.04));
     const colorRgb = baseDef.isAccent
       ? ACCENT_PALETTE_RGB[i % ACCENT_PALETTE_RGB.length]
-      : '226, 232, 240';
+      : '241, 245, 249';
 
     glyphs.push({
       text: baseDef.text,
@@ -431,8 +471,8 @@ export function createBackdropScene(width: number, height: number, seed = 202608
       y,
       fontSize: Number(baseSize.toFixed(1)),
       angleRad: (rng() - 0.5) * 0.36,
-      driftX: (rng() - 0.5) * 5.2 * cfg.speedScale,
-      driftY: -(2.8 + rng() * 4.4) * cfg.speedScale,
+      driftX: (rng() - 0.5) * 5.6 * cfg.speedScale,
+      driftY: -(3.0 + rng() * 4.8) * cfg.speedScale,
       swayPhase: rng() * Math.PI * 2,
       alpha: Number(alpha.toFixed(3)),
       layer,
@@ -501,6 +541,153 @@ export function stepPulseState(state: BackdropPulseState, dtSec: number): Backdr
     reactionCombo: nextReaction < 0.008 || dtSec >= 2 ? 0 : state.reactionCombo,
     reactionAccent: nextReaction < 0.008 || dtSec >= 2 ? null : state.reactionAccent,
     wrongFlash: nextWrong < 0.008 || dtSec >= 2 ? 0 : nextWrong,
+  };
+}
+
+export function createPointerState(): BackdropPointerState {
+  return {
+    normX: 0,
+    normY: 0,
+    targetNormX: 0,
+    targetNormY: 0,
+    active: false,
+  };
+}
+
+export function computePointerNormalized(
+  clientX: number,
+  clientY: number,
+  width: number,
+  height: number
+): { normX: number; normY: number } {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return { normX: 0, normY: 0 };
+  }
+  const normX = Number.isFinite(clientX) ? clampSigned((clientX / width) * 2 - 1) : 0;
+  const normY = Number.isFinite(clientY) ? clampSigned((clientY / height) * 2 - 1) : 0;
+  return {
+    normX: Object.is(normX, -0) ? 0 : normX,
+    normY: Object.is(normY, -0) ? 0 : normY,
+  };
+}
+
+export function computePointerParallax(
+  normX: number,
+  normY: number,
+  depth: number,
+  maxShift = 48
+): { x: number; y: number } {
+  if (!Number.isFinite(normX) || !Number.isFinite(normY) || !Number.isFinite(depth)) {
+    return { x: 0, y: 0 };
+  }
+  const safeMax = Number.isFinite(maxShift) && maxShift > 0 ? maxShift : 48;
+  const scale = safeMax * (depth / 0.46);
+  const rawX = -clampSigned(normX) * scale;
+  const rawY = -clampSigned(normY) * scale;
+  return {
+    x: Math.max(-safeMax, Math.min(safeMax, rawX)),
+    y: Math.max(-safeMax, Math.min(safeMax, rawY)),
+  };
+}
+
+export function stepPointerState(state: BackdropPointerState, dtSec: number): BackdropPointerState {
+  const dt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(0.25, dtSec) : 0;
+  if (dt === 0) return state;
+
+  let nextTargetX = state.targetNormX;
+  let nextTargetY = state.targetNormY;
+  if (!state.active) {
+    const decay = Math.exp(-dt * 2.6);
+    nextTargetX *= decay;
+    nextTargetY *= decay;
+    if (Math.abs(nextTargetX) < 0.004 || dtSec >= 2) nextTargetX = 0;
+    if (Math.abs(nextTargetY) < 0.004 || dtSec >= 2) nextTargetY = 0;
+  }
+
+  const lerp = 1 - Math.exp(-dt * 9.5);
+  let nextX = state.normX + (nextTargetX - state.normX) * lerp;
+  let nextY = state.normY + (nextTargetY - state.normY) * lerp;
+  if ((!state.active && Math.abs(nextX) < 0.004) || dtSec >= 2) {
+    nextX = state.active ? nextTargetX : 0;
+  }
+  if ((!state.active && Math.abs(nextY) < 0.004) || dtSec >= 2) {
+    nextY = state.active ? nextTargetY : 0;
+  }
+
+  return {
+    normX: nextX,
+    normY: nextY,
+    targetNormX: nextTargetX,
+    targetNormY: nextTargetY,
+    active: state.active,
+  };
+}
+
+export function spawnBackdropRipple(
+  ripples: readonly BackdropRipple[],
+  input: {
+    x: number;
+    y: number;
+    maxRadius?: number;
+    strength?: number;
+    colorRgb?: string;
+    durationSec?: number;
+  }
+): BackdropRipple[] {
+  if (!Number.isFinite(input.x) || !Number.isFinite(input.y)) {
+    return ripples.slice(-MAX_BACKDROP_RIPPLES);
+  }
+  const ripple: BackdropRipple = {
+    x: input.x,
+    y: input.y,
+    ageSec: 0,
+    durationSec:
+      typeof input.durationSec === 'number' && Number.isFinite(input.durationSec) && input.durationSec > 0
+        ? input.durationSec
+        : 0.92,
+    maxRadius:
+      typeof input.maxRadius === 'number' && Number.isFinite(input.maxRadius) && input.maxRadius > 10
+        ? input.maxRadius
+        : 170,
+    strength: clampUnit(input.strength ?? 0.9),
+    colorRgb: input.colorRgb ?? '241, 245, 249',
+  };
+  const next = [...ripples, ripple];
+  if (next.length > MAX_BACKDROP_RIPPLES) {
+    return next.slice(next.length - MAX_BACKDROP_RIPPLES);
+  }
+  return next;
+}
+
+export function stepBackdropRipples(
+  ripples: readonly BackdropRipple[],
+  dtSec: number
+): BackdropRipple[] {
+  const dt = Number.isFinite(dtSec) && dtSec > 0 ? dtSec : 0;
+  if (dt === 0 || ripples.length === 0) return [...ripples];
+  const alive: BackdropRipple[] = [];
+  for (const r of ripples) {
+    const ageSec = r.ageSec + dt;
+    if (ageSec < r.durationSec) {
+      alive.push({ ...r, ageSec });
+    }
+  }
+  return alive;
+}
+
+export function evaluateRippleFrame(ripple: BackdropRipple): {
+  progress: number;
+  radius: number;
+  alpha: number;
+} {
+  const progress = ripple.durationSec > 0 ? clampUnit(ripple.ageSec / ripple.durationSec) : 1;
+  const eased = 1 - Math.pow(1 - progress, 3);
+  const radius = 14 + eased * ripple.maxRadius;
+  const fade = Math.pow(1 - progress, 1.55);
+  return {
+    progress,
+    radius,
+    alpha: fade * ripple.strength,
   };
 }
 

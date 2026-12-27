@@ -15,7 +15,7 @@ export function ModeCardArtwork({ mode, variant, className = '' }: ModeCardArtwo
   const meta = getModeArtworkMeta(mode);
   const accent = meta.accentHex;
   const isBanner = variant === 'banner';
-  const strokeMain = isBanner ? 0.92 : 0.72;
+  const strokeMain = isBanner ? 0.96 : 0.88;
 
   return (
     <svg
@@ -25,7 +25,7 @@ export function ModeCardArtwork({ mode, variant, className = '' }: ModeCardArtwo
       className={`pointer-events-none select-none ${className}`}
       style={{
         transform: `rotate(${meta.tiltDeg}deg)`,
-        opacity: isBanner ? 0.94 : 0.62,
+        opacity: isBanner ? 0.97 : 0.86,
       }}
     >
       {meta.family === 'adaptiveStar' && (
@@ -147,20 +147,21 @@ export function ModeCardArtwork({ mode, variant, className = '' }: ModeCardArtwo
 
       {meta.family === 'arithmetic' && (
         <g>
-          <rect x="18" y="18" width="84" height="84" rx="22" fill={accent} fillOpacity="0.16" stroke={accent} strokeOpacity="0.5" strokeWidth="2" />
+          <rect x="23" y="24" width="84" height="84" rx="22" fill="#020617" fillOpacity="0.58" />
+          <rect x="18" y="18" width="84" height="84" rx="22" fill={accent} fillOpacity="0.22" stroke={accent} strokeOpacity="0.65" strokeWidth="2.4" />
           <path
             d="M66 18L36 62H60L54 102L88 54H64L66 18Z"
             fill="#020617"
-            fillOpacity="0.52"
+            fillOpacity="0.58"
             transform="translate(4 5)"
           />
           <path
             d="M66 18L36 62H60L54 102L88 54H64L66 18Z"
             fill={accent}
-            fillOpacity="0.62"
+            fillOpacity="0.72"
             stroke="#F8FAFC"
-            strokeOpacity="0.65"
-            strokeWidth="1.8"
+            strokeOpacity="0.78"
+            strokeWidth="2"
             strokeLinejoin="round"
           />
         </g>
@@ -170,15 +171,21 @@ export function ModeCardArtwork({ mode, variant, className = '' }: ModeCardArtwo
         <g>
           <path
             d="M12 60C28 32 92 32 108 60C92 88 28 88 12 60Z"
+            fill="#020617"
+            fillOpacity="0.55"
+            transform="translate(4 5)"
+          />
+          <path
+            d="M12 60C28 32 92 32 108 60C92 88 28 88 12 60Z"
             fill={accent}
-            fillOpacity="0.24"
+            fillOpacity="0.28"
             stroke={accent}
             strokeOpacity={strokeMain}
-            strokeWidth="3"
+            strokeWidth="3.2"
           />
-          <circle cx="60" cy="60" r="18" fill={accent} fillOpacity="0.52" stroke="#F8FAFC" strokeOpacity="0.6" strokeWidth="2" />
-          <circle cx="60" cy="60" r="7" fill="#060B14" />
-          <circle cx="55" cy="55" r="3" fill="#F8FAFC" fillOpacity="0.9" />
+          <circle cx="60" cy="60" r="19" fill={accent} fillOpacity="0.62" stroke="#F8FAFC" strokeOpacity="0.72" strokeWidth="2.2" />
+          <circle cx="60" cy="60" r="7.5" fill="#060B14" />
+          <circle cx="54.5" cy="54.5" r="3.4" fill="#F8FAFC" fillOpacity="0.95" />
         </g>
       )}
 
@@ -201,50 +208,70 @@ export function ModeCardArtwork({ mode, variant, className = '' }: ModeCardArtwo
 
       {meta.family === 'operators' && (
         <g>
-          <circle cx="34" cy="34" r="18" fill={accent} fillOpacity="0.4" stroke={accent} strokeWidth="2" />
-          <path d="M26 34H42M34 26V42" stroke="#F8FAFC" strokeWidth="4" strokeLinecap="round" />
-          <circle cx="84" cy="40" r="16" fill="#F8FAFC" fillOpacity="0.18" stroke={accent} strokeWidth="2" />
-          <path d="M77 40H91" stroke="#F8FAFC" strokeWidth="4" strokeLinecap="round" />
-          <circle cx="46" cy="86" r="17" fill="#F8FAFC" fillOpacity="0.16" stroke="#F8FAFC" strokeOpacity="0.4" strokeWidth="2" />
-          <path d="M40 80L52 92M52 80L40 92" stroke={accent} strokeWidth="4" strokeLinecap="round" />
-          <circle cx="90" cy="88" r="14" fill={accent} fillOpacity="0.6" />
+          <circle cx="38" cy="39" r="18" fill="#020617" fillOpacity="0.54" />
+          <circle cx="34" cy="34" r="18" fill={accent} fillOpacity="0.48" stroke={accent} strokeWidth="2.2" />
+          <path d="M26 34H42M34 26V42" stroke="#F8FAFC" strokeWidth="4.2" strokeLinecap="round" />
+          <circle cx="88" cy="45" r="16" fill="#020617" fillOpacity="0.54" />
+          <circle cx="84" cy="40" r="16" fill="#F8FAFC" fillOpacity="0.22" stroke={accent} strokeWidth="2.2" />
+          <path d="M77 40H91" stroke="#F8FAFC" strokeWidth="4.2" strokeLinecap="round" />
+          <circle cx="50" cy="91" r="17" fill="#020617" fillOpacity="0.54" />
+          <circle cx="46" cy="86" r="17" fill="#F8FAFC" fillOpacity="0.2" stroke="#F8FAFC" strokeOpacity="0.55" strokeWidth="2" />
+          <path d="M40 80L52 92M52 80L40 92" stroke={accent} strokeWidth="4.2" strokeLinecap="round" />
+          <circle cx="93" cy="92" r="14" fill="#020617" fillOpacity="0.54" />
+          <circle cx="90" cy="88" r="14" fill={accent} fillOpacity="0.78" stroke="#F8FAFC" strokeOpacity="0.45" strokeWidth="1.5" />
           <path d="M84 88H96" stroke="#060B14" strokeWidth="3.5" strokeLinecap="round" />
         </g>
       )}
 
       {meta.family === 'gauge' && (
         <g>
-          <circle cx="60" cy="62" r="40" fill={accent} fillOpacity="0.16" stroke={accent} strokeWidth="4" strokeDasharray="165 95" strokeLinecap="round" />
-          <circle cx="60" cy="62" r="26" stroke="#F8FAFC" strokeOpacity="0.22" strokeWidth="2" />
-          <path d="M60 62L86 38" stroke="#F8FAFC" strokeWidth="5" strokeLinecap="round" />
-          <circle cx="60" cy="62" r="7" fill={accent} />
+          <circle cx="64" cy="67" r="40" fill="#020617" fillOpacity="0.52" />
+          <circle cx="60" cy="62" r="40" fill={accent} fillOpacity="0.22" stroke={accent} strokeWidth="5" strokeDasharray="165 95" strokeLinecap="round" />
+          <circle cx="60" cy="62" r="26" stroke="#F8FAFC" strokeOpacity="0.34" strokeWidth="2.2" />
+          <path d="M60 62L88 36" stroke="#F8FAFC" strokeWidth="5.5" strokeLinecap="round" />
+          <circle cx="60" cy="62" r="7.5" fill={accent} stroke="#F8FAFC" strokeOpacity="0.7" strokeWidth="2" />
         </g>
       )}
 
       {meta.family === 'parabola' && (
         <g>
-          <path d="M14 90H106M60 16V104" stroke="#F8FAFC" strokeOpacity="0.28" strokeWidth="2" strokeLinecap="round" />
-          <path d="M18 22Q60 120 102 22" stroke={accent} strokeWidth="6" strokeLinecap="round" />
-          <circle cx="38" cy="59" r="5" fill="#F8FAFC" />
-          <circle cx="82" cy="59" r="5" fill="#F8FAFC" />
-          <circle cx="60" cy="71" r="6" fill={accent} />
+          <path d="M14 90H106M60 16V104" stroke="#F8FAFC" strokeOpacity="0.38" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M18 22Q60 120 102 22" stroke="#020617" strokeOpacity="0.6" strokeWidth="8.5" strokeLinecap="round" transform="translate(3 5)" />
+          <path d="M18 22Q60 120 102 22" stroke={accent} strokeWidth="6.5" strokeLinecap="round" />
+          <circle cx="38" cy="59" r="5.5" fill="#F8FAFC" />
+          <circle cx="82" cy="59" r="5.5" fill="#F8FAFC" />
+          <circle cx="60" cy="71" r="7" fill={accent} stroke="#F8FAFC" strokeOpacity="0.75" strokeWidth="1.8" />
         </g>
       )}
 
       {meta.family === 'fraction' && (
         <g>
-          <path d="M24 96L96 24" stroke="#F8FAFC" strokeOpacity="0.88" strokeWidth="7" strokeLinecap="round" />
-          <circle cx="36" cy="36" r="18" fill={accent} fillOpacity="0.45" stroke={accent} strokeWidth="2.5" />
-          <circle cx="84" cy="84" r="18" fill={accent} fillOpacity="0.72" stroke="#F8FAFC" strokeOpacity="0.5" strokeWidth="2" />
+          <path d="M24 96L96 24" stroke="#020617" strokeOpacity="0.56" strokeWidth="9.5" strokeLinecap="round" transform="translate(4 5)" />
+          <path d="M24 96L96 24" stroke="#F8FAFC" strokeOpacity="0.94" strokeWidth="7.5" strokeLinecap="round" />
+          <circle cx="40" cy="41" r="18" fill="#020617" fillOpacity="0.52" />
+          <circle cx="36" cy="36" r="18" fill={accent} fillOpacity="0.56" stroke={accent} strokeWidth="2.6" />
+          <circle cx="88" cy="89" r="18" fill="#020617" fillOpacity="0.52" />
+          <circle cx="84" cy="84" r="18" fill={accent} fillOpacity="0.82" stroke="#F8FAFC" strokeOpacity="0.68" strokeWidth="2.2" />
         </g>
       )}
 
       {meta.family === 'binary' && (
-        <g fill={accent}>
-          <rect x="16" y="20" width="22" height="32" rx="8" fillOpacity="0.5" />
-          <rect x="46" y="20" width="54" height="32" rx="8" fillOpacity="0.2" stroke={accent} strokeWidth="2" />
-          <rect x="16" y="62" width="54" height="32" rx="8" fill="#F8FAFC" fillOpacity="0.75" />
-          <rect x="78" y="62" width="22" height="32" rx="8" fillOpacity="0.65" />
+        <g>
+          <rect x="20" y="25" width="22" height="32" rx="8" fill="#020617" fillOpacity="0.56" />
+          <rect x="16" y="20" width="22" height="32" rx="8" fill={accent} fillOpacity="0.62" stroke="#F8FAFC" strokeOpacity="0.45" strokeWidth="1.6" />
+          <text x="27" y="42" textAnchor="middle" fill="#060B14" fontSize="18" fontWeight="900" fontFamily="ui-monospace, monospace">1</text>
+
+          <rect x="50" y="25" width="54" height="32" rx="8" fill="#020617" fillOpacity="0.56" />
+          <rect x="46" y="20" width="54" height="32" rx="8" fill={accent} fillOpacity="0.28" stroke={accent} strokeWidth="2.2" />
+          <text x="73" y="42" textAnchor="middle" fill="#F8FAFC" fillOpacity="0.9" fontSize="18" fontWeight="900" fontFamily="ui-monospace, monospace">01</text>
+
+          <rect x="20" y="67" width="54" height="32" rx="8" fill="#020617" fillOpacity="0.56" />
+          <rect x="16" y="62" width="54" height="32" rx="8" fill="#F8FAFC" fillOpacity="0.86" />
+          <text x="43" y="84" textAnchor="middle" fill="#060B14" fontSize="18" fontWeight="900" fontFamily="ui-monospace, monospace">10</text>
+
+          <rect x="82" y="67" width="22" height="32" rx="8" fill="#020617" fillOpacity="0.56" />
+          <rect x="78" y="62" width="22" height="32" rx="8" fill={accent} fillOpacity="0.78" />
+          <text x="89" y="84" textAnchor="middle" fill="#060B14" fontSize="18" fontWeight="900" fontFamily="ui-monospace, monospace">0</text>
         </g>
       )}
 

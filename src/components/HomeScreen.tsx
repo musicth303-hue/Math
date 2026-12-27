@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatCalcudokuTime } from '../engine/calcudokuEngine';
 import {
   ADAPTIVE_GUIDE,
@@ -35,11 +35,13 @@ import {
 } from '../engine/types';
 import { DEFAULT_AMBIENT_VOLUME } from '../utils/ambientAudio';
 import { buildHybridRows, getModeArtworkMeta } from '../utils/homeLayout';
+import { computeArtworkScrollOffset } from '../utils/tactileTouch';
 import { AmbientControl } from './AmbientControl';
 import { GuideModal } from './GuideModal';
 import { ModeCardArtwork } from './ModeCardArtwork';
 import { ModeIcon, ModeIconBadge, getModeAccent } from './ModeIcon';
 import { OnboardingModal } from './OnboardingModal';
+import { TactileCard } from './TactileCard';
 
 const RANGE_DISPLAY_LABEL_MAP: ReadonlyMap<LevelRange['id'], string> = new Map([
   ['auto', 'Theo ELO'],
@@ -109,6 +111,7 @@ export function HomeScreen({
   onCompleteOnboarding,
   onImportState,
 }: HomeScreenProps) {
+  const homeRootRef = useRef<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState<HubCategoryId>('all');
   const [guideMode, setGuideMode] = useState<SessionModeId | null>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(
@@ -118,6 +121,86 @@ export function HomeScreen({
   const [showBackup, setShowBackup] = useState(false);
   const [backupText, setBackupText] = useState('');
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    const root = homeRootRef.current;
+    if (!root || typeof window === 'undefined') return;
+
+    const motionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = motionQuery?.matches ?? false;
+    let rafId: number | null = null;
+    let disposed = false;
+
+    const clearTransforms = () => {
+      const nodes = root.querySelectorAll<HTMLElement>('[data-mr-card-art]');
+      for (const el of nodes) {
+        el.style.transform = '';
+      }
+    };
+
+    const updateParallax = () => {
+      rafId = null;
+      if (disposed || document.hidden) return;
+      if (reducedMotion) {
+        clearTransforms();
+        return;
+      }
+      const vh = window.innerHeight || 844;
+      const nodes = root.querySelectorAll<HTMLElement>('[data-mr-card-art]');
+      for (const el of nodes) {
+        const rect = el.getBoundingClientRect();
+        if (rect.bottom < -120 || rect.top > vh + 120) continue;
+        const maxShift = el.dataset.mrCardArt === 'banner' ? 14 : 11;
+        const offset = computeArtworkScrollOffset(rect.top + rect.height * 0.5, vh, maxShift);
+        el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
+      }
+    };
+
+    const schedule = () => {
+      if (disposed || document.hidden || rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateParallax);
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      } else {
+        schedule();
+      }
+    };
+
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      reducedMotion = event.matches;
+      if (reducedMotion) {
+        clearTransforms();
+      } else {
+        schedule();
+      }
+    };
+
+    schedule();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('pagehide', handleVisibility);
+    document.addEventListener('visibilitychange', handleVisibility);
+    motionQuery?.addEventListener?.('change', handleMotionChange);
+
+    return () => {
+      disposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('pagehide', handleVisibility);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      motionQuery?.removeEventListener?.('change', handleMotionChange);
+    };
+  }, [activeTab]);
 
   const overall = getOverallRating(state.ratings);
   const currentElo = state.elo ?? ratingToElo(overall);
@@ -210,7 +293,10 @@ export function HomeScreen({
   }, [state.calcudokuBestTimes]);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-3 pt-4 pb-24 min-[400px]:px-4">
+    <div
+      ref={homeRootRef}
+      className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3.5 px-3 pt-4 pb-24 min-[400px]:px-4"
+    >
       {/* Header */}
       <header className="flex items-center justify-between gap-1.5 min-[400px]:gap-2">
         <div className="min-w-0">
@@ -454,15 +540,17 @@ export function HomeScreen({
 
       {/* Primary Hero Banner CTA: Adaptive Workout (1-column wide, reference aesthetic + safe text zone) */}
       <div className="relative flex items-stretch gap-2">
-        <button
+        <TactileCard
+          as="button"
           type="button"
           data-tour="adaptive-cta"
+          spotColor="rgba(45, 212, 191, 0.30)"
           onClick={() => onSelectMode('adaptive')}
-          className="mr-surface-raised mr-bevel-highlight relative min-h-[106px] flex-1 overflow-hidden rounded-[22px] p-4 text-left transition active:scale-[0.985]"
+          className="mr-surface-raised mr-bevel-highlight relative min-h-[108px] flex-1 overflow-hidden rounded-[22px] p-4 text-left"
           style={{
             backgroundImage:
-              'linear-gradient(124deg, rgba(16, 24, 40, 0.97) 0%, rgba(12, 20, 34, 0.94) 50%, rgba(45, 212, 191, 0.3) 100%)',
-            borderColor: 'rgba(45, 212, 191, 0.42)',
+              'linear-gradient(124deg, rgba(15, 22, 37, 0.90) 0%, rgba(11, 18, 32, 0.84) 50%, rgba(45, 212, 191, 0.32) 100%)',
+            borderColor: 'rgba(45, 212, 191, 0.48)',
           }}
         >
           {/* Left accent bar */}
@@ -493,12 +581,14 @@ export function HomeScreen({
             </div>
           </div>
 
-          <ModeCardArtwork
-            mode="adaptive"
-            variant="banner"
-            className="absolute -right-4 -bottom-4 h-[108px] w-[108px] min-[400px]:h-[124px] min-[400px]:w-[124px]"
-          />
-        </button>
+          <span
+            data-mr-card-art="banner"
+            aria-hidden="true"
+            className="mr-card-art-parallax pointer-events-none absolute -right-4 -bottom-4 h-[112px] w-[112px] min-[400px]:h-[128px] min-[400px]:w-[128px]"
+          >
+            <ModeCardArtwork mode="adaptive" variant="banner" className="h-full w-full" />
+          </span>
+        </TactileCard>
 
         <button
           type="button"
@@ -797,12 +887,13 @@ export function HomeScreen({
             const isFirstCard = rowIdx === 0;
 
             return (
-              <article
+              <TactileCard
                 key={`banner-${mode}`}
-                className="mr-surface-raised mr-bevel-highlight relative min-h-[118px] overflow-hidden rounded-[22px] p-4 transition active:scale-[0.985]"
+                spotColor={art.edgeGlowRgba}
+                className="mr-surface-raised mr-bevel-highlight relative min-h-[120px] overflow-hidden rounded-[22px] p-4"
                 style={{
                   borderColor: accent.border,
-                  backgroundImage: `linear-gradient(124deg, rgba(16, 23, 38, 0.97) 0%, rgba(12, 18, 31, 0.94) 50%, ${art.tintRgba} 100%)`,
+                  backgroundImage: `linear-gradient(124deg, rgba(14, 21, 35, 0.90) 0%, rgba(10, 16, 28, 0.82) 50%, ${art.tintRgba} 100%)`,
                 }}
               >
                 {/* Left accent edge stripe */}
@@ -830,7 +921,7 @@ export function HomeScreen({
                 <button
                   type="button"
                   onClick={() => onSelectMode(mode)}
-                  className="relative z-10 flex w-full flex-col justify-between pr-[108px] text-left min-[400px]:pr-[124px]"
+                  className="relative z-10 flex w-full flex-col justify-between pr-[106px] text-left min-[400px]:pr-[122px]"
                 >
                   <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
                     <ModeIconBadge mode={mode} size="md" className="mr-0.5" />
@@ -852,7 +943,10 @@ export function HomeScreen({
                   </div>
 
                   <div className="mt-3">
-                    <h2 className="text-[19px] leading-none font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-[21px]">
+                    <h2
+                      className="text-[19px] leading-none font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-[21px]"
+                      style={{ textShadow: '0 1px 8px rgba(4, 8, 16, 0.85)' }}
+                    >
                       {art.displayTitle}
                     </h2>
                     <p className="mt-1.5 truncate text-[11px] font-medium text-[#CBD5E1] tabular-nums">
@@ -863,12 +957,14 @@ export function HomeScreen({
                   </div>
                 </button>
 
-                <ModeCardArtwork
-                  mode={mode}
-                  variant="banner"
-                  className="absolute -right-4 -bottom-4 h-[108px] w-[108px] min-[400px]:h-[124px] min-[400px]:w-[124px]"
-                />
-              </article>
+                <span
+                  data-mr-card-art="banner"
+                  aria-hidden="true"
+                  className="mr-card-art-parallax pointer-events-none absolute -right-4 -bottom-4 h-[112px] w-[112px] min-[400px]:h-[128px] min-[400px]:w-[128px]"
+                >
+                  <ModeCardArtwork mode={mode} variant="banner" className="h-full w-full" />
+                </span>
+              </TactileCard>
             );
           }
 
@@ -885,19 +981,39 @@ export function HomeScreen({
                 const isFirstCard = rowIdx === 0 && pairIdx === 0;
 
                 return (
-                  <article
+                  <TactileCard
                     key={mode}
-                    className="mr-surface-raised mr-bevel-highlight relative flex min-h-[138px] flex-col justify-between overflow-hidden rounded-[20px] p-3 transition active:scale-[0.98]"
+                    spotColor={art.edgeGlowRgba}
+                    className="mr-surface-raised mr-bevel-highlight relative flex min-h-[150px] flex-col justify-between overflow-hidden rounded-[20px] p-3 min-[400px]:min-h-[158px]"
                     style={{
                       borderColor: accent.border,
-                      backgroundImage: `linear-gradient(135deg, rgba(17, 24, 39, 0.96) 0%, rgba(12, 18, 30, 0.94) 56%, ${art.tintRgba} 100%)`,
+                      backgroundImage: `linear-gradient(132deg, rgba(15, 22, 37, 0.90) 0%, rgba(11, 17, 29, 0.80) 46%, ${art.tintRgba} 100%)`,
                     }}
                   >
                     {/* Top accent bar */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]"
                       style={{ backgroundColor: accent.hex }}
+                    />
+
+                    {/* Bold tilted 2.5D artwork spanning lower-right half with gentle scroll parallax */}
+                    <span
+                      data-mr-card-art="tile"
+                      aria-hidden="true"
+                      className="mr-card-art-parallax pointer-events-none absolute -right-3 -bottom-3 z-[1] h-[106px] w-[106px] min-[400px]:-right-4 min-[400px]:-bottom-4 min-[400px]:h-[118px] min-[400px]:w-[118px]"
+                    >
+                      <ModeCardArtwork mode={mode} variant="tile" className="h-full w-full" />
+                    </span>
+
+                    {/* Soft left-anchored directional scrim preserves crisp text & badge contrast */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-[5]"
+                      style={{
+                        background:
+                          'linear-gradient(108deg, rgba(8, 13, 24, 0.86) 0%, rgba(8, 13, 24, 0.64) 44%, rgba(8, 13, 24, 0.14) 74%, rgba(8, 13, 24, 0) 100%)',
+                      }}
                     />
 
                     <div className="relative z-20 flex items-start justify-between gap-1.5 pt-0.5">
@@ -927,37 +1043,41 @@ export function HomeScreen({
                       </div>
                     </div>
 
-                    {/* Safe text zone — keeps clear margin from lower-right 2.5D artwork */}
+                    {/* Text & ELO zone layered above directional scrim for razor-sharp readability */}
                     <button
                       type="button"
                       onClick={() => onSelectMode(mode)}
-                      className="relative z-10 mt-3 w-full pr-[42px] text-left min-[400px]:pr-[48px]"
+                      className="relative z-10 mt-3 flex w-full flex-1 flex-col justify-end pr-3 text-left min-[400px]:pr-4"
                     >
-                      <h2 className="text-[13px] leading-[1.12] font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-[14px]">
+                      <h2
+                        className="text-[13.5px] leading-[1.12] font-black tracking-tight italic uppercase text-[#F8FAFC] min-[400px]:text-[14.5px]"
+                        style={{ textShadow: '0 1px 8px rgba(4, 8, 16, 0.94)' }}
+                      >
                         {art.displayTitle}
                       </h2>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1 tabular-nums">
                         <span
-                          className="mr-surface-badge rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
-                          style={{ borderColor: accent.border, color: accent.hex }}
+                          className="rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold"
+                          style={{
+                            borderColor: accent.border,
+                            color: accent.hex,
+                            backgroundColor: 'rgba(9, 14, 26, 0.84)',
+                          }}
                         >
                           {ratingToElo(level)} ELO
                         </span>
                         {renderBestChip(mode, best)}
                       </div>
-                      <p className="mt-1.5 truncate text-[10px] font-medium text-[#94A3B8] tabular-nums">
+                      <p
+                        className="mt-1.5 truncate text-[10px] font-semibold text-[#CBD5E1] tabular-nums"
+                        style={{ textShadow: '0 1px 6px rgba(4, 8, 16, 0.9)' }}
+                      >
                         {stat.accuracy !== null && stat.avgResponseMs !== null
                           ? `${stat.accuracy}% · ${stat.avgResponseMs}ms`
                           : 'Chưa luyện'}
                       </p>
                     </button>
-
-                    <ModeCardArtwork
-                      mode={mode}
-                      variant="tile"
-                      className="absolute -right-4 -bottom-[14px] h-[54px] w-[54px] min-[400px]:h-[62px] min-[400px]:w-[62px]"
-                    />
-                  </article>
+                  </TactileCard>
                 );
               })}
             </div>

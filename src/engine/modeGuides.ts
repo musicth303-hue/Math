@@ -319,7 +319,7 @@ export const MODE_GUIDES: Record<ModeId, ModeGuide> = {
   calcudoku: {
     mode: 'calcudoku',
     title: 'Calcudoku / KenKen',
-    shortDesc: 'Lưới Latin 3×3 / 4×4 kết hợp các lồng phép toán + − × ÷',
+    shortDesc: 'Lưới 3×3 / 4×4 với lồng + − × ÷',
     goal: 'Điền số 1..N sao cho không trùng hàng/cột và mọi lồng đều khớp đúng kết quả phép toán ghi ở góc.',
     doList: [
       'Bắt đầu từ lồng 1 ô (cho sẵn đáp án) và các lồng 2 ô có phép ÷ hoặc × ít cách phân tích.',

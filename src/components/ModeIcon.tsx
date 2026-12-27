@@ -466,12 +466,12 @@ export function ModeIconBadge({
   const accent = getModeAccent(mode);
   const boxClass =
     size === 'lg'
-      ? 'h-11 w-11 rounded-[14px]'
+      ? 'h-12 w-12 rounded-[15px]'
       : size === 'sm'
         ? 'h-7 w-7 rounded-lg'
-        : 'h-9 w-9 rounded-[11px]';
+        : 'h-10 w-10 rounded-[12px]';
   const iconClass =
-    size === 'lg' ? 'h-6 w-6' : size === 'sm' ? 'h-4 w-4' : 'h-[19px] w-[19px]';
+    size === 'lg' ? 'h-6 w-6' : size === 'sm' ? 'h-4 w-4' : 'h-[21px] w-[21px]';
 
   return (
     <span
@@ -479,16 +479,17 @@ export function ModeIconBadge({
         tilt ? '-rotate-[4deg]' : ''
       } ${className}`}
       style={{
-        background: `linear-gradient(145deg, ${accent.softBg} 0%, rgba(12, 18, 32, 0.94) 100%)`,
+        background: `radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.22) 0%, ${accent.softBg} 44%, rgba(9, 14, 26, 0.96) 100%)`,
         borderColor: accent.border,
+        borderTopColor: 'rgba(255, 255, 255, 0.4)',
         boxShadow:
-          'inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.45), 0 3px 0 rgba(3,7,14,0.85), 0 7px 14px rgba(0,0,0,0.38)',
+          'inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -2px 0 rgba(0,0,0,0.52), 0 3px 0 rgba(3,7,14,0.92), 0 8px 16px rgba(0,0,0,0.44)',
       }}
     >
-      {/* Subtle diagonal top sheen */}
+      {/* Crisp diagonal top sheen */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -top-2 -left-2 h-6 w-8 rotate-[-18deg] bg-white/12"
+        className="pointer-events-none absolute -top-2 -left-2 h-6 w-9 rotate-[-18deg] bg-white/16"
       />
       <ModeIcon mode={mode} className={`relative z-10 ${iconClass}`} variant="2.5d" />
     </span>
