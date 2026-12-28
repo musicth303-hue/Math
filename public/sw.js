@@ -1,5 +1,5 @@
-/* MathReflex — Offline Service Worker v9b1 (GitHub Pages subpath + lazy chunks safe) */
-const CACHE_VERSION = 'mathreflex-v9b1';
+/* MathReflex — Offline Service Worker v9 (GitHub Pages subpath + lazy chunks safe) */
+const CACHE_VERSION = 'mathreflex-v9';
 const PRECACHE_URLS = [
   './',
   './index.html',

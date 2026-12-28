@@ -296,7 +296,7 @@ export function ArenaHub({ onExit }: ArenaHubProps) {
           <h2 className="text-xs font-extrabold tracking-wider uppercase text-[#CBD5E1]">
             Chế độ tương thích ({catalogGames.length})
           </h2>
-          <span className="text-[10px] font-semibold text-[#2DD4BF]">Registry v9b-1</span>
+          <span className="text-[10px] font-semibold text-[#2DD4BF]">Registry v9</span>
         </div>
         <div className="grid grid-cols-1 gap-2">
           {catalogGames.map((game) => {

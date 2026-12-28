@@ -93,7 +93,7 @@
 - [x] 5 khung layout hình học (`ArenaLayout.tsx`: `2P-A`, `3P-B`, `4P-B`, `4P-C`, `pass-and-play` có màn che `tap-to-reveal`) + sảnh `ArenaHub.tsx` tích hợp sân thử buzzer trực tiếp và nhắc 1 dòng (`Đặt phẳng máy · tắt chụp màn hình 3 ngón`).
 - [x] Hợp đồng plugin `ArenaGameDefinition` + `createArenaRegistry` trong `gameRegistry.ts` cho các nhánh game Bước 2 song song; nâng `CACHE_VERSION = 'mathreflex-v9a'`, bổ sung unit test TDD (`buzzerEngine.test.ts`, `arenaCore.test.ts`).
 
-## Đợt 9b — Mini-game Đấu Trường 1 Máy
-- [x] **v9a & v9b-1**: hoàn tất lõi Đấu Trường (`ArenaLayout`, `buzzerEngine`, Okabe–Ito) và merge `mod-clash` (`Đồng Dư Tốc Chiến`) + `affine-z3` (`Không Gian Affine Z₃⁴`) chơi thật trong `ArenaHub`, nâng `CACHE_VERSION = 'mathreflex-v9b1'`.
-- [ ] **v9b-2**: triển khai `nim-xor` và `countdown-tug`.
+## Đợt 9b — Mini-game Đấu Trường 1 Máy (Hoàn thành mốc v9)
+- [x] **v9a & v9b-1**: hoàn tất lõi Đấu Trường (`ArenaLayout`, `buzzerEngine`, Okabe–Ito) và merge `mod-clash` (`Đồng Dư Tốc Chiến`) + `affine-z3` (`Không Gian Affine Z₃⁴`) chơi thật trong `ArenaHub`.
+- [x] **v9b-2**: merge `nim-xor` (`Pháo Đài Nhị Phân & Nim-XOR`) + `countdown-tug` (`Kéo Co Biểu Thức Countdown`), nối đủ 4 mini-game chơi thật trong `ArenaHub` và chốt `CACHE_VERSION = 'mathreflex-v9'`.
 

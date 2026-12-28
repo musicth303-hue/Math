@@ -8,6 +8,7 @@ import {
   type PlayerId,
 } from './arenaTypes';
 import { BRANCH_A_GAMES } from './games/branchA';
+import { BRANCH_B_GAMES } from './games/branchB';
 
 export type ArenaGameInputKind = 'buzzer' | 'mcq2' | 'mcq3' | 'mcq4' | 'pass-turn';
 
@@ -81,25 +82,12 @@ export function createArenaRegistry(games: readonly ArenaGameDefinition[]): Aren
 }
 
 /**
- * Live Arena catalog.
- * Branch A games (mod-clash, affine-z3) are registered at the front.
+ * Live Arena catalog (v9).
+ * All 4 Local Party Arena games: mod-clash, affine-z3, nim-xor, countdown-tug.
  */
 export const ARENA_GAME_REGISTRY: readonly ArenaGameDefinition[] = [
   ...BRANCH_A_GAMES,
-  {
-    id: 'quick-buzzer',
-    title: 'Đấu Buzzer Phản Xạ',
-    shortTitle: 'Buzzer',
-    tagline: 'Chạm nhanh · Rebound · +10 / -5',
-    accentHex: '#E69F00',
-    inputKind: 'buzzer',
-    supportedLayouts: ['2p-a', '3p-b', '4p-b', '4p-c'],
-    scoringProfile: 'mcq',
-    scoringRule: ARENA_SCORING_RULES.mcq,
-    disambiguateDigits: true,
-    forbidSharedCompareSymbols: true,
-    status: 'coming-soon',
-  },
+  ...BRANCH_B_GAMES,
   {
     id: 'compare-3way',
     title: 'So Sánh 3 Chiều',
