@@ -92,3 +92,8 @@
 - [x] State machine thuần `buzzerEngine.ts`: phân định theo `event.timeStamp` + `pointerId`, chênh `≤ 5 ms` tính **CHẠM ĐỒNG THỜI**, Resetting Lockout `500–800 ms`, Rebound `3.5–5 s`, Negative EV (`+10/-5`, `+10/-6`), lọc 1 ngón/vùng, bỏ drag-in, nuốt vùng chết, reset ở `pointercancel`.
 - [x] 5 khung layout hình học (`ArenaLayout.tsx`: `2P-A`, `3P-B`, `4P-B`, `4P-C`, `pass-and-play` có màn che `tap-to-reveal`) + sảnh `ArenaHub.tsx` tích hợp sân thử buzzer trực tiếp và nhắc 1 dòng (`Đặt phẳng máy · tắt chụp màn hình 3 ngón`).
 - [x] Hợp đồng plugin `ArenaGameDefinition` + `createArenaRegistry` trong `gameRegistry.ts` cho các nhánh game Bước 2 song song; nâng `CACHE_VERSION = 'mathreflex-v9a'`, bổ sung unit test TDD (`buzzerEngine.test.ts`, `arenaCore.test.ts`).
+
+## Đợt 9b — Mini-game Đấu Trường 1 Máy
+- [x] **v9a & v9b-1**: hoàn tất lõi Đấu Trường (`ArenaLayout`, `buzzerEngine`, Okabe–Ito) và merge `mod-clash` (`Đồng Dư Tốc Chiến`) + `affine-z3` (`Không Gian Affine Z₃⁴`) chơi thật trong `ArenaHub`, nâng `CACHE_VERSION = 'mathreflex-v9b1'`.
+- [ ] **v9b-2**: triển khai `nim-xor` và `countdown-tug`.
+

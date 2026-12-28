@@ -37,7 +37,7 @@ import {
   tickBuzzer,
   type BuzzerState,
 } from './buzzerEngine';
-import { getGamesForLayout } from './gameRegistry';
+import { getArenaGameById, getGamesForLayout } from './gameRegistry';
 import { ArenaLayout, DisambiguatedText, PlayerTokenBadge } from './ArenaLayout';
 
 interface ArenaHubProps {
@@ -77,12 +77,17 @@ export function ArenaHub({ onExit }: ArenaHubProps) {
   const [handicaps, setHandicaps] = useState<ArenaHandicaps>({ ...DEFAULT_ARENA_HANDICAPS });
   const [handicappedPlayers, setHandicappedPlayers] = useState<readonly PlayerId[]>([]);
   const [inSandbox, setInSandbox] = useState(false);
+  const [activeGameId, setActiveGameId] = useState<string | null>(null);
 
   const activePlayers = useMemo(() => getActivePlayersForLayout(layoutId), [layoutId]);
   const layoutSpec = ARENA_LAYOUT_SPECS[layoutId];
   const layoutOptions = useMemo(() => getLayoutsForCount(countMode), [countMode]);
   const catalogGames = useMemo(() => getGamesForLayout(layoutId), [layoutId]);
   const activeHandicapLabels = useMemo(() => getActiveHandicapLabels(handicaps), [handicaps]);
+  const activeGame = useMemo(
+    () => (activeGameId ? getArenaGameById(activeGameId) : undefined),
+    [activeGameId]
+  );
 
   const handleSelectCount = (next: PlayerCountMode) => {
     setCountMode(next);
@@ -101,6 +106,20 @@ export function ArenaHub({ onExit }: ArenaHubProps) {
       prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
     );
   };
+
+  if (activeGame?.renderComponent) {
+    const GameComponent = activeGame.renderComponent;
+    return (
+      <GameComponent
+        layoutId={layoutId}
+        players={activePlayers}
+        handicaps={handicaps}
+        handicappedPlayers={handicappedPlayers}
+        scoring={activeGame.scoringRule}
+        onExit={() => setActiveGameId(null)}
+      />
+    );
+  }
 
   if (inSandbox) {
     return (
@@ -277,30 +296,61 @@ export function ArenaHub({ onExit }: ArenaHubProps) {
           <h2 className="text-xs font-extrabold tracking-wider uppercase text-[#CBD5E1]">
             Chế độ tương thích ({catalogGames.length})
           </h2>
-          <span className="text-[10px] font-semibold text-[#64748B]">Registry v9a</span>
+          <span className="text-[10px] font-semibold text-[#2DD4BF]">Registry v9b-1</span>
         </div>
         <div className="grid grid-cols-1 gap-2">
-          {catalogGames.map((game) => (
-            <div
-              key={game.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#080E1A]/75 px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
+          {catalogGames.map((game) => {
+            const playable = game.status === 'ready' && Boolean(game.renderComponent);
+            if (playable) {
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  onClick={() => setActiveGameId(game.id)}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#2DD4BF]/35 bg-[#0C1829] px-3 py-2.5 text-left transition active:scale-[0.98]"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: game.accentHex }}
+                        aria-hidden="true"
+                      />
+                      <p className="truncate text-sm font-extrabold text-[#F8FAFC]">{game.title}</p>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">{game.tagline}</p>
+                  </div>
                   <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: game.accentHex }}
-                    aria-hidden="true"
-                  />
-                  <p className="truncate text-sm font-extrabold text-[#F8FAFC]">{game.title}</p>
+                    className="shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-black text-[#060B14]"
+                    style={{ backgroundColor: '#2DD4BF' }}
+                  >
+                    Chơi →
+                  </span>
+                </button>
+              );
+            }
+            return (
+              <div
+                key={game.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#080E1A]/75 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: game.accentHex }}
+                      aria-hidden="true"
+                    />
+                    <p className="truncate text-sm font-extrabold text-[#F8FAFC]">{game.title}</p>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">{game.tagline}</p>
                 </div>
-                <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">{game.tagline}</p>
+                <span className="shrink-0 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[10px] font-bold text-[#CBD5E1]">
+                  Sắp có
+                </span>
               </div>
-              <span className="shrink-0 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[10px] font-bold text-[#CBD5E1]">
-                {game.status === 'ready' ? 'Sẵn sàng' : 'Sắp có'}
-              </span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

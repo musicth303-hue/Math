@@ -7,6 +7,7 @@ import {
   type ArenaScoringRule,
   type PlayerId,
 } from './arenaTypes';
+import { BRANCH_A_GAMES } from './games/branchA';
 
 export type ArenaGameInputKind = 'buzzer' | 'mcq2' | 'mcq3' | 'mcq4' | 'pass-turn';
 
@@ -80,10 +81,11 @@ export function createArenaRegistry(games: readonly ArenaGameDefinition[]): Aren
 }
 
 /**
- * Placeholder catalog for v9a foundation.
- * Step 2 branches add live games here via their own files + register in ARENA_GAME_REGISTRY.
+ * Live Arena catalog.
+ * Branch A games (mod-clash, affine-z3) are registered at the front.
  */
 export const ARENA_GAME_REGISTRY: readonly ArenaGameDefinition[] = [
+  ...BRANCH_A_GAMES,
   {
     id: 'quick-buzzer',
     title: 'Đấu Buzzer Phản Xạ',
@@ -108,20 +110,6 @@ export const ARENA_GAME_REGISTRY: readonly ArenaGameDefinition[] = [
     supportedLayouts: ['2p-a', '3p-b', '4p-c'],
     scoringProfile: 'compare3',
     scoringRule: ARENA_SCORING_RULES.compare3,
-    disambiguateDigits: true,
-    forbidSharedCompareSymbols: true,
-    status: 'coming-soon',
-  },
-  {
-    id: 'mod-sprint',
-    title: 'Săn Đồng Dư (Mod)',
-    shortTitle: 'Đồng dư',
-    tagline: 'a mod m cực tốc · +10 / -5',
-    accentHex: '#009E73',
-    inputKind: 'mcq4',
-    supportedLayouts: ['2p-a', '4p-c'],
-    scoringProfile: 'mod',
-    scoringRule: ARENA_SCORING_RULES.mod,
     disambiguateDigits: true,
     forbidSharedCompareSymbols: true,
     status: 'coming-soon',
