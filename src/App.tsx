@@ -66,6 +66,9 @@ const RaindropsPlayScreen = lazy(() =>
 const CalcudokuPlayScreen = lazy(() =>
   import('./components/CalcudokuPlayScreen').then((m) => ({ default: m.CalcudokuPlayScreen }))
 );
+const ArenaHub = lazy(() =>
+  import('./arena/ArenaHub').then((m) => ({ default: m.ArenaHub }))
+);
 
 function GameLoadingFallback() {
   return (
@@ -82,6 +85,7 @@ function GameLoadingFallback() {
 
 type Screen =
   | { name: 'home' }
+  | { name: 'arena' }
   | { name: 'play'; mode: SessionModeId; sessionKey: number }
   | { name: 'summary'; summary: SessionSummary; isNewRecord: boolean };
 
@@ -246,7 +250,7 @@ export function App() {
       pref: ambientModePref,
       volume: ambientVolumePref,
       soundEnabled: soundEnabledPref,
-      screen: screen.name,
+      screen: screen.name === 'arena' ? 'home' : screen.name,
       category,
       isZen,
       ...(screen.name !== 'play' ? { paused: false, combo: 0, remainingSec: null } : {}),
@@ -380,15 +384,25 @@ export function App() {
       ? MODE_ACCENT_MAP.get(screen.mode)?.hex
       : screen.name === 'summary'
         ? MODE_ACCENT_MAP.get(screen.summary.mode)?.hex
-        : '#2DD4BF';
+        : screen.name === 'arena'
+          ? '#E69F00'
+          : '#2DD4BF';
 
   const renderShell = (node: ReactNode) => (
     <>
-      <MathBackdrop screen={screen.name} accentRgb={backdropAccent} />
+      <MathBackdrop screen={screen.name === 'arena' ? 'home' : screen.name} accentRgb={backdropAccent} />
       {node}
       {updateBanner}
     </>
   );
+
+  if (screen.name === 'arena') {
+    return renderShell(
+      <Suspense fallback={<GameLoadingFallback />}>
+        <ArenaHub onExit={() => setScreen({ name: 'home' })} />
+      </Suspense>
+    );
+  }
 
   if (screen.name === 'play') {
     const overallRating = getOverallRating(state.ratings);
@@ -628,6 +642,7 @@ export function App() {
     <HomeScreen
       state={state}
       onSelectMode={handleSelectMode}
+      onOpenArena={() => setScreen({ name: 'arena' })}
       onChangeDuration={handleChangeDuration}
       onChangeRange={handleChangeRange}
       onChangeInputMode={handleChangeInputMode}

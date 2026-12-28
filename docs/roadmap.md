@@ -86,3 +86,9 @@
 - [x] **`PlayScreen`, `NumericKeypad` 2.5D, 11 mini-game shells & `SummaryScreen` (`v8b`)**: đồng bộ giao diện 2.5D cho `PlayScreen.tsx`, `NumericKeypad.tsx`, `EstimationVisual.tsx`, `ScratchpadDrawer.tsx`, toàn bộ 11 màn mini-game (Prime, Schulte, Flash, Game24, Sumplete, Mathler, Balance, Angles, NBack, Raindrops, Calcudoku) và `SummaryScreen.tsx`, kèm unit test (`v8b.test.ts`).
 - [x] Gộp hoàn tất `feat/v8-home` và `feat/v8-play` vào `main`, nâng `CACHE_VERSION = 'mathreflex-v8'` trong `public/sw.js` và cập nhật `audit.test.ts`.
 
+## Đợt 9a — Local Party Arena: Nền tảng Đấu Trường 1 Máy (Hoàn thành)
+- [x] Phân khu riêng `src/arena/` tải lười qua `React.lazy()` (giữ nguyên `STORAGE_KEY`, `schemaVersion: 1`, `ALL_HUB_MODE_IDS.length === 19`).
+- [x] Lõi màu Okabe–Ito mã hóa kép + kiểm chứng tương phản WCAG ≥ 4.5:1 (`arenaTypes.ts`), 5 công tắc handicap minh bạch, helper gạch chân `6̲`/`9̲` không dùng font 7 đoạn.
+- [x] State machine thuần `buzzerEngine.ts`: phân định theo `event.timeStamp` + `pointerId`, chênh `≤ 5 ms` tính **CHẠM ĐỒNG THỜI**, Resetting Lockout `500–800 ms`, Rebound `3.5–5 s`, Negative EV (`+10/-5`, `+10/-6`), lọc 1 ngón/vùng, bỏ drag-in, nuốt vùng chết, reset ở `pointercancel`.
+- [x] 5 khung layout hình học (`ArenaLayout.tsx`: `2P-A`, `3P-B`, `4P-B`, `4P-C`, `pass-and-play` có màn che `tap-to-reveal`) + sảnh `ArenaHub.tsx` tích hợp sân thử buzzer trực tiếp và nhắc 1 dòng (`Đặt phẳng máy · tắt chụp màn hình 3 ngón`).
+- [x] Hợp đồng plugin `ArenaGameDefinition` + `createArenaRegistry` trong `gameRegistry.ts` cho các nhánh game Bước 2 song song; nâng `CACHE_VERSION = 'mathreflex-v9a'`, bổ sung unit test TDD (`buzzerEngine.test.ts`, `arenaCore.test.ts`).

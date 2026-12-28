@@ -87,6 +87,7 @@ const MINI_GAME_SET: ReadonlySet<ModeId> = new Set<ModeId>([
 interface HomeScreenProps {
   state: PersistedState;
   onSelectMode: (mode: SessionModeId) => void;
+  onOpenArena?: () => void;
   onChangeDuration: (durationSec: number | null) => void;
   onChangeRange: (rangeId: LevelRange['id']) => void;
   onChangeInputMode: (inputMode: InputMode) => void;
@@ -101,6 +102,7 @@ interface HomeScreenProps {
 export function HomeScreen({
   state,
   onSelectMode,
+  onOpenArena,
   onChangeDuration,
   onChangeRange,
   onChangeInputMode,
@@ -599,6 +601,47 @@ export function HomeScreen({
           ?
         </button>
       </div>
+
+      {/* Local Party Arena Entry (kept separate from 19 solo modes) */}
+      {onOpenArena && (
+        <button
+          type="button"
+          onClick={onOpenArena}
+          className="mr-surface-raised-sm flex w-full items-center justify-between gap-3 rounded-[18px] !border-[#E69F00]/40 px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+          style={{
+            backgroundImage:
+              'linear-gradient(115deg, rgba(15, 22, 37, 0.94) 0%, rgba(230, 159, 0, 0.14) 100%)',
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-black text-[#000000]"
+              style={{
+                background: 'linear-gradient(135deg, #E69F00 0%, #D55E00 100%)',
+              }}
+            >
+              VS
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-sm font-black tracking-tight text-[#F8FAFC]">
+                  Đấu Trường 1 Máy
+                </p>
+                <span className="rounded-md bg-[#E69F00]/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-[#E69F00]">
+                  2–4P
+                </span>
+              </div>
+              <p className="truncate text-[10px] font-medium text-[#CBD5E1]">
+                Chơi chung offline · 2P-A · 3P-B · 4P · 2 Đội
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 text-sm font-black text-[#E69F00]" aria-hidden="true">
+            →
+          </span>
+        </button>
+      )}
 
       {/* Segmented Controls: Recessed tracks inside raised tray */}
       <section className="mr-surface-raised-sm space-y-2.5 rounded-[20px] p-3">

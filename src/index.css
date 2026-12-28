@@ -412,3 +412,23 @@
     transform: none !important;
   }
 }
+
+/* v9a Local Party Arena: crisp non-7-segment underlined 6/9 & dead-zone striping */
+.mr-digit-underlined {
+  display: inline-block;
+  font-family: var(--font-sans);
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+  text-decoration-thickness: 0.09em;
+}
+
+.mr-arena-deadzone {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
