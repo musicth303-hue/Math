@@ -9,9 +9,16 @@ import {
   MASTER_MUSIC_GAIN,
   MUSIC_SCENES,
   PHONE_MASTERING_CONFIG,
+  PHRASING_CONFIG,
+  SCENE_CHARACTERS,
   SCENE_CHORD_PROGRESSIONS,
   TIMBRE_CONFIG,
+  buildMotifPhrase,
   buildWarmHallImpulse,
+  computeHumanizedNote,
+  computeMacroPhase,
+  computePhraseArch,
+  getEvolvingBarChord,
   getSceneBarChord,
 } from '../codexMusic';
 import {
@@ -851,6 +858,200 @@ describe('codexMusic v10.2a — timbre, warmth & organic space', () => {
     expect(activeOscs.some((o) => o.detuneValues.some((d) => Math.abs(d) > 0))).toBe(true);
     expect(activeOscs.some((o) => o.type === 'triangle')).toBe(false);
 
+    const expRamps = mock.ramps.filter((r) => r.method === 'exponentialRampToValueAtTime');
+    for (const r of expRamps) {
+      expect(r.value).toBeGreaterThanOrEqual(EXP_RAMP_FLOOR);
+    }
+
+    engine.dispose();
+  });
+});
+
+describe('codexMusic v10.2b — phrasing, human feel & emotional character', () => {
+  it('defines distinct emotional character profiles for reading hall, axiom_shop, gacha, and synthesis (history)', () => {
+    expect(PHRASING_CONFIG.phraseBars).toBe(8);
+    expect(PHRASING_CONFIG.arcBars).toBe(16);
+    expect(PHRASING_CONFIG.maxMicroTimingSec).toBeGreaterThan(0.004);
+    expect(PHRASING_CONFIG.maxMicroTimingSec).toBeLessThanOrEqual(0.02);
+
+    for (const scene of MUSIC_SCENES) {
+      const ch = SCENE_CHARACTERS[scene];
+      expect(ch, `missing character for ${scene}`).toBeDefined();
+      expect(ch.breathRestRatio).toBeGreaterThan(0);
+      expect(ch.breathRestRatio).toBeLessThan(0.85);
+      expect(ch.filterArchMul[1]).toBeGreaterThan(ch.filterArchMul[0]);
+      expect(ch.velocityRange[1]).toBeGreaterThan(ch.velocityRange[0]);
+    }
+
+    expect(SCENE_CHARACTERS.history.family).toBe('synthesis');
+    expect(SCENE_CHARACTERS.history.compStyle).toBe('ceremonial');
+    expect(SCENE_CHARACTERS.axiom_shop.family).toBe('shop');
+    expect(SCENE_CHARACTERS.axiom_shop.compStyle).toBe('lounge');
+    expect(SCENE_CHARACTERS.gacha.family).toBe('gacha');
+    expect(SCENE_CHARACTERS.gacha.compStyle).toBe('anticipation');
+    expect(SCENE_CHARACTERS.arithmetic.family).toBe('reading');
+    expect(SCENE_CHARACTERS.geometry.family).toBe('reading');
+
+    // Synthesis (history) has more breathing room & darker velvet ceiling than gacha
+    expect(SCENE_CHARACTERS.history.breathRestRatio).toBeGreaterThan(SCENE_CHARACTERS.gacha.breathRestRatio);
+    expect(SCENE_CHARACTERS.history.filterArchMul[1]).toBeLessThan(SCENE_CHARACTERS.gacha.filterArchMul[1]);
+    // Axiom shop stays refined and inviting (not louder than gacha peak)
+    expect(SCENE_CHARACTERS.axiom_shop.velocityRange[1]).toBeLessThanOrEqual(SCENE_CHARACTERS.gacha.velocityRange[1]);
+  });
+
+  it('evolves harmony across a 16-bar arc instead of repeating the exact same 4 bars', () => {
+    for (const scene of MUSIC_SCENES) {
+      const bar0 = getEvolvingBarChord(scene, 0);
+      expect(bar0).toEqual(getSceneBarChord(scene, 0));
+
+      let variationDiffCount = 0;
+      for (let b = 0; b < 4; b++) {
+        const aBar = getEvolvingBarChord(scene, b);
+        const bSectionBar = getEvolvingBarChord(scene, b + 8);
+        const aPrimeBar = getEvolvingBarChord(scene, b + 4);
+        const sameAsA =
+          JSON.stringify(aBar) === JSON.stringify(bSectionBar) &&
+          JSON.stringify(aBar) === JSON.stringify(aPrimeBar);
+        if (!sameAsA) variationDiffCount += 1;
+      }
+      expect(variationDiffCount, `${scene} must evolve beyond a 4-bar loop`).toBeGreaterThanOrEqual(2);
+
+      // Next 16-bar cycle wraps cleanly
+      expect(getEvolvingBarChord(scene, 16)).toEqual(getEvolvingBarChord(scene, 0));
+    }
+  });
+
+  it('curves macro phase density and brightness smoothly without hard step jumps', () => {
+    const cycleSec = 60;
+    const beforeBoundary = computeMacroPhase(9.99, cycleSec);
+    const afterBoundary = computeMacroPhase(10.01, cycleSec);
+    expect(beforeBoundary.phase).toBe('intro');
+    expect(afterBoundary.phase).toBe('groove');
+    expect(Math.abs(afterBoundary.density - beforeBoundary.density)).toBeLessThan(0.05);
+    expect(Math.abs(afterBoundary.brightness - beforeBoundary.brightness)).toBeLessThan(0.05);
+
+    // Mini-climax peak in bloom is higher than quiet drift
+    const bloom = computeMacroPhase(25, cycleSec);
+    const drift = computeMacroPhase(45, cycleSec);
+    expect(bloom.density).toBeGreaterThan(drift.density);
+    expect(bloom.brightness).toBeGreaterThan(drift.brightness);
+  });
+
+  it('generates question-answer motif sentences with breathing rests and cross-cycle variation', () => {
+    const m0 = buildMotifPhrase('geometry', 'lydian', 0, 2026);
+    const m1 = buildMotifPhrase('geometry', 'lydian', 1, 2026);
+
+    expect(m0.bars).toBe(8);
+    expect(m0.events.length).toBeGreaterThanOrEqual(6);
+
+    const questionEvents = m0.events.filter((e) => e.role === 'question' || e.role === 'question_echo');
+    const answerEvents = m0.events.filter((e) => e.role === 'answer' || e.role === 'answer_cadence');
+    expect(questionEvents.length).toBeGreaterThan(0);
+    expect(answerEvents.length).toBeGreaterThan(0);
+
+    // Question & answer are not identical pitch copies
+    const qDegrees = m0.events.filter((e) => e.role === 'question').map((e) => e.degree);
+    const aDegrees = m0.events.filter((e) => e.role === 'answer').map((e) => e.degree);
+    expect(aDegrees).not.toEqual(qDegrees);
+
+    // Intentional breathing space at the cadence tail of bar 7
+    const bar7TailEvents = m0.events.filter((e) => e.bar === 7 && e.step >= 10);
+    expect(bar7TailEvents).toHaveLength(0);
+
+    // Cycle 1 varies from Cycle 0 (no robotic verbatim loop)
+    const sig0 = m0.events.map((e) => `${e.bar}:${e.step}:${e.degree}`).join('|');
+    const sig1 = m1.events.map((e) => `${e.bar}:${e.step}:${e.degree}`).join('|');
+    expect(sig1).not.toBe(sig0);
+
+    // Synthesis (history) stays noticeably sparser than gacha
+    const synthM = buildMotifPhrase('history', 'majPent', 0, 2026);
+    const gachaM = buildMotifPhrase('gacha', 'lydian', 0, 2026);
+    expect(synthM.events.length).toBeLessThan(gachaM.events.length);
+  });
+
+  it('applies bounded micro-timing, phrase arch dynamics, and expressive brightness variation', () => {
+    const peakArch = computePhraseArch(0.5);
+    const startArch = computePhraseArch(0.0);
+    const endArch = computePhraseArch(0.98);
+    expect(peakArch).toBeGreaterThan(startArch);
+    expect(peakArch).toBeGreaterThan(endArch);
+
+    const peakHuman = computeHumanizedNote({
+      scene: 'geometry',
+      role: 'pluck',
+      step: 0,
+      phrasePos: 0.48,
+      contourDir: 1,
+      randomSigned: 0.25,
+    });
+    const tailHuman = computeHumanizedNote({
+      scene: 'geometry',
+      role: 'pluck',
+      step: 14,
+      phrasePos: 0.96,
+      contourDir: -1,
+      randomSigned: 0.25,
+    });
+
+    expect(Math.abs(peakHuman.timeOffsetSec)).toBeLessThanOrEqual(PHRASING_CONFIG.maxMicroTimingSec);
+    expect(Math.abs(tailHuman.timeOffsetSec)).toBeLessThanOrEqual(PHRASING_CONFIG.maxMicroTimingSec);
+    expect(peakHuman.velocity).toBeGreaterThan(tailHuman.velocity);
+    expect(peakHuman.brightnessMul).toBeGreaterThan(tailHuman.brightnessMul);
+
+    // Rising peak leans slightly more forward than settling resolution
+    expect(peakHuman.timeOffsetSec).toBeLessThan(tailHuman.timeOffsetSec);
+  });
+
+  it('schedules rising anticipation on gacha open, soft bright bloom on mythic reveal, and safe smooth scene transitions', () => {
+    const mock = makeMockAudioContext('running');
+    const scheduled: Array<() => void> = [];
+    let fakeNow = 1000;
+
+    const engine = new CodexMusicEngine({
+      audioContext: mock.ctx,
+      ecoMode: false,
+      nowMsFn: () => fakeNow,
+      setTimeoutFn: (cb) => {
+        scheduled.push(cb);
+        return scheduled.length as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearTimeoutFn: () => {},
+    });
+
+    engine.setScene('axiom_shop');
+    engine.start();
+
+    // Advance enough ticks to traverse multiple bars and verify non-monotonous dynamic phrasing
+    for (let i = 0; i < 40; i++) {
+      fakeNow += 28;
+      mock.raw.currentTime += 0.12;
+      scheduled.shift()?.();
+    }
+
+    // Smooth cross-scene transition into synthesis (history) and gacha
+    const rampsBeforeSwitch = mock.ramps.length;
+    engine.setScene('history');
+    expect(mock.ramps.length).toBeGreaterThan(rampsBeforeSwitch);
+    expect(mock.oscillators.some((o) => o.type === 'triangle')).toBe(false);
+
+    // Gacha anticipation build adds soft ascending pulse notes
+    engine.setScene('gacha');
+    const oscBeforeOpen = mock.oscillators.length;
+    engine.onGachaOpen(1.2);
+    const oscAfterOpen = mock.oscillators.length;
+    expect(oscAfterOpen - oscBeforeOpen).toBeGreaterThanOrEqual(4);
+
+    // Mythic reveal blooms richer and brighter than common
+    const oscBeforeCommon = mock.oscillators.length;
+    engine.onRareCardFlip('common');
+    const commonDelta = mock.oscillators.length - oscBeforeCommon;
+
+    const oscBeforeMythic = mock.oscillators.length;
+    engine.onRareCardFlip('mythic');
+    const mythicDelta = mock.oscillators.length - oscBeforeMythic;
+    expect(mythicDelta).toBeGreaterThan(commonDelta * 2);
+
+    // All exponential ramps strictly respect safety floor
     const expRamps = mock.ramps.filter((r) => r.method === 'exponentialRampToValueAtTime');
     for (const r of expRamps) {
       expect(r.value).toBeGreaterThanOrEqual(EXP_RAMP_FLOOR);
