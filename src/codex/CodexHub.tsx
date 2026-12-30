@@ -270,6 +270,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
   const handleToggleMusic = () => {
     const action = resolveCodexMusicToggleAction(codexState.musicEnabled, audioState);
     if (action === 'turn_on' || action === 'resume') {
+      musicEnabledRef.current = true;
       codexSfx.setEnabled(true);
       codexSfx.setEcoMode(codexState.ecoMode);
       tryStartCodexAudioOnGesture({
@@ -288,6 +289,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
       }
       return;
     }
+    musicEnabledRef.current = false;
     codexSfx.setEnabled(false);
     musicRef.current?.stop();
     commitState((prev) => ({ ...prev, musicEnabled: false }));

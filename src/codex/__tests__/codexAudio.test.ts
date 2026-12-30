@@ -601,6 +601,8 @@ describe('CodexHub audio boot, suspended unlock & recovery', () => {
     expect(hubSrc).toContain("addEventListener('visibilitychange'");
     expect(hubSrc).toContain("addEventListener?.('statechange'");
     expect(hubSrc).toContain('data-audio-state={audioState}');
+    expect(hubSrc).toContain('musicEnabledRef.current = false;');
+    expect(hubSrc).toContain('musicEnabledRef.current = true;');
 
     const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd();
     const ambientSrc = readFileSync(resolve(cwd, 'src/utils/ambientAudio.ts'), 'utf8');
