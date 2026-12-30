@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { SynthesisSet } from './codexCatalog';
 import { CodexCardView } from './CodexCardView';
 import type { CodexMusicEngine } from './codexMusic';
+import { codexSfx } from './codexSfx';
 
 export const SYNTHESIS_TOTAL_MS = 2200;
 export const SYNTHESIS_SILENCE_MS = 160;
@@ -73,6 +74,8 @@ function detectReducedMotion(): boolean {
 export interface SynthesisRitualModalProps {
   set: SynthesisSet;
   codexMusic?: CodexMusicEngine | null;
+  sfxEnabled?: boolean;
+  ecoMode?: boolean;
   onComplete: (set: SynthesisSet) => void;
   onClose: () => void;
 }
@@ -80,9 +83,12 @@ export interface SynthesisRitualModalProps {
 export function SynthesisRitualModal({
   set,
   codexMusic,
+  sfxEnabled,
+  ecoMode = false,
   onComplete,
   onClose,
 }: SynthesisRitualModalProps) {
+  const effectiveSfx = sfxEnabled ?? Boolean(codexMusic);
   const uid = useId();
   const clipId = `mr-synth-clip-${uid.replace(/:/g, '')}`;
 
@@ -94,6 +100,18 @@ export function SynthesisRitualModal({
   const rafRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completedRef = useRef(false);
+  const playedStepsRef = useRef<Set<SynthesisStep>>(new Set());
+
+  const playStepSfx = useCallback(
+    (s: SynthesisStep) => {
+      if (!effectiveSfx || playedStepsRef.current.has(s)) return;
+      playedStepsRef.current.add(s);
+      codexSfx.setEnabled(true);
+      codexSfx.setEcoMode(ecoMode);
+      codexSfx.playSynthesisPhase(s);
+    },
+    [effectiveSfx, ecoMode]
+  );
 
   const cancelScheduled = useCallback(() => {
     if (rafRef.current !== null) {
@@ -112,10 +130,11 @@ export function SynthesisRitualModal({
     cancelScheduled();
     setStep('seal');
     setShowHero(true);
+    playStepSfx('seal');
     codexMusic?.onRareCardFlip(set.resultCard.rarity);
     safePulseVibrate(35);
     onComplete(set);
-  }, [cancelScheduled, codexMusic, onComplete, set]);
+  }, [cancelScheduled, codexMusic, onComplete, playStepSfx, set]);
 
   useEffect(() => {
     if (showHero) return;
@@ -133,6 +152,7 @@ export function SynthesisRitualModal({
     const startMs = performance.now();
     let prevStep: SynthesisStep = 'locate';
     setStep('locate');
+    playStepSfx('locate');
 
     const tick = (nowMs: number) => {
       const elapsed = nowMs - startMs;
@@ -140,6 +160,7 @@ export function SynthesisRitualModal({
       if (nextStep !== prevStep) {
         prevStep = nextStep;
         setStep(nextStep);
+        playStepSfx(nextStep);
         if (nextStep === 'seal') {
           safePulseVibrate(25);
         }
@@ -157,7 +178,7 @@ export function SynthesisRitualModal({
 
     rafRef.current = requestAnimationFrame(tick);
     return cancelScheduled;
-  }, [showHero, reducedMotion, codexMusic, cancelScheduled, finishRitual]);
+  }, [showHero, reducedMotion, codexMusic, cancelScheduled, finishRitual, playStepSfx]);
 
   useEffect(() => {
     return () => {
@@ -291,21 +312,42 @@ export function SynthesisRitualModal({
             formula={set.resultCard.formula}
             variant="hero"
             flipped={heroFlipped}
-            onToggleFlip={() => setHeroFlipped((v) => !v)}
+            onToggleFlip={() => {
+              setHeroFlipped((v) => !v);
+              if (effectiveSfx) {
+                codexSfx.setEnabled(true);
+                codexSfx.setEcoMode(ecoMode);
+                codexSfx.playUiTick('select');
+              }
+            }}
           />
           <div className="mr-codex-modal-actions">
             <button
               type="button"
               className="mr-codex-flip-btn"
               aria-pressed={heroFlipped}
-              onClick={() => setHeroFlipped((v) => !v)}
+              onClick={() => {
+                setHeroFlipped((v) => !v);
+                if (effectiveSfx) {
+                  codexSfx.setEnabled(true);
+                  codexSfx.setEcoMode(ecoMode);
+                  codexSfx.playUiTick('select');
+                }
+              }}
             >
               {heroFlipped ? 'Mặt trước' : 'Mặt sau'}
             </button>
             <button
               type="button"
               className="mr-codex-primary-btn"
-              onClick={onClose}
+              onClick={() => {
+                if (effectiveSfx) {
+                  codexSfx.setEnabled(true);
+                  codexSfx.setEcoMode(ecoMode);
+                  codexSfx.playUiTick('tab');
+                }
+                onClose();
+              }}
             >
               Lưu vào Codex
             </button>

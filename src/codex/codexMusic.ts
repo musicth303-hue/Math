@@ -25,6 +25,43 @@ export const VIRTUAL_BASS_IMAG: readonly number[] = [0, 0.60, 0.50, 0.35, 0.18] 
 /** Hợp âm neo trung tính Dsus2 (D3, E3, A3) khi đổi tab/lĩnh vực. */
 export const DSUS2_FREQS: readonly number[] = [146.83, 164.81, 220.0] as const;
 
+/**
+ * Chuỗi mastering dành riêng cho loa mono điện thoại:
+ * - HPF 140 Hz cắt sub-bass gây rè/tốn headroom
+ * - Warmth +2.5 dB @380 Hz bù độ dày cho thân Rhodes/pad
+ * - Presence +2.2 dB @1350 Hz giúp giai điệu/pluck nổi rõ
+ * - Anti-buzz -3.5 dB @3100 Hz khử chói kim loại trên loa nhỏ
+ * - Makeup gain + DynamicsCompressor limiter chống clip/vỡ tiếng
+ */
+export const PHONE_MASTERING_CONFIG = {
+  highpassHz: 140,
+  highpassQ: 0.7,
+  warmthHz: 380,
+  warmthGainDb: 2.5,
+  warmthQ: 0.9,
+  presenceHz: 1350,
+  presenceGainDb: 2.2,
+  presenceQ: 1.0,
+  antiBuzzHz: 3100,
+  antiBuzzGainDb: -3.5,
+  antiBuzzQ: 1.4,
+  makeupGain: 2.6,
+  compressorThresholdDb: -9,
+  compressorKneeDb: 12,
+  compressorRatio: 5,
+  compressorAttackSec: 0.006,
+  compressorReleaseSec: 0.15,
+  delayFeedback: 0.24,
+  delayLowpassHz: 1750,
+  delayWetGain: 0.24,
+} as const;
+
+export interface BarChordSpec {
+  bassHz: number;
+  chordHz: readonly number[];
+  padHz: readonly number[];
+}
+
 export const MACRO_PHASES = [
   'intro',
   'groove',
@@ -259,29 +296,99 @@ const SCENE_BASE_SPECS: Readonly<
   },
   axiom_shop: {
     mode: 'majPent',
-    bpms: [84, 92, 98],
+    bpms: [86, 94, 100],
     cycleSecs: [50, 62, 74],
     swing: 0.58,
-    baseCutoffHz: 2050,
-    kickPulses: [4, 4, 5],
+    baseCutoffHz: 2350,
+    kickPulses: [4, 5, 5],
     rimPulses: [2, 3, 4],
-    hatPulses: [6, 7, 8],
-    pluckPulses: [4, 5, 6],
-    melodyDensity: 0.60,
+    hatPulses: [6, 8, 8],
+    pluckPulses: [5, 6, 7],
+    melodyDensity: 0.72,
   },
   gacha: {
     mode: 'lydian',
     bpms: [96, 102, 108],
     cycleSecs: [45, 54, 66],
     swing: 0.62,
-    baseCutoffHz: 2300,
+    baseCutoffHz: 2650,
     kickPulses: [4, 5, 6],
     rimPulses: [3, 4, 4],
-    hatPulses: [7, 8, 10],
-    pluckPulses: [5, 6, 8],
-    melodyDensity: 0.72,
+    hatPulses: [8, 8, 10],
+    pluckPulses: [6, 7, 8],
+    melodyDensity: 0.80,
   },
 };
+
+/**
+ * Chuỗi hợp âm 4 ô nhịp giàu màu sắc cho cả 9 phân khu, neo quanh tâm giọng D.
+ * Đặc biệt axiom_shop (lounge ấm sang trọng) và gacha (lydian lấp lánh cuốn hút).
+ */
+export const SCENE_CHORD_PROGRESSIONS: Readonly<
+  Record<MusicSceneId, readonly [BarChordSpec, BarChordSpec, BarChordSpec, BarChordSpec]>
+> = {
+  arithmetic: [
+    { bassHz: 73.42, chordHz: [146.83, 185.0, 220.0, 293.66], padHz: [220.0, 293.66, 369.99] }, // Dadd9
+    { bassHz: 98.0, chordHz: [196.0, 246.94, 293.66, 329.63], padHz: [246.94, 293.66, 392.0] }, // G6
+    { bassHz: 110.0, chordHz: [164.81, 220.0, 277.18, 329.63], padHz: [220.0, 277.18, 329.63] }, // A
+    { bassHz: 65.41, chordHz: [196.0, 246.94, 261.63, 329.63], padHz: [196.0, 261.63, 329.63] }, // Cmaj7
+  ],
+  algebra: [
+    { bassHz: 73.42, chordHz: [174.61, 220.0, 261.63, 329.63], padHz: [220.0, 261.63, 349.23] }, // Dm9
+    { bassHz: 98.0, chordHz: [196.0, 246.94, 293.66, 349.23], padHz: [196.0, 246.94, 349.23] }, // G7
+    { bassHz: 87.31, chordHz: [174.61, 220.0, 261.63, 329.63], padHz: [220.0, 261.63, 329.63] }, // Fmaj7
+    { bassHz: 110.0, chordHz: [164.81, 220.0, 261.63, 329.63], padHz: [164.81, 220.0, 329.63] }, // Am7
+  ],
+  geometry: [
+    { bassHz: 73.42, chordHz: [185.0, 220.0, 277.18, 369.99], padHz: [220.0, 277.18, 369.99] }, // Dmaj7
+    { bassHz: 82.41, chordHz: [164.81, 207.65, 246.94, 329.63], padHz: [207.65, 246.94, 329.63] }, // E/D
+    { bassHz: 98.0, chordHz: [185.0, 246.94, 293.66, 369.99], padHz: [246.94, 293.66, 369.99] }, // Gmaj7
+    { bassHz: 110.0, chordHz: [164.81, 220.0, 246.94, 329.63], padHz: [164.81, 246.94, 329.63] }, // Asus2
+  ],
+  number_theory: [
+    { bassHz: 73.42, chordHz: [146.83, 174.61, 220.0, 261.63], padHz: [174.61, 220.0, 293.66] }, // Dm7
+    { bassHz: 116.54, chordHz: [174.61, 220.0, 233.08, 293.66], padHz: [220.0, 233.08, 349.23] }, // Bbmaj7
+    { bassHz: 98.0, chordHz: [174.61, 196.0, 233.08, 293.66], padHz: [196.0, 233.08, 293.66] }, // Gm7
+    { bassHz: 110.0, chordHz: [164.81, 220.0, 261.63, 293.66], padHz: [164.81, 220.0, 293.66] }, // Am11
+  ],
+  combinatorics: [
+    { bassHz: 73.42, chordHz: [174.61, 220.0, 261.63, 329.63], padHz: [220.0, 261.63, 349.23] }, // Dm9
+    { bassHz: 65.41, chordHz: [196.0, 261.63, 293.66, 329.63], padHz: [196.0, 261.63, 329.63] }, // Cadd9
+    { bassHz: 87.31, chordHz: [174.61, 220.0, 261.63, 329.63], padHz: [220.0, 261.63, 329.63] }, // Fmaj7
+    { bassHz: 98.0, chordHz: [196.0, 220.0, 261.63, 293.66], padHz: [196.0, 261.63, 293.66] }, // Gsus4
+  ],
+  analysis: [
+    { bassHz: 73.42, chordHz: [146.83, 164.81, 220.0, 261.63], padHz: [174.61, 220.0, 329.63] }, // Dm9
+    { bassHz: 110.0, chordHz: [164.81, 196.0, 246.94, 293.66], padHz: [196.0, 246.94, 329.63] }, // Am9
+    { bassHz: 98.0, chordHz: [174.61, 196.0, 246.94, 293.66], padHz: [196.0, 246.94, 349.23] }, // G7
+    { bassHz: 87.31, chordHz: [174.61, 220.0, 246.94, 329.63], padHz: [220.0, 246.94, 329.63] }, // Fmaj7#11
+  ],
+  history: [
+    { bassHz: 73.42, chordHz: [146.83, 185.0, 220.0, 329.63], padHz: [220.0, 293.66, 369.99] }, // Dadd9
+    { bassHz: 123.47, chordHz: [146.83, 185.0, 220.0, 293.66], padHz: [185.0, 220.0, 293.66] }, // Bm7
+    { bassHz: 98.0, chordHz: [185.0, 196.0, 246.94, 293.66], padHz: [196.0, 246.94, 369.99] }, // Gmaj7
+    { bassHz: 110.0, chordHz: [164.81, 220.0, 246.94, 277.18], padHz: [220.0, 246.94, 329.63] }, // Aadd9
+  ],
+  axiom_shop: [
+    { bassHz: 73.42, chordHz: [185.0, 220.0, 277.18, 329.63], padHz: [220.0, 277.18, 369.99] }, // Dmaj9
+    { bassHz: 98.0, chordHz: [185.0, 196.0, 246.94, 293.66], padHz: [196.0, 246.94, 369.99] }, // Gmaj7
+    { bassHz: 123.47, chordHz: [146.83, 185.0, 220.0, 293.66], padHz: [220.0, 246.94, 369.99] }, // Bm7
+    { bassHz: 110.0, chordHz: [164.81, 185.0, 246.94, 277.18], padHz: [185.0, 246.94, 329.63] }, // A6add9
+  ],
+  gacha: [
+    { bassHz: 73.42, chordHz: [185.0, 220.0, 277.18, 369.99], padHz: [220.0, 277.18, 369.99] }, // Dmaj7
+    { bassHz: 82.41, chordHz: [164.81, 207.65, 246.94, 369.99], padHz: [207.65, 246.94, 369.99] }, // Eadd9/D
+    { bassHz: 92.5, chordHz: [185.0, 220.0, 246.94, 329.63], padHz: [220.0, 277.18, 329.63] }, // F#m9
+    { bassHz: 98.0, chordHz: [185.0, 246.94, 277.18, 369.99], padHz: [246.94, 277.18, 369.99] }, // Gmaj7#11
+  ],
+};
+
+/** Lấy hợp âm 4 ô nhịp theo phân khu hiện tại. */
+export function getSceneBarChord(scene: MusicSceneId, barIndex: number): BarChordSpec {
+  const prog = SCENE_CHORD_PROGRESSIONS[scene];
+  const idx = ((Math.floor(barIndex) % prog.length) + prog.length) % prog.length;
+  return prog[idx];
+}
 
 const BAR_CHOICES: readonly (16 | 24 | 32)[] = [16, 24, 32];
 
@@ -372,8 +479,8 @@ export function computeSwingOffsetSec(
   return (clamped - 0.5) * 2 * stepDuration16th;
 }
 
-const PHASE_DENSITY: readonly number[] = [0.42, 0.78, 1.0, 0.65, 0.35, 0.55];
-const PHASE_BRIGHTNESS: readonly number[] = [0.72, 0.94, 1.15, 0.85, 0.62, 0.80];
+const PHASE_DENSITY: readonly number[] = [0.66, 0.86, 1.0, 0.76, 0.56, 0.72];
+const PHASE_BRIGHTNESS: readonly number[] = [0.85, 1.0, 1.15, 0.92, 0.75, 0.90];
 
 export function computeMacroPhase(elapsedSec: number, cycleSec: number): MacroPhaseState {
   const safeCycle = Math.max(45, Math.min(90, cycleSec));
@@ -443,52 +550,57 @@ function buildPreSynthBuffers(
   const sr = ctx.sampleRate;
   const rng = localNoiseRng(7342);
 
-  // Kick lo-fi mono
-  const kickLen = Math.floor(sr * 0.22);
+  // Kick lo-fi mono có thân mid-bass (140–220 Hz) nghe rõ trên loa điện thoại
+  const kickLen = Math.floor(sr * 0.24);
   const kick = ctx.createBuffer(1, kickLen, sr);
   const kickData = kick.getChannelData(0);
   let kickPhase = 0;
   for (let i = 0; i < kickLen; i++) {
     const t = i / sr;
-    const freq = 115 * Math.exp(-t * 24) + 46;
+    const freq = 165 * Math.exp(-t * 26) + 58;
     kickPhase += (2 * Math.PI * freq) / sr;
-    const env = Math.exp(-t * 14);
-    kickData[i] = Math.sin(kickPhase) * env * 0.85;
+    const body = Math.sin(kickPhase) * Math.exp(-t * 13);
+    const punch = Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 42) * 0.32;
+    const click = Math.sin(2 * Math.PI * 780 * t) * Math.exp(-t * 140) * 0.14;
+    kickData[i] = Math.tanh((body + punch + click) * 1.15) * 0.92;
   }
 
-  // Rim / brush mono
-  const rimLen = Math.floor(sr * 0.08);
+  // Rim / woodblock ấm mono (2 hài gỗ rõ nhịp)
+  const rimLen = Math.floor(sr * 0.09);
   const rim = ctx.createBuffer(1, rimLen, sr);
   const rimData = rim.getChannelData(0);
   for (let i = 0; i < rimLen; i++) {
     const t = i / sr;
-    const tone = Math.sin(2 * Math.PI * 620 * t) * Math.exp(-t * 58);
-    const click = (rng() * 2 - 1) * Math.exp(-t * 85) * 0.35;
-    rimData[i] = (tone + click) * 0.55;
+    const tone1 = Math.sin(2 * Math.PI * 580 * t) * Math.exp(-t * 48);
+    const tone2 = Math.sin(2 * Math.PI * 1160 * t) * Math.exp(-t * 72) * 0.42;
+    const click = (rng() * 2 - 1) * Math.exp(-t * 95) * 0.26;
+    rimData[i] = (tone1 + tone2 + click) * 0.65;
   }
 
-  // Closed hi-hat mềm mono
-  const hatLen = Math.floor(sr * 0.06);
+  // Shaker / closed hi-hat mượt mono (không chói xì)
+  const hatLen = Math.floor(sr * 0.055);
   const hat = ctx.createBuffer(1, hatLen, sr);
   const hatData = hat.getChannelData(0);
   let prev = 0;
+  let lp = 0;
   for (let i = 0; i < hatLen; i++) {
     const t = i / sr;
     const white = rng() * 2 - 1;
-    const hp = white - prev * 0.75;
+    const hp = white - prev * 0.72;
     prev = white;
-    hatData[i] = hp * Math.exp(-t * 68) * 0.28;
+    lp = lp * 0.38 + hp * 0.62;
+    hatData[i] = lp * Math.exp(-t * 58) * 0.36;
   }
 
-  // Vinyl lo-fi tiền tổng hợp (bỏ hẳn khi ở chế độ ECO)
+  // Vinyl lo-fi tiền tổng hợp cực nhẹ (bỏ hẳn khi ở chế độ ECO)
   let vinyl: AudioBuffer | null = null;
   if (!ecoMode) {
     const vinylLen = Math.floor(sr * 2.5);
     vinyl = ctx.createBuffer(1, vinylLen, sr);
     const vData = vinyl.getChannelData(0);
     for (let i = 0; i < vinylLen; i++) {
-      const dust = (rng() * 2 - 1) * 0.008;
-      const crackle = rng() > 0.9992 ? (rng() * 2 - 1) * 0.14 : 0;
+      const dust = (rng() * 2 - 1) * 0.004;
+      const crackle = rng() > 0.9994 ? (rng() * 2 - 1) * 0.09 : 0;
       vData[i] = dust + crackle;
     }
   }
@@ -534,6 +646,17 @@ export class CodexMusicEngine {
   private readonly musicBus: GainNode;
   private readonly filter: BiquadFilterNode;
   private readonly saturator: WaveShaperNode;
+  private readonly highpass: BiquadFilterNode;
+  private readonly warmthEq: BiquadFilterNode;
+  private readonly presenceEq: BiquadFilterNode;
+  private readonly antiBuzzEq: BiquadFilterNode;
+  private readonly makeupGain: GainNode;
+  private readonly limiter: DynamicsCompressorNode;
+  private readonly delaySend: GainNode | null;
+  private readonly delayNode: DelayNode | null;
+  private readonly delayFilter: BiquadFilterNode | null;
+  private readonly delayFeedback: GainNode | null;
+  private readonly delayWet: GainNode | null;
   private readonly bassWave: PeriodicWave;
   private readonly driftLfo: OscillatorNode;
   private readonly driftGain: GainNode;
@@ -588,9 +711,82 @@ export class CodexMusicEngine {
     this.saturator.curve = buildSaturatorCurve(SATURATOR_DRIVE);
     this.saturator.oversample = 'none';
 
+    // Chuỗi mastering an toàn loa mono điện thoại sau khâu tanh
+    this.highpass = this.ctx.createBiquadFilter();
+    this.highpass.type = 'highpass';
+    this.highpass.frequency.value = PHONE_MASTERING_CONFIG.highpassHz;
+    this.highpass.Q.value = PHONE_MASTERING_CONFIG.highpassQ;
+
+    this.warmthEq = this.ctx.createBiquadFilter();
+    this.warmthEq.type = 'peaking';
+    this.warmthEq.frequency.value = PHONE_MASTERING_CONFIG.warmthHz;
+    this.warmthEq.gain.value = PHONE_MASTERING_CONFIG.warmthGainDb;
+    this.warmthEq.Q.value = PHONE_MASTERING_CONFIG.warmthQ;
+
+    this.presenceEq = this.ctx.createBiquadFilter();
+    this.presenceEq.type = 'peaking';
+    this.presenceEq.frequency.value = PHONE_MASTERING_CONFIG.presenceHz;
+    this.presenceEq.gain.value = PHONE_MASTERING_CONFIG.presenceGainDb;
+    this.presenceEq.Q.value = PHONE_MASTERING_CONFIG.presenceQ;
+
+    this.antiBuzzEq = this.ctx.createBiquadFilter();
+    this.antiBuzzEq.type = 'peaking';
+    this.antiBuzzEq.frequency.value = PHONE_MASTERING_CONFIG.antiBuzzHz;
+    this.antiBuzzEq.gain.value = PHONE_MASTERING_CONFIG.antiBuzzGainDb;
+    this.antiBuzzEq.Q.value = PHONE_MASTERING_CONFIG.antiBuzzQ;
+
+    this.makeupGain = this.ctx.createGain();
+    this.makeupGain.gain.value = PHONE_MASTERING_CONFIG.makeupGain;
+
+    this.limiter = this.ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = PHONE_MASTERING_CONFIG.compressorThresholdDb;
+    this.limiter.knee.value = PHONE_MASTERING_CONFIG.compressorKneeDb;
+    this.limiter.ratio.value = PHONE_MASTERING_CONFIG.compressorRatio;
+    this.limiter.attack.value = PHONE_MASTERING_CONFIG.compressorAttackSec;
+    this.limiter.release.value = PHONE_MASTERING_CONFIG.compressorReleaseSec;
+
     this.musicBus.connect(this.filter);
     this.filter.connect(this.saturator);
-    this.saturator.connect(this.destination);
+    this.saturator.connect(this.highpass);
+    this.highpass.connect(this.warmthEq);
+    this.warmthEq.connect(this.presenceEq);
+    this.presenceEq.connect(this.antiBuzzEq);
+    this.antiBuzzEq.connect(this.makeupGain);
+    this.makeupGain.connect(this.limiter);
+    this.limiter.connect(this.destination);
+
+    // Filtered dotted-8th delay send tạo chiều sâu (tắt hẳn ở ECO)
+    if (!this.ecoMode && typeof this.ctx.createDelay === 'function') {
+      this.delaySend = this.ctx.createGain();
+      this.delaySend.gain.value = 1;
+
+      this.delayNode = this.ctx.createDelay(0.8);
+      this.delayNode.delayTime.value = 0.42;
+
+      this.delayFilter = this.ctx.createBiquadFilter();
+      this.delayFilter.type = 'lowpass';
+      this.delayFilter.frequency.value = PHONE_MASTERING_CONFIG.delayLowpassHz;
+      this.delayFilter.Q.value = 0.7;
+
+      this.delayFeedback = this.ctx.createGain();
+      this.delayFeedback.gain.value = PHONE_MASTERING_CONFIG.delayFeedback;
+
+      this.delayWet = this.ctx.createGain();
+      this.delayWet.gain.value = PHONE_MASTERING_CONFIG.delayWetGain;
+
+      this.delaySend.connect(this.delayNode);
+      this.delayNode.connect(this.delayFilter);
+      this.delayFilter.connect(this.delayFeedback);
+      this.delayFeedback.connect(this.delayNode);
+      this.delayFilter.connect(this.delayWet);
+      this.delayWet.connect(this.musicBus);
+    } else {
+      this.delaySend = null;
+      this.delayNode = null;
+      this.delayFilter = null;
+      this.delayFeedback = null;
+      this.delayWet = null;
+    }
 
     // Virtual Bass PeriodicWave pha sin chuẩn hóa
     const real = new Float32Array(VIRTUAL_BASS_IMAG.length);
@@ -665,6 +861,20 @@ export class CodexMusicEngine {
 
     this.currentVariant = chosen;
     this.rebuildPatterns();
+
+    const now = this.ctx.currentTime;
+    holdParamSafe(this.filter.frequency, now);
+    const targetHz = this.readingIdle
+      ? Math.max(1050, chosen.baseCutoffHz * 0.65)
+      : chosen.baseCutoffHz;
+    this.filter.frequency.setValueAtTime(safeExpTarget(this.filter.frequency.value), now);
+    this.filter.frequency.exponentialRampToValueAtTime(safeExpTarget(targetHz), now + 0.32);
+
+    if (this.delayNode) {
+      const dottedEighthSec = Math.max(0.18, Math.min(0.65, (60 / chosen.bpm) * 0.75));
+      this.delayNode.delayTime.setValueAtTime(dottedEighthSec, now);
+    }
+
     this.playNeutralDsus2Anchor();
   }
 
@@ -696,7 +906,7 @@ export class CodexMusicEngine {
     const now = this.ctx.currentTime;
     holdParamSafe(this.filter.frequency, now);
     const targetHz = isIdle
-      ? Math.max(760, this.currentVariant.baseCutoffHz * 0.52)
+      ? Math.max(1050, this.currentVariant.baseCutoffHz * 0.65)
       : this.currentVariant.baseCutoffHz;
     this.filter.frequency.exponentialRampToValueAtTime(safeExpTarget(targetHz), now + 0.45);
   }
@@ -747,10 +957,10 @@ export class CodexMusicEngine {
           : rarity === 'rare'
             ? [293.66, 440.0]
             : [293.66];
-    const peakGain = rarity === 'mythic' ? 0.24 : rarity === 'epic' ? 0.19 : 0.14;
+    const peakGain = rarity === 'mythic' ? 0.30 : rarity === 'epic' ? 0.24 : 0.18;
 
     notes.forEach((freq, idx) => {
-      this.playGlassPluck(freq, now + idx * 0.055, peakGain, rarity === 'mythic' ? 0.9 : 0.55);
+      this.playGlassPluck(freq, now + idx * 0.055, peakGain, rarity === 'mythic' ? 0.95 : 0.6);
     });
   }
 
@@ -777,10 +987,31 @@ export class CodexMusicEngine {
     }
     try {
       this.musicBus.disconnect();
-      this.filter.disconnect();
-      this.saturator.disconnect();
     } catch {
       // Bỏ qua lỗi disconnect trên node đã gỡ
+    }
+    const nodes: Array<AudioNode | null> = [
+      this.delaySend,
+      this.delayNode,
+      this.delayFilter,
+      this.delayFeedback,
+      this.delayWet,
+      this.filter,
+      this.saturator,
+      this.highpass,
+      this.warmthEq,
+      this.presenceEq,
+      this.antiBuzzEq,
+      this.makeupGain,
+      this.limiter,
+    ];
+    for (const node of nodes) {
+      if (!node) continue;
+      try {
+        node.disconnect();
+      } catch {
+        // Bỏ qua lỗi disconnect trên node đã gỡ
+      }
     }
   }
 
@@ -876,7 +1107,8 @@ export class CodexMusicEngine {
         this.stepIndex,
         this.currentVariant.swing
       );
-      this.scheduleStep(this.stepIndex % 16, this.nextStepTime + swingOffset);
+      const barIndex = Math.floor(this.stepIndex / 16);
+      this.scheduleStep(this.stepIndex % 16, barIndex, this.nextStepTime + swingOffset);
       this.nextStepTime += stepDur16th;
       this.stepIndex += 1;
     }
@@ -884,35 +1116,74 @@ export class CodexMusicEngine {
     this.scheduleNextTick();
   }
 
-  private scheduleStep(step: number, when: number): void {
+  private scheduleStep(step: number, barIndex: number, when: number): void {
     const macro = computeMacroPhase(
       Math.max(0, when - this.startElapsedSec),
       this.currentVariant.cycleSec
     );
-    const idleScale = this.readingIdle ? 0.55 : 1.0;
+    const idleScale = this.readingIdle ? 0.72 : 1.0;
+    const barDurSec = (60 / this.currentVariant.bpm) * 4;
+    const chord = getSceneBarChord(this.currentVariant.scene, barIndex);
+    const isRichGroove =
+      this.currentVariant.scene === 'axiom_shop' ||
+      this.currentVariant.scene === 'gacha' ||
+      this.currentVariant.scene === 'arithmetic' ||
+      this.currentVariant.scene === 'combinatorics';
 
     if (this.kickPattern[step] && macro.density > 0.35) {
-      this.playBuffer(this.buffers.kick, when, 0.55 * idleScale);
+      this.playBuffer(this.buffers.kick, when, 0.78 * idleScale);
     }
-    if (this.rimPattern[step] && macro.density > 0.5) {
-      this.playBuffer(this.buffers.rim, when, 0.32 * idleScale);
+    if (this.rimPattern[step] && macro.density > 0.48) {
+      this.playBuffer(this.buffers.rim, when, 0.48 * idleScale);
     }
-    if (this.hatPattern[step] && !this.readingIdle) {
-      this.playBuffer(this.buffers.hat, when, 0.22 * macro.density);
+    if (this.hatPattern[step] && (!this.readingIdle || step % 4 === 2)) {
+      const accent = step % 4 === 2 ? 1.0 : 0.65;
+      this.playBuffer(this.buffers.hat, when, 0.34 * macro.density * accent * idleScale);
     }
 
     if (step === 0) {
-      this.playVirtualBass(ROOT_FREQ_D2, when, 0.42 * idleScale, 0.9);
-      this.playFmRhodesChord(DSUS2_FREQS, when, 0.16 * macro.brightness * idleScale, 1.4);
+      this.playVirtualBass(chord.bassHz, when, 0.68 * idleScale, barDurSec * 0.46);
+      this.playWarmPadChord(
+        chord.padHz,
+        when,
+        0.26 * macro.brightness * idleScale,
+        barDurSec * 0.98
+      );
+      this.playFmRhodesChord(
+        chord.chordHz,
+        when,
+        0.34 * macro.brightness * idleScale,
+        barDurSec * 0.62
+      );
+    } else if (isRichGroove && step === 6 && macro.phase !== 'drift') {
+      this.playFmRhodesChord(
+        chord.chordHz.slice(1),
+        when,
+        0.22 * macro.brightness * idleScale,
+        barDurSec * 0.28
+      );
     } else if (step === 8 && macro.phase !== 'drift') {
-      const degreeFreq = modeDegreeToFreq(this.currentVariant.mode, this.markovState, 0);
-      this.playVirtualBass(degreeFreq, when, 0.32 * idleScale, 0.65);
+      const midBass =
+        this.currentVariant.scene === 'axiom_shop' || this.currentVariant.scene === 'gacha'
+          ? chord.bassHz * 1.5
+          : modeDegreeToFreq(this.currentVariant.mode, this.markovState, 0);
+      this.playVirtualBass(midBass, when, 0.52 * idleScale, barDurSec * 0.32);
+    } else if (isRichGroove && step === 10) {
+      this.playFmRhodesChord(
+        chord.chordHz,
+        when,
+        0.24 * macro.brightness * idleScale,
+        barDurSec * 0.36
+      );
+    } else if (step === 14 && (this.currentVariant.scene === 'gacha' || this.currentVariant.scene === 'axiom_shop')) {
+      this.playVirtualBass(chord.bassHz * 2, when, 0.34 * idleScale, barDurSec * 0.14);
     }
 
     if (this.pluckPattern[step] && this.rng() < this.currentVariant.melodyDensity * macro.density) {
       this.markovState = nextMarkovState(this.currentVariant.mode, this.markovState, this.rng);
-      const freq = modeDegreeToFreq(this.currentVariant.mode, this.markovState, 2);
-      this.playGlassPluck(freq, when, 0.18 * idleScale, 0.42);
+      const octave = step % 4 === 0 && macro.phase === 'bloom' ? 3 : 2;
+      const freq = modeDegreeToFreq(this.currentVariant.mode, this.markovState, octave);
+      this.playGlassPluck(freq, when, 0.32 * idleScale, 0.48);
     }
   }
 
@@ -926,6 +1197,7 @@ export class CodexMusicEngine {
     src.start(when);
   }
 
+  /** Virtual Bass kèm tầng hài quãng 8 trên giúp bass rõ tiếng trên loa điện thoại (>140 Hz). */
   private playVirtualBass(freq: number, when: number, gainValue: number, dur: number): void {
     const osc = this.ctx.createOscillator();
     osc.setPeriodicWave(this.bassWave);
@@ -933,13 +1205,59 @@ export class CodexMusicEngine {
 
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
-    g.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue), when + 0.025);
+    g.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue), when + 0.02);
     g.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
 
     osc.connect(g);
     g.connect(this.musicBus);
     osc.start(when);
     osc.stop(when + dur + 0.04);
+
+    if (freq < 140) {
+      const upper = this.ctx.createOscillator();
+      upper.type = 'triangle';
+      upper.frequency.setValueAtTime(freq * 2, when);
+      const ug = this.ctx.createGain();
+      ug.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
+      ug.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue * 0.42), when + 0.025);
+      ug.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.85);
+      upper.connect(ug);
+      ug.connect(this.musicBus);
+      upper.start(when);
+      upper.stop(when + dur + 0.04);
+    }
+  }
+
+  /** Lớp pad nền ấm liền mạch cả ô nhịp (bỏ 1 voice ở chế độ ECO). */
+  private playWarmPadChord(
+    freqs: readonly number[],
+    when: number,
+    gainValue: number,
+    dur: number
+  ): void {
+    const activeFreqs = this.ecoMode ? freqs.slice(0, 2) : freqs;
+    const perNote = gainValue / Math.max(1, activeFreqs.length);
+    const attack = Math.min(0.22, dur * 0.2);
+
+    for (let i = 0; i < activeFreqs.length; i++) {
+      const osc = this.ctx.createOscillator();
+      osc.type = i === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(activeFreqs[i], when);
+
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
+      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote), when + attack);
+      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote * 0.72), when + dur * 0.7);
+      env.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
+
+      osc.connect(env);
+      env.connect(this.musicBus);
+      if (this.delaySend && i === activeFreqs.length - 1) {
+        env.connect(this.delaySend);
+      }
+      osc.start(when);
+      osc.stop(when + dur + 0.05);
+    }
   }
 
   /**
@@ -961,8 +1279,8 @@ export class CodexMusicEngine {
       mod1.type = 'sine';
       mod1.frequency.setValueAtTime(freq * 2, when);
       const mod1Gain = this.ctx.createGain();
-      mod1Gain.gain.setValueAtTime(freq * 0.5, when);
-      mod1Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.5);
+      mod1Gain.gain.setValueAtTime(freq * 0.65, when);
+      mod1Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.48);
       mod1.connect(mod1Gain);
       mod1Gain.connect(carrier.frequency);
 
@@ -972,19 +1290,22 @@ export class CodexMusicEngine {
         mod2.type = 'sine';
         mod2.frequency.setValueAtTime(freq * 3, when);
         const mod2Gain = this.ctx.createGain();
-        mod2Gain.gain.setValueAtTime(freq * 0.18, when);
-        mod2Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.28);
+        mod2Gain.gain.setValueAtTime(freq * 0.22, when);
+        mod2Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.26);
         mod2.connect(mod2Gain);
         mod2Gain.connect(mod1.frequency);
       }
 
       const env = this.ctx.createGain();
       env.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
-      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote), when + 0.03);
+      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote), when + 0.022);
       env.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
 
       carrier.connect(env);
       env.connect(this.musicBus);
+      if (this.delaySend) {
+        env.connect(this.delaySend);
+      }
 
       carrier.start(when);
       mod1.start(when);
@@ -997,7 +1318,7 @@ export class CodexMusicEngine {
     }
   }
 
-  /** Glass pluck 2 toán tử (carrier + 1 modulator). */
+  /** Glass pluck 2 toán tử (carrier + 1 modulator) có send delay ở chế độ thường. */
   private playGlassPluck(freq: number, when: number, gainValue: number, dur: number): void {
     const carrier = this.ctx.createOscillator();
     carrier.type = 'sine';
@@ -1007,18 +1328,21 @@ export class CodexMusicEngine {
     mod.type = 'sine';
     mod.frequency.setValueAtTime(freq * 2.5, when);
     const modGain = this.ctx.createGain();
-    modGain.gain.setValueAtTime(freq * 0.4, when);
-    modGain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.35);
+    modGain.gain.setValueAtTime(freq * 0.55, when);
+    modGain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.32);
     mod.connect(modGain);
     modGain.connect(carrier.frequency);
 
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
-    env.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue), when + 0.01);
+    env.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue), when + 0.008);
     env.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
 
     carrier.connect(env);
     env.connect(this.musicBus);
+    if (this.delaySend) {
+      env.connect(this.delaySend);
+    }
 
     carrier.start(when);
     mod.start(when);
@@ -1030,6 +1354,6 @@ export class CodexMusicEngine {
   private playNeutralDsus2Anchor(): void {
     if (this.disposed) return;
     const now = this.ctx.currentTime;
-    this.playFmRhodesChord(DSUS2_FREQS, now + 0.01, 0.14, 0.9);
+    this.playFmRhodesChord(DSUS2_FREQS, now + 0.01, 0.24, 0.95);
   }
 }

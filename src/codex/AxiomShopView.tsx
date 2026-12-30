@@ -5,6 +5,7 @@ import {
   type CodexCatalogCard,
 } from './codexCatalog';
 import { RARITY_GLYPHS, RARITY_LABELS } from './CodexCardView';
+import { codexSfx } from './codexSfx';
 import { getPityRates } from './economyEngine';
 import {
   BASE_PACK_RATES,
@@ -37,6 +38,8 @@ export interface AxiomShopViewProps {
   onRerollQuest: (period: QuestPeriod, questId: string) => void;
   onBuyStreakFreeze: () => void;
   notice?: string | null;
+  sfxEnabled?: boolean;
+  ecoMode?: boolean;
 }
 
 export function AxiomShopView({
@@ -48,6 +51,8 @@ export function AxiomShopView({
   onRerollQuest,
   onBuyStreakFreeze,
   notice,
+  sfxEnabled = true,
+  ecoMode = false,
 }: AxiomShopViewProps) {
   const [selectedDomain, setSelectedDomain] = useState<CodexDomainId>('arithmetic');
   const [countdownMs, setCountdownMs] = useState(() => getMsUntilNextMondayUtc());
@@ -77,14 +82,30 @@ export function AxiomShopView({
   const activePackCost = PACK_CONFIG[tearPackType].costLux;
   const canAffordActivePack = economy.lux >= activePackCost;
 
+  const syncSfxPrefs = () => {
+    codexSfx.setEnabled(sfxEnabled);
+    codexSfx.setEcoMode(ecoMode);
+  };
+
   const handleTearPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!canAffordActivePack) return;
+    if (!canAffordActivePack) {
+      if (sfxEnabled) {
+        syncSfxPrefs();
+        codexSfx.playUiTick('error');
+      }
+      return;
+    }
     tearRef.current = {
       active: true,
       pointerId: e.pointerId,
       startX: e.clientX,
     };
     setTearProgressPx(0);
+    codexSfx.resetTearState();
+    if (sfxEnabled) {
+      syncSfxPrefs();
+      codexSfx.playTearProgress(0.02);
+    }
   };
 
   const handleTearPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -92,9 +113,14 @@ export function AxiomShopView({
     if (!st.active || st.pointerId !== e.pointerId) return;
     const dx = Math.max(0, e.clientX - st.startX);
     setTearProgressPx(Math.min(dx, TEAR_THRESHOLD_PX));
+    if (dx > 0 && dx < TEAR_THRESHOLD_PX && sfxEnabled) {
+      syncSfxPrefs();
+      codexSfx.playTearProgress(dx / TEAR_THRESHOLD_PX);
+    }
     if (dx >= TEAR_THRESHOLD_PX) {
       tearRef.current = { active: false, pointerId: null, startX: 0 };
       setTearProgressPx(0);
+      codexSfx.resetTearState();
       onOpenPack(tearPackType, tearPackType === 'theme' ? selectedDomain : undefined);
     }
   };
@@ -102,6 +128,7 @@ export function AxiomShopView({
   const resetTear = () => {
     tearRef.current = { active: false, pointerId: null, startX: 0 };
     setTearProgressPx(0);
+    codexSfx.resetTearState();
   };
 
   const renderQuestRow = (period: QuestPeriod, quest: QuestItem, rerollsRemaining: number) => {
@@ -184,7 +211,13 @@ export function AxiomShopView({
             role="tab"
             aria-selected={tearPackType === 'standard'}
             className="mr-codex-pack-tab"
-            onClick={() => setTearPackType('standard')}
+            onClick={() => {
+              setTearPackType('standard');
+              if (sfxEnabled) {
+                syncSfxPrefs();
+                codexSfx.playUiTick('select');
+              }
+            }}
           >
             <span>Standard Folio</span>
             <strong className="mr-codex-tabular">{PACK_CONFIG.standard.costLux} Lux</strong>
@@ -194,7 +227,13 @@ export function AxiomShopView({
             role="tab"
             aria-selected={tearPackType === 'theme'}
             className="mr-codex-pack-tab"
-            onClick={() => setTearPackType('theme')}
+            onClick={() => {
+              setTearPackType('theme');
+              if (sfxEnabled) {
+                syncSfxPrefs();
+                codexSfx.playUiTick('select');
+              }
+            }}
           >
             <span>Theme Folio (7×)</span>
             <strong className="mr-codex-tabular">{PACK_CONFIG.theme.costLux} Lux</strong>
@@ -209,7 +248,13 @@ export function AxiomShopView({
                 type="button"
                 className="mr-codex-domain-chip"
                 aria-pressed={selectedDomain === d.id}
-                onClick={() => setSelectedDomain(d.id)}
+                onClick={() => {
+                  setSelectedDomain(d.id);
+                  if (sfxEnabled) {
+                    syncSfxPrefs();
+                    codexSfx.playUiTick('select');
+                  }
+                }}
               >
                 {d.label}
               </button>

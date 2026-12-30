@@ -272,7 +272,7 @@ describe('v10c static & architectural invariants', () => {
     expect(gachaSrc).not.toContain('preDropMs} ms');
   });
 
-  it('wires CodexHub lazily in App.tsx, adds entry in HomeScreen.tsx, preserves invariants & CACHE_VERSION v10.0.1', () => {
+  it('wires CodexHub lazily in App.tsx, adds entry in HomeScreen.tsx, preserves invariants & CACHE_VERSION v10.1', () => {
     expect(STORAGE_KEY).toBe('mathreflex40_state');
     expect(SCHEMA_VERSION).toBe(1);
     expect(ALL_HUB_MODE_IDS.length).toBe(19);
@@ -285,7 +285,7 @@ describe('v10c static & architectural invariants', () => {
     expect(homeSrc).toContain('onOpenCodex');
 
     const swSrc = readRepoFile('public/sw.js');
-    expect(swSrc).toContain("const CACHE_VERSION = 'mathreflex-v10.0.1';");
+    expect(swSrc).toContain("const CACHE_VERSION = 'mathreflex-v10.1';");
     expect(swSrc).toContain('./icon.svg?v=5');
 
     const ambientSrc = readRepoFile('src/utils/ambientAudio.ts');
@@ -295,5 +295,17 @@ describe('v10c static & architectural invariants', () => {
     expect(hubSrc).toContain('switchZone');
     expect(hubSrc).toContain('getSharedAudioContext');
     expect(hubSrc).toContain('ECO');
+    expect(hubSrc).toContain('codexSfx');
+    expect(hubSrc).toContain('playPackOpen');
+    expect(hubSrc).toContain('playPurchaseConfirm');
+
+    const shopSrc = readRepoFile('src/codex/AxiomShopView.tsx');
+    expect(shopSrc).toContain('playTearProgress');
+
+    const gachaSrc = readRepoFile('src/codex/GachaRevealModal.tsx');
+    expect(gachaSrc).toContain('playCardFlip');
+
+    const synthSrc = readRepoFile('src/codex/SynthesisRitualModal.tsx');
+    expect(synthSrc).toContain('playSynthesisPhase');
   });
 });

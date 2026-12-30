@@ -15,6 +15,7 @@ import {
 } from './codexCatalog';
 import { CodexGallery } from './CodexGallery';
 import { CodexMusicEngine, type MusicSceneId } from './codexMusic';
+import { codexSfx } from './codexSfx';
 import {
   buyShopOffer,
   buyStreakFreeze,
@@ -107,8 +108,10 @@ export function CodexHub({ onExit }: CodexHubProps) {
     };
   }, []);
 
-  // Keep music playback synced with user music toggle
+  // Keep music playback and SFX synced with user toggles
   useEffect(() => {
+    codexSfx.setEnabled(codexState.musicEnabled);
+    codexSfx.setEcoMode(codexState.ecoMode);
     if (!codexState.musicEnabled) {
       musicRef.current?.stop();
       return;
@@ -117,13 +120,16 @@ export function CodexHub({ onExit }: CodexHubProps) {
     if (engine) {
       engine.start();
     }
-  }, [codexState.musicEnabled]);
+  }, [codexState.musicEnabled, codexState.ecoMode]);
 
   const handleToggleMusic = () => {
     const nextEnabled = !codexState.musicEnabled;
+    codexSfx.setEnabled(nextEnabled);
+    codexSfx.setEcoMode(codexState.ecoMode);
     if (nextEnabled) {
       const engine = ensureMusicEngine();
       engine?.start();
+      codexSfx.playUiTick('select');
     } else {
       musicRef.current?.stop();
     }
@@ -132,9 +138,13 @@ export function CodexHub({ onExit }: CodexHubProps) {
 
   const handleToggleEco = () => {
     const nextEco = !codexState.ecoMode;
+    codexSfx.setEcoMode(nextEco);
     if (musicRef.current) {
       musicRef.current.dispose();
       musicRef.current = null;
+    }
+    if (codexState.musicEnabled) {
+      codexSfx.playUiTick('select');
     }
     commitState((prev) => ({ ...prev, ecoMode: nextEco }));
     showNotice(nextEco ? 'Đã bật chế độ ECO (DPR 1.0)' : 'Đã tắt chế độ ECO');
@@ -152,6 +162,9 @@ export function CodexHub({ onExit }: CodexHubProps) {
 
   const handleTabChange = (nextTab: HubTab) => {
     setTab(nextTab);
+    if (codexState.musicEnabled) {
+      codexSfx.playUiTick('tab');
+    }
     const zone: MusicSceneId =
       nextTab === 'shop' ? 'axiom_shop' : nextTab === 'synthesis' ? 'history' : activeDomain;
     syncZoneMusic(zone);
@@ -168,6 +181,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
     const rng = mulberry32((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
     const res = openPack(codexState.economy, packType, CODEX_STARTER_CATALOG, rng, themeDomain);
     if (!res.ok) {
+      if (codexState.musicEnabled) codexSfx.playUiTick('error');
       showNotice(res.reason === 'insufficient_lux' ? 'Không đủ Lux để mở gói.' : 'Không thể mở gói.');
       return;
     }
@@ -175,6 +189,9 @@ export function CodexHub({ onExit }: CodexHubProps) {
     const engine = codexState.musicEnabled ? ensureMusicEngine() : null;
     engine?.start();
     engine?.switchZone('gacha');
+    if (codexState.musicEnabled) {
+      codexSfx.playPackOpen(packType);
+    }
     setActiveGacha({
       cards: res.cards,
       packLabel: packType === 'theme' ? 'Theme Specimen Folio' : 'Sealed Specimen Folio',
@@ -185,6 +202,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
   const handleBuyOffer = (cardId: string) => {
     const res = buyShopOffer(codexState.economy, cardId);
     if (!res.ok) {
+      if (codexState.musicEnabled) codexSfx.playUiTick('error');
       showNotice(
         res.reason === 'insufficient_lux'
           ? 'Không đủ Lux để đổi thẻ này.'
@@ -193,6 +211,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
       return;
     }
     commitState((prev) => ({ ...prev, economy: res.state }));
+    if (codexState.musicEnabled) codexSfx.playPurchaseConfirm('offer');
     showNotice('Đã đổi thành công · Đóng dấu ĐÃ SỞ HỮU');
   };
 
@@ -200,6 +219,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
     const res = claimQuest(codexState.economy, period, questId);
     if (!res.ok) return;
     commitState((prev) => ({ ...prev, economy: res.state }));
+    if (codexState.musicEnabled) codexSfx.playQuestClaim();
     showNotice(`+${res.rewardLux} Lux từ nhiệm vụ!`);
   };
 
@@ -211,16 +231,19 @@ export function CodexHub({ onExit }: CodexHubProps) {
       mulberry32((Date.now() ^ 0x9e3779b9) >>> 0)
     );
     if (!res.ok) {
+      if (codexState.musicEnabled) codexSfx.playUiTick('error');
       showNotice('Không thể đổi nhiệm vụ lúc này.');
       return;
     }
     commitState((prev) => ({ ...prev, economy: res.state }));
+    if (codexState.musicEnabled) codexSfx.playUiTick('reroll');
     showNotice('Đã đổi sang nhiệm vụ mới.');
   };
 
   const handleBuyFreeze = () => {
     const res = buyStreakFreeze(codexState.economy, getCurrentWeekKey());
     if (!res.ok) {
+      if (codexState.musicEnabled) codexSfx.playUiTick('error');
       showNotice(
         res.reason === 'insufficient_lux'
           ? 'Cần 150 Lux để mua Streak Freeze.'
@@ -229,12 +252,14 @@ export function CodexHub({ onExit }: CodexHubProps) {
       return;
     }
     commitState((prev) => ({ ...prev, economy: res.state }));
+    if (codexState.musicEnabled) codexSfx.playPurchaseConfirm('freeze');
     showNotice('Đã thêm 1 Streak Freeze.');
   };
 
   const handleUnlockShard = (set: SynthesisSet, shardId: string) => {
     if (codexState.ownedShards.includes(shardId)) return;
     if (codexState.economy.axiom < set.shardUnlockCostAxiom) {
+      if (codexState.musicEnabled) codexSfx.playUiTick('error');
       showNotice(`Cần ${set.shardUnlockCostAxiom} Axiom để khắc mảnh này.`);
       return;
     }
@@ -246,6 +271,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
       },
       ownedShards: [...prev.ownedShards, shardId],
     }));
+    if (codexState.musicEnabled) codexSfx.playPurchaseConfirm('shard');
     showNotice('Đã thu thập thêm 1 mảnh Synthesis.');
   };
 
@@ -415,7 +441,10 @@ export function CodexHub({ onExit }: CodexHubProps) {
                     <button
                       type="button"
                       className="mr-codex-small-btn"
-                      onClick={() => setActiveSynthesis(set)}
+                      onClick={() => {
+                        if (codexState.musicEnabled) codexSfx.playUiTick('select');
+                        setActiveSynthesis(set);
+                      }}
                     >
                       {SYNTHESIS_SEAL_TEXT} · Xem lại
                     </button>
@@ -428,6 +457,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
                         const engine = codexState.musicEnabled ? ensureMusicEngine() : null;
                         engine?.start();
                         engine?.switchZone('gacha');
+                        if (codexState.musicEnabled) codexSfx.playUiTick('select');
                         setActiveSynthesis(set);
                       }}
                     >
@@ -477,6 +507,8 @@ export function CodexHub({ onExit }: CodexHubProps) {
           packLabel={activeGacha.packLabel}
           totalAxiomRefunded={activeGacha.totalAxiomRefunded}
           codexMusic={codexState.musicEnabled ? musicRef.current : null}
+          sfxEnabled={codexState.musicEnabled}
+          ecoMode={codexState.ecoMode}
           onClose={handleCloseGacha}
         />
       )}
@@ -485,6 +517,8 @@ export function CodexHub({ onExit }: CodexHubProps) {
         <SynthesisRitualModal
           set={activeSynthesis}
           codexMusic={codexState.musicEnabled ? musicRef.current : null}
+          sfxEnabled={codexState.musicEnabled}
+          ecoMode={codexState.ecoMode}
           onComplete={handleSynthesisComplete}
           onClose={() => {
             setActiveSynthesis(null);

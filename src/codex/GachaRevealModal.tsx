@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CODEX_CARD_FORMULA_MAP } from './codexCatalog';
 import { RARITY_GLYPHS, RARITY_LABELS } from './CodexCardView';
 import type { CodexMusicEngine } from './codexMusic';
+import { codexSfx } from './codexSfx';
 import type { CardRarity, PulledCardResult } from './economyTypes';
 
 export const GACHA_BEATS = [
@@ -123,6 +124,8 @@ export interface GachaRevealModalProps {
   packLabel: string;
   totalAxiomRefunded: number;
   codexMusic?: CodexMusicEngine | null;
+  sfxEnabled?: boolean;
+  ecoMode?: boolean;
   onClose: () => void;
 }
 
@@ -131,8 +134,11 @@ export function GachaRevealModal({
   packLabel,
   totalAxiomRefunded,
   codexMusic,
+  sfxEnabled,
+  ecoMode = false,
   onClose,
 }: GachaRevealModalProps) {
+  const effectiveSfx = sfxEnabled ?? Boolean(codexMusic);
   const [index, setIndex] = useState(0);
   const [beat, setBeat] = useState<GachaBeat>('anticipation');
   const [quickOpen, setQuickOpen] = useState(false);
@@ -178,12 +184,20 @@ export function GachaRevealModal({
     const rarity = current.card.rarity;
     const timing = GACHA_TIMINGS[rarity];
     const autoPause = quickOpen && shouldAutoPauseQuickOpen(current);
+    const triggerFlipAudio = () => {
+      codexMusic?.onRareCardFlip(rarity);
+      if (effectiveSfx) {
+        codexSfx.setEnabled(true);
+        codexSfx.setEcoMode(ecoMode);
+        codexSfx.playCardFlip(rarity, current.isDuplicate);
+      }
+    };
 
     if (reducedMotion) {
       setBeat('reveal');
       if (flippedForIndexRef.current !== index) {
         flippedForIndexRef.current = index;
-        codexMusic?.onRareCardFlip(rarity);
+        triggerFlipAudio();
       }
       timerRef.current = setTimeout(() => {
         setBeat('afterglow');
@@ -196,7 +210,7 @@ export function GachaRevealModal({
       setBeat('reveal');
       if (flippedForIndexRef.current !== index) {
         flippedForIndexRef.current = index;
-        codexMusic?.onRareCardFlip(rarity);
+        triggerFlipAudio();
       }
       timerRef.current = setTimeout(() => {
         if (index + 1 < cards.length) {
@@ -219,9 +233,13 @@ export function GachaRevealModal({
       if (nextBeat !== prevBeat) {
         prevBeat = nextBeat;
         setBeat(nextBeat);
-        if (nextBeat === 'reveal' && flippedForIndexRef.current !== index) {
+        if (nextBeat === 'pre_drop' && effectiveSfx) {
+          codexSfx.setEnabled(true);
+          codexSfx.setEcoMode(ecoMode);
+          codexSfx.playCardPreDrop(rarity);
+        } else if (nextBeat === 'reveal' && flippedForIndexRef.current !== index) {
           flippedForIndexRef.current = index;
-          codexMusic?.onRareCardFlip(rarity);
+          triggerFlipAudio();
           if (rarity === 'mythic') safePulseVibrate(35);
           else if (rarity === 'epic') safePulseVibrate(20);
         }
@@ -239,7 +257,18 @@ export function GachaRevealModal({
 
     rafRef.current = requestAnimationFrame(tick);
     return cancelScheduled;
-  }, [index, showSummary, current, quickOpen, reducedMotion, cards.length, codexMusic, cancelScheduled]);
+  }, [
+    index,
+    showSummary,
+    current,
+    quickOpen,
+    reducedMotion,
+    cards.length,
+    codexMusic,
+    effectiveSfx,
+    ecoMode,
+    cancelScheduled,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -251,18 +280,28 @@ export function GachaRevealModal({
   const handleSkip = useCallback(() => {
     cancelScheduled();
     safeCancelVibrate();
+    if (effectiveSfx) {
+      codexSfx.setEnabled(true);
+      codexSfx.setEcoMode(ecoMode);
+      codexSfx.playUiTick('tab');
+    }
     setShowSummary(true);
-  }, [cancelScheduled]);
+  }, [cancelScheduled, effectiveSfx, ecoMode]);
 
   const handleNext = useCallback(() => {
     cancelScheduled();
     setPausedByRare(false);
+    if (effectiveSfx) {
+      codexSfx.setEnabled(true);
+      codexSfx.setEcoMode(ecoMode);
+      codexSfx.playUiTick('select');
+    }
     if (index + 1 < cards.length) {
       setIndex((i) => i + 1);
     } else {
       setShowSummary(true);
     }
-  }, [cancelScheduled, index, cards.length]);
+  }, [cancelScheduled, index, cards.length, effectiveSfx, ecoMode]);
 
   const accentColor = current ? RARITY_COLORS[current.card.rarity] : '#E8BC7A';
   const revealed = beat === 'reveal' || beat === 'afterglow';
@@ -282,7 +321,14 @@ export function GachaRevealModal({
           type="button"
           className="mr-codex-chip-btn"
           aria-pressed={quickOpen}
-          onClick={() => setQuickOpen((v) => !v)}
+          onClick={() => {
+            setQuickOpen((v) => !v);
+            if (effectiveSfx) {
+              codexSfx.setEnabled(true);
+              codexSfx.setEcoMode(ecoMode);
+              codexSfx.playUiTick('select');
+            }
+          }}
         >
           {quickOpen ? 'Mở nhanh: Bật' : 'Mở nhanh'}
         </button>
@@ -447,7 +493,14 @@ export function GachaRevealModal({
             <button
               type="button"
               className="mr-codex-primary-btn"
-              onClick={onClose}
+              onClick={() => {
+                if (effectiveSfx) {
+                  codexSfx.setEnabled(true);
+                  codexSfx.setEcoMode(ecoMode);
+                  codexSfx.playUiTick('tab');
+                }
+                onClose();
+              }}
             >
               Hoàn tất
             </button>
