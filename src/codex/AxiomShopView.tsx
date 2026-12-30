@@ -165,9 +165,13 @@ export function AxiomShopView({
       {/* 1. Sealed Specimen Folio — Gacha Pack Drawer */}
       <section className="mr-codex-panel" aria-label="Sealed Specimen Folio">
         <div className="mr-codex-panel-head">
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 className="mr-codex-panel-title">Sealed Specimen Folio</h3>
-            <p className="mr-codex-panel-sub">5 thẻ / gói · ô thứ 5 đảm bảo Hiếm+</p>
+            <p className="mr-codex-panel-sub mr-codex-pack-sub">
+              <span>5 thẻ / gói</span>
+              <span aria-hidden="true"> · </span>
+              <span className="mr-codex-nowrap">ô thứ 5 đảm bảo Hiếm+</span>
+            </p>
           </div>
           <span className="mr-codex-tabular-pill">
             Bảo hiểm M: {economy.pity.mythicCounter}/{PITY_CONFIG.mythicHard}
@@ -214,39 +218,55 @@ export function AxiomShopView({
         )}
 
         {/* Horizontal 48px tear strip: touch-action: pan-x ONLY on this strip */}
-        <div
-          className="mr-codex-tear-strip"
-          style={{
-            minHeight: '48px',
-            height: '48px',
-            touchAction: 'pan-x',
-          }}
-          role="slider"
-          aria-label="Kéo ngang để xé niêm phong gói thẻ"
-          aria-valuemin={0}
-          aria-valuemax={TEAR_THRESHOLD_PX}
-          aria-valuenow={Math.round(tearProgressPx)}
-          tabIndex={0}
-          onPointerDown={handleTearPointerDown}
-          onPointerMove={handleTearPointerMove}
-          onPointerUp={resetTear}
-          onPointerCancel={resetTear}
-          onPointerLeave={resetTear}
-        >
-          <div
-            className="mr-codex-tear-fill"
-            style={{
-              transform: `scaleX(${Math.max(0, Math.min(1, tearProgressPx / TEAR_THRESHOLD_PX))})`,
-            }}
-          />
-          <span className="mr-codex-tear-label">
-            {canAffordActivePack
-              ? tearProgressPx > 12
-                ? 'Đang xé niêm phong… →'
-                : `Kéo ngang để xé niêm phong · ${activePackCost} Lux`
-              : `Cần thêm ${activePackCost - economy.lux} Lux để mở gói`}
-          </span>
-        </div>
+        {(() => {
+          const tearRatio = Math.max(0, Math.min(1, tearProgressPx / TEAR_THRESHOLD_PX));
+          const thumbShiftPx = Math.round(tearRatio * 140);
+          return (
+            <div
+              className={`mr-codex-tear-strip${!canAffordActivePack ? ' is-disabled' : ''}${tearProgressPx > 4 ? ' is-dragging' : ''}`}
+              style={{
+                minHeight: '48px',
+                height: '48px',
+                touchAction: 'pan-x',
+              }}
+              role="slider"
+              aria-label="Kéo ngang để xé niêm phong gói thẻ"
+              aria-valuemin={0}
+              aria-valuemax={TEAR_THRESHOLD_PX}
+              aria-valuenow={Math.round(tearProgressPx)}
+              aria-disabled={!canAffordActivePack}
+              tabIndex={0}
+              onPointerDown={handleTearPointerDown}
+              onPointerMove={handleTearPointerMove}
+              onPointerUp={resetTear}
+              onPointerCancel={resetTear}
+              onPointerLeave={resetTear}
+            >
+              <div
+                className="mr-codex-tear-fill"
+                style={{
+                  transform: `scaleX(${tearRatio})`,
+                }}
+              />
+              <span
+                className="mr-codex-tear-thumb"
+                aria-hidden="true"
+                style={{
+                  transform: `translate3d(${thumbShiftPx}px, 0, 0)`,
+                }}
+              >
+                ▸▸
+              </span>
+              <span className="mr-codex-tear-label">
+                {canAffordActivePack
+                  ? tearProgressPx > 12
+                    ? 'Đang xé niêm phong…'
+                    : `Kéo để xé · ${activePackCost} Lux`
+                  : `Cần thêm ${activePackCost - economy.lux} Lux`}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Accessible 1-tap alternative */}
         <div className="mr-codex-pack-actions">
