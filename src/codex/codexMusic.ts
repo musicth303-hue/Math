@@ -22,38 +22,82 @@ export const EXP_RAMP_FLOOR = 0.0001;
  */
 export const VIRTUAL_BASS_IMAG: readonly number[] = [0, 0.60, 0.50, 0.35, 0.18] as const;
 
+/**
+ * Hài pha sin mềm cho Warm Analog Pad PeriodicWave (suy giảm hài mượt như string/organ ấm).
+ */
+export const WARM_PAD_IMAG: readonly number[] = [0, 0.62, 0.21, 0.10, 0.045, 0.018, 0.007] as const;
+
 /** Hợp âm neo trung tính Dsus2 (D3, E3, A3) khi đổi tab/lĩnh vực. */
 export const DSUS2_FREQS: readonly number[] = [146.83, 164.81, 220.0] as const;
 
 /**
- * Chuỗi mastering dành riêng cho loa mono điện thoại:
- * - HPF 140 Hz cắt sub-bass gây rè/tốn headroom
- * - Warmth +2.5 dB @380 Hz bù độ dày cho thân Rhodes/pad
- * - Presence +2.2 dB @1350 Hz giúp giai điệu/pluck nổi rõ
- * - Anti-buzz -3.5 dB @3100 Hz khử chói kim loại trên loa nhỏ
- * - Makeup gain + DynamicsCompressor limiter chống clip/vỡ tiếng
+ * Chuỗi mastering dành riêng cho loa mono điện thoại & tai nghe:
+ * - HPF 138 Hz cắt sub-bass gây rè/tốn headroom
+ * - Warmth +2.6 dB @360 Hz bù độ dày mượt cho pad/Rhodes/bass
+ * - Presence +1.4 dB @1250 Hz giúp giai điệu rõ ràng mà không gắt mũi
+ * - Anti-buzz -4.2 dB @2950 Hz khử chói kim loại vùng 2.5–4 kHz trên loa nhỏ & tai nghe
+ * - Makeup gain + DynamicsCompressor limiter giữ dynamic tự nhiên, không clip/vỡ tiếng
  */
 export const PHONE_MASTERING_CONFIG = {
-  highpassHz: 140,
-  highpassQ: 0.7,
-  warmthHz: 380,
-  warmthGainDb: 2.5,
-  warmthQ: 0.9,
-  presenceHz: 1350,
-  presenceGainDb: 2.2,
-  presenceQ: 1.0,
-  antiBuzzHz: 3100,
-  antiBuzzGainDb: -3.5,
-  antiBuzzQ: 1.4,
-  makeupGain: 2.6,
-  compressorThresholdDb: -9,
-  compressorKneeDb: 12,
-  compressorRatio: 5,
-  compressorAttackSec: 0.006,
-  compressorReleaseSec: 0.15,
-  delayFeedback: 0.24,
-  delayLowpassHz: 1750,
-  delayWetGain: 0.24,
+  highpassHz: 138,
+  highpassQ: 0.65,
+  warmthHz: 360,
+  warmthGainDb: 2.6,
+  warmthQ: 0.85,
+  presenceHz: 1250,
+  presenceGainDb: 1.4,
+  presenceQ: 0.9,
+  antiBuzzHz: 2950,
+  antiBuzzGainDb: -4.2,
+  antiBuzzQ: 1.25,
+  makeupGain: 2.35,
+  compressorThresholdDb: -10,
+  compressorKneeDb: 16,
+  compressorRatio: 4.5,
+  compressorAttackSec: 0.012,
+  compressorReleaseSec: 0.18,
+  delayFeedback: 0.28,
+  delayLowpassHz: 1450,
+  delayWetGain: 0.20,
+} as const;
+
+/**
+ * Tham số tổng hợp chất liệu âm sắc v10.2a (ấm, hữu cơ, giàu chiều sâu kiểu Endel / Monument Valley).
+ */
+export const TIMBRE_CONFIG = {
+  padDetuneCents: 7.5,
+  padEcoDetuneCents: 3.5,
+  padAttackRatio: 0.28,
+  padMaxAttackSec: 0.45,
+  padOverlapSec: 0.36,
+  padFilterStartMul: 0.62,
+  padFilterPeakMul: 1.32,
+  padFilterEndMul: 0.58,
+  padPanSpread: 0.34,
+  rhodesModIndex: 0.26,
+  rhodesMod2Index: 0.06,
+  rhodesModAttackSec: 0.028,
+  rhodesStrumSec: 0.018,
+  rhodesBodyCutoffHz: 2150,
+  rhodesEndCutoffHz: 860,
+  pluckAttackSec: 0.016,
+  pluckModRatio: 2,
+  pluckModIndex: 0.32,
+  pluckCutoffStartHz: 2550,
+  pluckCutoffEndHz: 1050,
+  pluckPanSpread: 0.32,
+  bassAttackSec: 0.030,
+  bassCutoffHz: 460,
+  bassOctaveHarmonic: 0.36,
+  bassThirdHarmonic: 0.11,
+  reverbDurationSec: 2.6,
+  reverbWetGain: 0.42,
+  reverbLowpassHz: 2350,
+  reverbHighpassHz: 220,
+  delayToReverbSend: 0.24,
+  highShelfHz: 5600,
+  highShelfGainDb: -2.8,
+  driftDepthHz: 185,
 } as const;
 
 export interface BarChordSpec {
@@ -543,6 +587,109 @@ interface PreSynthBuffers {
   vinyl: AudioBuffer | null;
 }
 
+/**
+ * Sinh xung vang stereo ấm hữu cơ (Warm Hall / Sanctuary IR) thuần toán học:
+ * - 0 byte MP3/WAV, L/R khử tương quan cân bằng năng lượng -> rộng trên tai nghe, an toàn mono.
+ * - Phản xạ sớm (14–78 ms) + đuôi khuếch tán suy giảm hàm mũ kép, bộ lọc damping tối dần theo thời gian.
+ * - Fade-in cosine mượt (22 ms) + DC blocker tránh ù dải trầm và tránh gắt đầu nốt.
+ */
+export function buildWarmHallImpulse(
+  ctx: AudioContext,
+  durationSec: number = TIMBRE_CONFIG.reverbDurationSec
+): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const safeDur = Math.max(0.8, Math.min(4.0, durationSec));
+  const length = Math.max(2, Math.floor(sr * safeDur));
+  const buffer = ctx.createBuffer(2, length, sr);
+
+  const earlyTaps: ReadonlyArray<{ ms: number; ampL: number; ampR: number }> = [
+    { ms: 14, ampL: 0.48, ampR: 0.30 },
+    { ms: 23, ampL: 0.28, ampR: 0.45 },
+    { ms: 34, ampL: 0.36, ampR: 0.26 },
+    { ms: 47, ampL: 0.22, ampR: 0.34 },
+    { ms: 59, ampL: 0.25, ampR: 0.19 },
+    { ms: 71, ampL: 0.16, ampR: 0.23 },
+    { ms: 84, ampL: 0.14, ampR: 0.14 },
+  ];
+
+  const fadeInSamples = Math.max(1, Math.floor(sr * 0.022));
+  const fadeOutSamples = Math.max(1, Math.floor(sr * 0.085));
+  let maxAbs = 0;
+
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buffer.getChannelData(ch);
+    const rng = localNoiseRng(ch === 0 ? 9101 : 9107);
+
+    // Pink/velvet filtered diffuse noise + progressive air absorption damping
+    let p0 = 0;
+    let p1 = 0;
+    let damp = 0;
+    let prevIn = 0;
+    let prevDc = 0;
+
+    for (let i = 0; i < length; i++) {
+      const t = i / sr;
+      const frac = i / length;
+      const white = rng() * 2 - 1;
+
+      // 2-pole warm pinking filter removes metallic fizz
+      p0 = p0 * 0.78 + white * 0.22;
+      p1 = p1 * 0.62 + p0 * 0.38;
+
+      // Progressive air damping: warm early reflections -> darker velvet tail
+      const dampAlpha = 0.26 - 0.16 * frac;
+      damp += (p1 - damp) * dampAlpha;
+
+      const env = 0.68 * Math.exp(-t * 2.55) + 0.32 * Math.exp(-t * 1.15);
+      let sample = damp * env;
+
+      // Gentle DC blocker / low-mud trim
+      const dcOut = sample - prevIn + 0.992 * prevDc;
+      prevIn = sample;
+      prevDc = dcOut;
+      sample = dcOut;
+
+      // Smooth cosine onset & tail end
+      if (i < fadeInSamples) {
+        sample *= 0.5 * (1 - Math.cos((Math.PI * i) / fadeInSamples));
+      } else if (i > length - fadeOutSamples) {
+        const tailIdx = length - i;
+        sample *= 0.5 * (1 - Math.cos((Math.PI * tailIdx) / fadeOutSamples));
+      }
+
+      out[i] = sample;
+    }
+
+    // Mix softened early chamber reflections
+    for (const tap of earlyTaps) {
+      const idx = Math.floor((tap.ms / 1000) * sr);
+      if (idx + 3 < length) {
+        const amp = (ch === 0 ? tap.ampL : tap.ampR) * 0.32;
+        out[idx] += amp * 0.25;
+        out[idx + 1] += amp * 0.65;
+        out[idx + 2] += amp * 0.35;
+        out[idx + 3] += amp * 0.12;
+      }
+    }
+
+    for (let i = 0; i < length; i++) {
+      const a = Math.abs(out[i]);
+      if (a > maxAbs) maxAbs = a;
+    }
+  }
+
+  // Normalize both channels by the same factor to preserve exact L/R balance
+  const scale = maxAbs > 1e-6 ? 0.62 / maxAbs : 1;
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buffer.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      out[i] *= scale;
+    }
+  }
+
+  return buffer;
+}
+
 function buildPreSynthBuffers(
   ctx: AudioContext,
   ecoMode: boolean
@@ -550,58 +697,80 @@ function buildPreSynthBuffers(
   const sr = ctx.sampleRate;
   const rng = localNoiseRng(7342);
 
-  // Kick lo-fi mono có thân mid-bass (140–220 Hz) nghe rõ trên loa điện thoại
-  const kickLen = Math.floor(sr * 0.24);
+  // Velvet Kick mono: thân ấm (138->52 Hz), cosine fade-in khử click, punch 165 Hz rõ trên loa điện thoại
+  const kickLen = Math.floor(sr * 0.26);
   const kick = ctx.createBuffer(1, kickLen, sr);
   const kickData = kick.getChannelData(0);
+  const kickAttack = Math.max(1, Math.floor(sr * 0.0045));
   let kickPhase = 0;
   for (let i = 0; i < kickLen; i++) {
     const t = i / sr;
-    const freq = 165 * Math.exp(-t * 26) + 58;
+    const freq = 138 * Math.exp(-t * 22) + 52;
     kickPhase += (2 * Math.PI * freq) / sr;
-    const body = Math.sin(kickPhase) * Math.exp(-t * 13);
-    const punch = Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 42) * 0.32;
-    const click = Math.sin(2 * Math.PI * 780 * t) * Math.exp(-t * 140) * 0.14;
-    kickData[i] = Math.tanh((body + punch + click) * 1.15) * 0.92;
+    const body = Math.sin(kickPhase) * Math.exp(-t * 11.5);
+    const punch = Math.sin(2 * Math.PI * 165 * t) * Math.exp(-t * 34) * 0.30;
+    const onset = i < kickAttack ? 0.5 * (1 - Math.cos((Math.PI * i) / kickAttack)) : 1;
+    kickData[i] = Math.tanh((body + punch) * 0.96) * onset * 0.88;
   }
 
-  // Rim / woodblock ấm mono (2 hài gỗ rõ nhịp)
-  const rimLen = Math.floor(sr * 0.09);
+  // Rim / felt woodblock ấm mono (2 hài gỗ dịu, gõ mềm không gắt)
+  const rimLen = Math.floor(sr * 0.095);
   const rim = ctx.createBuffer(1, rimLen, sr);
   const rimData = rim.getChannelData(0);
+  const rimAttack = Math.max(1, Math.floor(sr * 0.0025));
+  let rimLp = 0;
   for (let i = 0; i < rimLen; i++) {
     const t = i / sr;
-    const tone1 = Math.sin(2 * Math.PI * 580 * t) * Math.exp(-t * 48);
-    const tone2 = Math.sin(2 * Math.PI * 1160 * t) * Math.exp(-t * 72) * 0.42;
-    const click = (rng() * 2 - 1) * Math.exp(-t * 95) * 0.26;
-    rimData[i] = (tone1 + tone2 + click) * 0.65;
+    const tone1 = Math.sin(2 * Math.PI * 460 * t) * Math.exp(-t * 42);
+    const tone2 = Math.sin(2 * Math.PI * 920 * t) * Math.exp(-t * 68) * 0.28;
+    const brushRaw = (rng() * 2 - 1) * Math.exp(-t * 88) * 0.22;
+    rimLp = rimLp * 0.68 + brushRaw * 0.32;
+    const onset = i < rimAttack ? 0.5 * (1 - Math.cos((Math.PI * i) / rimAttack)) : 1;
+    rimData[i] = (tone1 + tone2 + rimLp) * onset * 0.58;
   }
 
-  // Shaker / closed hi-hat mượt mono (không chói xì)
-  const hatLen = Math.floor(sr * 0.055);
+  // Silky brushed shaker / soft hat (2-stage lowpass mượt, không chói xì)
+  const hatLen = Math.floor(sr * 0.068);
   const hat = ctx.createBuffer(1, hatLen, sr);
   const hatData = hat.getChannelData(0);
+  const hatAttack = Math.max(1, Math.floor(sr * 0.007));
   let prev = 0;
-  let lp = 0;
+  let lp1 = 0;
+  let lp2 = 0;
   for (let i = 0; i < hatLen; i++) {
     const t = i / sr;
     const white = rng() * 2 - 1;
-    const hp = white - prev * 0.72;
+    const hp = white - prev * 0.58;
     prev = white;
-    lp = lp * 0.38 + hp * 0.62;
-    hatData[i] = lp * Math.exp(-t * 58) * 0.36;
+    lp1 = lp1 * 0.52 + hp * 0.48;
+    lp2 = lp2 * 0.58 + lp1 * 0.42;
+    const onset = i < hatAttack ? 0.5 * (1 - Math.cos((Math.PI * i) / hatAttack)) : 1;
+    hatData[i] = lp2 * Math.exp(-t * 48) * onset * 0.32;
   }
 
-  // Vinyl lo-fi tiền tổng hợp cực nhẹ (bỏ hẳn khi ở chế độ ECO)
+  // Không khí phòng ấm / băng từ dịu (bỏ hẳn ở ECO, thay cho white-click gắt)
   let vinyl: AudioBuffer | null = null;
   if (!ecoMode) {
-    const vinylLen = Math.floor(sr * 2.5);
+    const vinylLen = Math.floor(sr * 3.0);
     vinyl = ctx.createBuffer(1, vinylLen, sr);
     const vData = vinyl.getChannelData(0);
+    let brown = 0;
+    let warmLp = 0;
     for (let i = 0; i < vinylLen; i++) {
-      const dust = (rng() * 2 - 1) * 0.004;
-      const crackle = rng() > 0.9994 ? (rng() * 2 - 1) * 0.09 : 0;
-      vData[i] = dust + crackle;
+      const white = rng() * 2 - 1;
+      brown = brown * 0.94 + white * 0.06;
+      warmLp = warmLp * 0.85 + brown * 0.15;
+      const breath = 0.72 + 0.28 * Math.sin((2 * Math.PI * i) / vinylLen);
+      vData[i] = warmLp * breath * 0.032;
+    }
+    // Điểm rất thưa hạt bụi băng ấm (mềm 3 mẫu, không xé tai trên tai nghe)
+    for (let i = 2; i < vinylLen - 2; i++) {
+      if (rng() > 0.99982) {
+        const felt = (rng() * 2 - 1) * 0.024;
+        vData[i - 1] += felt * 0.45;
+        vData[i] += felt;
+        vData[i + 1] += felt * 0.45;
+      }
     }
   }
 
@@ -650,6 +819,7 @@ export class CodexMusicEngine {
   private readonly warmthEq: BiquadFilterNode;
   private readonly presenceEq: BiquadFilterNode;
   private readonly antiBuzzEq: BiquadFilterNode;
+  private readonly highShelf: BiquadFilterNode;
   private readonly makeupGain: GainNode;
   private readonly limiter: DynamicsCompressorNode;
   private readonly delaySend: GainNode | null;
@@ -657,7 +827,14 @@ export class CodexMusicEngine {
   private readonly delayFilter: BiquadFilterNode | null;
   private readonly delayFeedback: GainNode | null;
   private readonly delayWet: GainNode | null;
+  private readonly delayReverbSend: GainNode | null;
+  private readonly reverbSend: GainNode | null;
+  private readonly reverbNode: ConvolverNode | null;
+  private readonly reverbFilter: BiquadFilterNode | null;
+  private readonly reverbReturnHp: BiquadFilterNode | null;
+  private readonly reverbWet: GainNode | null;
   private readonly bassWave: PeriodicWave;
+  private readonly padWave: PeriodicWave;
   private readonly driftLfo: OscillatorNode;
   private readonly driftGain: GainNode;
 
@@ -678,6 +855,7 @@ export class CodexMusicEngine {
   private stepIndex = 0;
   private startElapsedSec = 0;
   private markovState = 0;
+  private pluckSide: 1 | -1 = 1;
   private readonly rng = localNoiseRng(2026);
 
   private kickPattern: boolean[] = [];
@@ -711,7 +889,7 @@ export class CodexMusicEngine {
     this.saturator.curve = buildSaturatorCurve(SATURATOR_DRIVE);
     this.saturator.oversample = 'none';
 
-    // Chuỗi mastering an toàn loa mono điện thoại sau khâu tanh
+    // Chuỗi mastering an toàn loa mono điện thoại & tai nghe sau khâu tanh
     this.highpass = this.ctx.createBiquadFilter();
     this.highpass.type = 'highpass';
     this.highpass.frequency.value = PHONE_MASTERING_CONFIG.highpassHz;
@@ -735,6 +913,11 @@ export class CodexMusicEngine {
     this.antiBuzzEq.gain.value = PHONE_MASTERING_CONFIG.antiBuzzGainDb;
     this.antiBuzzEq.Q.value = PHONE_MASTERING_CONFIG.antiBuzzQ;
 
+    this.highShelf = this.ctx.createBiquadFilter();
+    this.highShelf.type = 'highshelf';
+    this.highShelf.frequency.value = TIMBRE_CONFIG.highShelfHz;
+    this.highShelf.gain.value = TIMBRE_CONFIG.highShelfGainDb;
+
     this.makeupGain = this.ctx.createGain();
     this.makeupGain.gain.value = PHONE_MASTERING_CONFIG.makeupGain;
 
@@ -751,14 +934,50 @@ export class CodexMusicEngine {
     this.highpass.connect(this.warmthEq);
     this.warmthEq.connect(this.presenceEq);
     this.presenceEq.connect(this.antiBuzzEq);
-    this.antiBuzzEq.connect(this.makeupGain);
+    this.antiBuzzEq.connect(this.highShelf);
+    this.highShelf.connect(this.makeupGain);
     this.makeupGain.connect(this.limiter);
     this.limiter.connect(this.destination);
 
-    // Filtered dotted-8th delay send tạo chiều sâu (tắt hẳn ở ECO)
+    // Warm Hall Algorithmic Reverb send (tắt hẳn ở ECO, trả thẳng vào highpass để không qua tanh)
+    if (!this.ecoMode && typeof this.ctx.createConvolver === 'function') {
+      this.reverbSend = this.ctx.createGain();
+      this.reverbSend.gain.value = MASTER_MUSIC_GAIN;
+
+      this.reverbNode = this.ctx.createConvolver();
+      this.reverbNode.normalize = true;
+      this.reverbNode.buffer = buildWarmHallImpulse(this.ctx, TIMBRE_CONFIG.reverbDurationSec);
+
+      this.reverbFilter = this.ctx.createBiquadFilter();
+      this.reverbFilter.type = 'lowpass';
+      this.reverbFilter.frequency.value = TIMBRE_CONFIG.reverbLowpassHz;
+      this.reverbFilter.Q.value = 0.6;
+
+      this.reverbReturnHp = this.ctx.createBiquadFilter();
+      this.reverbReturnHp.type = 'highpass';
+      this.reverbReturnHp.frequency.value = TIMBRE_CONFIG.reverbHighpassHz;
+      this.reverbReturnHp.Q.value = 0.6;
+
+      this.reverbWet = this.ctx.createGain();
+      this.reverbWet.gain.value = TIMBRE_CONFIG.reverbWetGain;
+
+      this.reverbSend.connect(this.reverbNode);
+      this.reverbNode.connect(this.reverbFilter);
+      this.reverbFilter.connect(this.reverbReturnHp);
+      this.reverbReturnHp.connect(this.reverbWet);
+      this.reverbWet.connect(this.highpass);
+    } else {
+      this.reverbSend = null;
+      this.reverbNode = null;
+      this.reverbFilter = null;
+      this.reverbReturnHp = null;
+      this.reverbWet = null;
+    }
+
+    // Filtered dotted-8th delay send tạo chiều sâu sạch (tắt hẳn ở ECO, trả vào highpass + gửi nhẹ vào reverb)
     if (!this.ecoMode && typeof this.ctx.createDelay === 'function') {
       this.delaySend = this.ctx.createGain();
-      this.delaySend.gain.value = 1;
+      this.delaySend.gain.value = MASTER_MUSIC_GAIN;
 
       this.delayNode = this.ctx.createDelay(0.8);
       this.delayNode.delayTime.value = 0.42;
@@ -766,7 +985,7 @@ export class CodexMusicEngine {
       this.delayFilter = this.ctx.createBiquadFilter();
       this.delayFilter.type = 'lowpass';
       this.delayFilter.frequency.value = PHONE_MASTERING_CONFIG.delayLowpassHz;
-      this.delayFilter.Q.value = 0.7;
+      this.delayFilter.Q.value = 0.65;
 
       this.delayFeedback = this.ctx.createGain();
       this.delayFeedback.gain.value = PHONE_MASTERING_CONFIG.delayFeedback;
@@ -779,28 +998,45 @@ export class CodexMusicEngine {
       this.delayFilter.connect(this.delayFeedback);
       this.delayFeedback.connect(this.delayNode);
       this.delayFilter.connect(this.delayWet);
-      this.delayWet.connect(this.musicBus);
+      this.delayWet.connect(this.highpass);
+
+      if (this.reverbSend) {
+        this.delayReverbSend = this.ctx.createGain();
+        this.delayReverbSend.gain.value = TIMBRE_CONFIG.delayToReverbSend;
+        this.delayFilter.connect(this.delayReverbSend);
+        this.delayReverbSend.connect(this.reverbSend);
+      } else {
+        this.delayReverbSend = null;
+      }
     } else {
       this.delaySend = null;
       this.delayNode = null;
       this.delayFilter = null;
       this.delayFeedback = null;
       this.delayWet = null;
+      this.delayReverbSend = null;
     }
 
     // Virtual Bass PeriodicWave pha sin chuẩn hóa
-    const real = new Float32Array(VIRTUAL_BASS_IMAG.length);
-    const imag = new Float32Array(VIRTUAL_BASS_IMAG);
-    this.bassWave = this.ctx.createPeriodicWave(real, imag, {
+    const bassReal = new Float32Array(VIRTUAL_BASS_IMAG.length);
+    const bassImag = new Float32Array(VIRTUAL_BASS_IMAG);
+    this.bassWave = this.ctx.createPeriodicWave(bassReal, bassImag, {
       disableNormalization: true,
     });
 
-    // 1 LFO drift nhẹ 0.28 Hz
+    // Warm Analog Pad PeriodicWave (hài bậc thấp dịu mượt, dùng chung cho cả thường và ECO)
+    const padReal = new Float32Array(WARM_PAD_IMAG.length);
+    const padImag = new Float32Array(WARM_PAD_IMAG);
+    this.padWave = this.ctx.createPeriodicWave(padReal, padImag, {
+      disableNormalization: true,
+    });
+
+    // 1 LFO drift thở chậm 0.28 Hz biên độ đủ rộng để filter mở/đóng hữu cơ
     this.driftLfo = this.ctx.createOscillator();
     this.driftLfo.type = 'sine';
     this.driftLfo.frequency.value = LFO_DRIFT_HZ;
     this.driftGain = this.ctx.createGain();
-    this.driftGain.gain.value = 65;
+    this.driftGain.gain.value = TIMBRE_CONFIG.driftDepthHz;
     this.driftLfo.connect(this.driftGain);
     this.driftGain.connect(this.filter.frequency);
     this.driftLfo.start();
@@ -1001,18 +1237,32 @@ export class CodexMusicEngine {
     } catch {
       // Bỏ qua lỗi disconnect trên node đã gỡ
     }
+    if (this.reverbNode) {
+      try {
+        this.reverbNode.buffer = null;
+      } catch {
+        // Bỏ qua nếu context đã đóng
+      }
+    }
     const nodes: Array<AudioNode | null> = [
       this.delaySend,
       this.delayNode,
       this.delayFilter,
       this.delayFeedback,
       this.delayWet,
+      this.delayReverbSend,
+      this.reverbSend,
+      this.reverbNode,
+      this.reverbFilter,
+      this.reverbReturnHp,
+      this.reverbWet,
       this.filter,
       this.saturator,
       this.highpass,
       this.warmthEq,
       this.presenceEq,
       this.antiBuzzEq,
+      this.highShelf,
       this.makeupGain,
       this.limiter,
     ];
@@ -1075,7 +1325,7 @@ export class CodexMusicEngine {
       src.buffer = this.buffers.vinyl;
       src.loop = true;
       const g = this.ctx.createGain();
-      g.gain.value = 0.25;
+      g.gain.value = 0.18;
       src.connect(g);
       g.connect(this.musicBus);
       src.start();
@@ -1165,74 +1415,125 @@ export class CodexMusicEngine {
       this.currentVariant.scene === 'arithmetic' ||
       this.currentVariant.scene === 'combinatorics';
 
+    const velJitter = () => 0.92 + this.rng() * 0.16;
+    const timeJitter = () => this.rng() * 0.008;
+
     if (this.kickPattern[step] && macro.density > 0.35) {
-      this.playBuffer(this.buffers.kick, when, 0.78 * idleScale);
+      this.playBuffer(this.buffers.kick, when, 0.74 * idleScale * velJitter(), 0);
     }
     if (this.rimPattern[step] && macro.density > 0.48) {
-      this.playBuffer(this.buffers.rim, when, 0.48 * idleScale);
+      this.playBuffer(this.buffers.rim, when + timeJitter(), 0.44 * idleScale * velJitter(), 0.20);
     }
     if (this.hatPattern[step] && (!this.readingIdle || step % 4 === 2)) {
-      const accent = step % 4 === 2 ? 1.0 : 0.65;
-      this.playBuffer(this.buffers.hat, when, 0.34 * macro.density * accent * idleScale);
+      const accent = step % 4 === 2 ? 1.0 : 0.62;
+      this.playBuffer(
+        this.buffers.hat,
+        when + timeJitter(),
+        0.30 * macro.density * accent * idleScale * velJitter(),
+        0.12
+      );
     }
 
     if (step === 0) {
-      this.playVirtualBass(chord.bassHz, when, 0.68 * idleScale, barDurSec * 0.46);
+      this.playVirtualBass(chord.bassHz, when, 0.66 * idleScale, barDurSec * 0.56);
       this.playWarmPadChord(
         chord.padHz,
         when,
-        0.26 * macro.brightness * idleScale,
-        barDurSec * 0.98
+        0.28 * macro.brightness * idleScale,
+        barDurSec + TIMBRE_CONFIG.padOverlapSec
       );
       this.playFmRhodesChord(
         chord.chordHz,
         when,
-        0.34 * macro.brightness * idleScale,
-        barDurSec * 0.62
+        0.32 * macro.brightness * idleScale,
+        barDurSec * 0.72
       );
     } else if (isRichGroove && step === 6 && macro.phase !== 'drift') {
       this.playFmRhodesChord(
         chord.chordHz.slice(1),
-        when,
-        0.22 * macro.brightness * idleScale,
-        barDurSec * 0.28
+        when + timeJitter(),
+        0.20 * macro.brightness * idleScale,
+        barDurSec * 0.34
       );
     } else if (step === 8 && macro.phase !== 'drift') {
       const midBass =
         this.currentVariant.scene === 'axiom_shop' || this.currentVariant.scene === 'gacha'
           ? chord.bassHz * 1.5
           : modeDegreeToFreq(this.currentVariant.mode, this.markovState, 0);
-      this.playVirtualBass(midBass, when, 0.52 * idleScale, barDurSec * 0.32);
+      this.playVirtualBass(midBass, when, 0.48 * idleScale, barDurSec * 0.38);
     } else if (isRichGroove && step === 10) {
       this.playFmRhodesChord(
         chord.chordHz,
-        when,
-        0.24 * macro.brightness * idleScale,
-        barDurSec * 0.36
+        when + timeJitter(),
+        0.22 * macro.brightness * idleScale,
+        barDurSec * 0.42
       );
     } else if (step === 14 && (this.currentVariant.scene === 'gacha' || this.currentVariant.scene === 'axiom_shop')) {
-      this.playVirtualBass(chord.bassHz * 2, when, 0.34 * idleScale, barDurSec * 0.14);
+      this.playVirtualBass(chord.bassHz * 2, when, 0.30 * idleScale, barDurSec * 0.18);
     }
 
     if (this.pluckPattern[step] && this.rng() < this.currentVariant.melodyDensity * macro.density) {
       this.markovState = nextMarkovState(this.currentVariant.mode, this.markovState, this.rng);
       const octave = step % 4 === 0 && macro.phase === 'bloom' ? 3 : 2;
       const freq = modeDegreeToFreq(this.currentVariant.mode, this.markovState, octave);
-      this.playGlassPluck(freq, when, 0.32 * idleScale, 0.48);
+      const pan = this.pluckSide * TIMBRE_CONFIG.pluckPanSpread;
+      this.pluckSide = this.pluckSide === 1 ? -1 : 1;
+      this.playGlassPluck(
+        freq,
+        when + timeJitter(),
+        0.30 * idleScale * velJitter(),
+        0.64,
+        pan
+      );
     }
   }
 
-  private playBuffer(buffer: AudioBuffer, when: number, gainValue: number): void {
+  private connectOutput(
+    source: AudioNode,
+    pan: number,
+    reverbSendLevel: number,
+    delaySendLevel: number
+  ): void {
+    let target: AudioNode = source;
+    if (!this.ecoMode && Math.abs(pan) > 0.001 && typeof this.ctx.createStereoPanner === 'function') {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-0.45, Math.min(0.45, pan));
+      source.connect(panner);
+      target = panner;
+    }
+
+    target.connect(this.musicBus);
+
+    if (this.reverbSend && reverbSendLevel > 0) {
+      const rSend = this.ctx.createGain();
+      rSend.gain.value = reverbSendLevel;
+      target.connect(rSend);
+      rSend.connect(this.reverbSend);
+    }
+    if (this.delaySend && delaySendLevel > 0) {
+      const dSend = this.ctx.createGain();
+      dSend.gain.value = delaySendLevel;
+      target.connect(dSend);
+      dSend.connect(this.delaySend);
+    }
+  }
+
+  private playBuffer(
+    buffer: AudioBuffer,
+    when: number,
+    gainValue: number,
+    reverbSendLevel = 0
+  ): void {
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     const g = this.ctx.createGain();
     g.gain.value = gainValue;
     src.connect(g);
-    g.connect(this.musicBus);
+    this.connectOutput(g, 0, reverbSendLevel, 0);
     src.start(when);
   }
 
-  /** Virtual Bass kèm tầng hài quãng 8 trên giúp bass rõ tiếng trên loa điện thoại (>140 Hz). */
+  /** Virtual Bass tròn ấm qua LPF mềm + hài sin quãng 8/bậc 3 giúp rõ tiếng trên loa điện thoại (>140 Hz). */
   private playVirtualBass(freq: number, when: number, gainValue: number, dur: number): void {
     const osc = this.ctx.createOscillator();
     osc.setPeriodicWave(this.bassWave);
@@ -1240,30 +1541,63 @@ export class CodexMusicEngine {
 
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
-    g.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue), when + 0.02);
+    g.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue), when + TIMBRE_CONFIG.bassAttackSec);
     g.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
 
-    osc.connect(g);
-    g.connect(this.musicBus);
+    if (!this.ecoMode) {
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.max(TIMBRE_CONFIG.bassCutoffHz, freq * 3.8), when);
+      lp.Q.value = 0.65;
+      osc.connect(lp);
+      lp.connect(g);
+    } else {
+      osc.connect(g);
+    }
+    this.connectOutput(g, 0, 0.08, 0);
     osc.start(when);
-    osc.stop(when + dur + 0.04);
+    osc.stop(when + dur + 0.06);
 
+    // Tầng hài sin quãng 8 trên (thay triangle thô) cho độ rõ trên loa điện thoại mà không rè mũi
     if (freq < 140) {
       const upper = this.ctx.createOscillator();
-      upper.type = 'triangle';
+      upper.type = 'sine';
       upper.frequency.setValueAtTime(freq * 2, when);
       const ug = this.ctx.createGain();
       ug.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
-      ug.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue * 0.42), when + 0.025);
-      ug.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.85);
+      ug.gain.exponentialRampToValueAtTime(
+        safeExpTarget(gainValue * TIMBRE_CONFIG.bassOctaveHarmonic),
+        when + TIMBRE_CONFIG.bassAttackSec + 0.008
+      );
+      ug.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.88);
       upper.connect(ug);
-      ug.connect(this.musicBus);
+      this.connectOutput(ug, 0, 0.12, 0);
       upper.start(when);
-      upper.stop(when + dur + 0.04);
+      upper.stop(when + dur + 0.06);
+
+      if (!this.ecoMode && freq < 110) {
+        const third = this.ctx.createOscillator();
+        third.type = 'sine';
+        third.frequency.setValueAtTime(freq * 3, when);
+        const tg = this.ctx.createGain();
+        tg.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
+        tg.gain.exponentialRampToValueAtTime(
+          safeExpTarget(gainValue * TIMBRE_CONFIG.bassThirdHarmonic),
+          when + TIMBRE_CONFIG.bassAttackSec + 0.012
+        );
+        tg.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.72);
+        third.connect(tg);
+        tg.connect(this.musicBus);
+        third.start(when);
+        third.stop(when + dur + 0.06);
+      }
     }
   }
 
-  /** Lớp pad nền ấm liền mạch cả ô nhịp (bỏ 1 voice ở chế độ ECO). */
+  /**
+   * Lush Analog Pad: cặp oscillator detune tinh tế + bộ lọc LPF thở chậm theo ô nhịp + reverb rộng.
+   * Ở chế độ ECO giảm còn 1 voice mỗi nốt nhưng vẫn giữ padWave + detune nhẹ và envelope mượt.
+   */
   private playWarmPadChord(
     freqs: readonly number[],
     when: number,
@@ -1272,31 +1606,69 @@ export class CodexMusicEngine {
   ): void {
     const activeFreqs = this.ecoMode ? freqs.slice(0, 2) : freqs;
     const perNote = gainValue / Math.max(1, activeFreqs.length);
-    const attack = Math.min(0.22, dur * 0.2);
+    const attack = Math.min(TIMBRE_CONFIG.padMaxAttackSec, dur * TIMBRE_CONFIG.padAttackRatio);
+    const baseCut = this.currentVariant.baseCutoffHz;
 
     for (let i = 0; i < activeFreqs.length; i++) {
-      const osc = this.ctx.createOscillator();
-      osc.type = i === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(activeFreqs[i], when);
+      const freq = activeFreqs[i];
+      const normPos = activeFreqs.length > 1 ? (i / (activeFreqs.length - 1)) * 2 - 1 : 0;
+      const pan = normPos * TIMBRE_CONFIG.padPanSpread;
 
       const env = this.ctx.createGain();
       env.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
       env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote), when + attack);
-      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote * 0.72), when + dur * 0.7);
+      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote * 0.76), when + dur * 0.68);
       env.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
 
-      osc.connect(env);
-      env.connect(this.musicBus);
-      if (this.delaySend && i === activeFreqs.length - 1) {
-        env.connect(this.delaySend);
+      if (!this.ecoMode) {
+        const pairFilter = this.ctx.createBiquadFilter();
+        pairFilter.type = 'lowpass';
+        pairFilter.Q.value = 0.65;
+        const startHz = Math.max(420, baseCut * TIMBRE_CONFIG.padFilterStartMul);
+        const peakHz = Math.min(3400, Math.max(760, baseCut * TIMBRE_CONFIG.padFilterPeakMul));
+        const endHz = Math.max(380, baseCut * TIMBRE_CONFIG.padFilterEndMul);
+        pairFilter.frequency.setValueAtTime(startHz, when);
+        pairFilter.frequency.exponentialRampToValueAtTime(peakHz, when + dur * 0.45);
+        pairFilter.frequency.exponentialRampToValueAtTime(endHz, when + dur);
+
+        const detuneOffsets: readonly [number, number] = [
+          -TIMBRE_CONFIG.padDetuneCents + i * 0.7,
+          TIMBRE_CONFIG.padDetuneCents + i * 0.9,
+        ];
+        for (const cents of detuneOffsets) {
+          const osc = this.ctx.createOscillator();
+          osc.setPeriodicWave(this.padWave);
+          osc.frequency.setValueAtTime(freq, when);
+          osc.detune.setValueAtTime(cents, when);
+          const subGain = this.ctx.createGain();
+          subGain.gain.value = 0.56;
+          osc.connect(subGain);
+          subGain.connect(pairFilter);
+          osc.start(when);
+          osc.stop(when + dur + 0.08);
+        }
+
+        pairFilter.connect(env);
+        this.connectOutput(env, pan, 0.72, 0.14);
+      } else {
+        const osc = this.ctx.createOscillator();
+        osc.setPeriodicWave(this.padWave);
+        osc.frequency.setValueAtTime(freq, when);
+        osc.detune.setValueAtTime(
+          i % 2 === 0 ? -TIMBRE_CONFIG.padEcoDetuneCents : TIMBRE_CONFIG.padEcoDetuneCents,
+          when
+        );
+        osc.connect(env);
+        this.connectOutput(env, 0, 0, 0);
+        osc.start(when);
+        osc.stop(when + dur + 0.06);
       }
-      osc.start(when);
-      osc.stop(when + dur + 0.05);
     }
   }
 
   /**
-   * FM Rhodes: 3 toán tử (carrier + 2 modulator) ở chế độ thường; giảm còn 2 toán tử ở ECO.
+   * Felt Warm Rhodes: micro-strum tự nhiên, attack FM mềm (không chói đầu nốt), LPF ấm và send reverb/delay.
+   * Ở chế độ ECO giảm còn 2 toán tử FM dịu, vẫn micro-strum.
    */
   private playFmRhodesChord(
     freqs: readonly number[],
@@ -1305,17 +1677,28 @@ export class CodexMusicEngine {
     dur: number
   ): void {
     const perNote = gainValue / Math.max(1, freqs.length);
-    for (const freq of freqs) {
+    for (let i = 0; i < freqs.length; i++) {
+      const freq = freqs[i];
+      const startAt = when + i * TIMBRE_CONFIG.rhodesStrumSec;
+      const normPos = freqs.length > 1 ? (i / (freqs.length - 1)) * 2 - 1 : 0;
+      const pan = normPos * 0.22;
+      const noteAccent = i === 0 ? 1.05 : i === freqs.length - 1 ? 0.96 : 0.88;
+
       const carrier = this.ctx.createOscillator();
       carrier.type = 'sine';
-      carrier.frequency.setValueAtTime(freq, when);
+      carrier.frequency.setValueAtTime(freq, startAt);
 
       const mod1 = this.ctx.createOscillator();
       mod1.type = 'sine';
-      mod1.frequency.setValueAtTime(freq * 2, when);
+      mod1.frequency.setValueAtTime(freq * 2, startAt);
       const mod1Gain = this.ctx.createGain();
-      mod1Gain.gain.setValueAtTime(freq * 0.65, when);
-      mod1Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.48);
+      const mod1Peak = safeExpTarget(freq * TIMBRE_CONFIG.rhodesModIndex);
+      mod1Gain.gain.setValueAtTime(EXP_RAMP_FLOOR, startAt);
+      mod1Gain.gain.exponentialRampToValueAtTime(
+        mod1Peak,
+        startAt + TIMBRE_CONFIG.rhodesModAttackSec
+      );
+      mod1Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, startAt + dur * 0.54);
       mod1.connect(mod1Gain);
       mod1Gain.connect(carrier.frequency);
 
@@ -1323,66 +1706,128 @@ export class CodexMusicEngine {
       if (!this.ecoMode) {
         mod2 = this.ctx.createOscillator();
         mod2.type = 'sine';
-        mod2.frequency.setValueAtTime(freq * 3, when);
+        mod2.frequency.setValueAtTime(freq * 3, startAt);
         const mod2Gain = this.ctx.createGain();
-        mod2Gain.gain.setValueAtTime(freq * 0.22, when);
-        mod2Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.26);
+        const mod2Peak = safeExpTarget(freq * TIMBRE_CONFIG.rhodesMod2Index);
+        mod2Gain.gain.setValueAtTime(EXP_RAMP_FLOOR, startAt);
+        mod2Gain.gain.exponentialRampToValueAtTime(mod2Peak, startAt + 0.018);
+        mod2Gain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, startAt + dur * 0.20);
         mod2.connect(mod2Gain);
         mod2Gain.connect(mod1.frequency);
       }
 
       const env = this.ctx.createGain();
-      env.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
-      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote), when + 0.022);
-      env.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
+      env.gain.setValueAtTime(EXP_RAMP_FLOOR, startAt);
+      env.gain.exponentialRampToValueAtTime(safeExpTarget(perNote * noteAccent), startAt + 0.028);
+      env.gain.exponentialRampToValueAtTime(
+        safeExpTarget(perNote * noteAccent * 0.52),
+        startAt + dur * 0.42
+      );
+      env.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, startAt + dur);
 
-      carrier.connect(env);
-      env.connect(this.musicBus);
-      if (this.delaySend) {
-        env.connect(this.delaySend);
+      if (!this.ecoMode) {
+        const feltLp = this.ctx.createBiquadFilter();
+        feltLp.type = 'lowpass';
+        feltLp.Q.value = 0.6;
+        feltLp.frequency.setValueAtTime(
+          Math.max(900, Math.min(TIMBRE_CONFIG.rhodesBodyCutoffHz, freq * 6.5)),
+          startAt
+        );
+        feltLp.frequency.exponentialRampToValueAtTime(
+          TIMBRE_CONFIG.rhodesEndCutoffHz,
+          startAt + dur * 0.85
+        );
+        carrier.connect(feltLp);
+        feltLp.connect(env);
+        this.connectOutput(env, pan, 0.58, 0.26);
+      } else {
+        carrier.connect(env);
+        this.connectOutput(env, 0, 0, 0);
       }
 
-      carrier.start(when);
-      mod1.start(when);
-      mod2?.start(when);
+      carrier.start(startAt);
+      mod1.start(startAt);
+      mod2?.start(startAt);
 
-      const stopAt = when + dur + 0.05;
+      const stopAt = startAt + dur + 0.06;
       carrier.stop(stopAt);
       mod1.stop(stopAt);
       mod2?.stop(stopAt);
     }
   }
 
-  /** Glass pluck 2 toán tử (carrier + 1 modulator) có send delay ở chế độ thường. */
-  private playGlassPluck(freq: number, when: number, gainValue: number, dur: number): void {
+  /**
+   * Soft Resonant Kalimba/Celesta Pluck: hài 2.0x mượt (bỏ 2.5x chói), attack 16 ms không click,
+   * pitch settle tự nhiên, LPF dịu + stereo reverb & delay wash.
+   */
+  private playGlassPluck(
+    freq: number,
+    when: number,
+    gainValue: number,
+    dur: number,
+    pan = 0
+  ): void {
     const carrier = this.ctx.createOscillator();
     carrier.type = 'sine';
-    carrier.frequency.setValueAtTime(freq, when);
+    carrier.frequency.setValueAtTime(freq * 1.005, when);
+    carrier.frequency.exponentialRampToValueAtTime(safeExpTarget(freq), when + 0.014);
 
     const mod = this.ctx.createOscillator();
     mod.type = 'sine';
-    mod.frequency.setValueAtTime(freq * 2.5, when);
+    mod.frequency.setValueAtTime(freq * TIMBRE_CONFIG.pluckModRatio, when);
     const modGain = this.ctx.createGain();
-    modGain.gain.setValueAtTime(freq * 0.55, when);
-    modGain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.32);
+    modGain.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
+    modGain.gain.exponentialRampToValueAtTime(
+      safeExpTarget(freq * TIMBRE_CONFIG.pluckModIndex),
+      when + TIMBRE_CONFIG.pluckAttackSec
+    );
+    modGain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.36);
     mod.connect(modGain);
     modGain.connect(carrier.frequency);
 
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
-    env.gain.exponentialRampToValueAtTime(safeExpTarget(gainValue), when + 0.008);
+    env.gain.exponentialRampToValueAtTime(
+      safeExpTarget(gainValue),
+      when + TIMBRE_CONFIG.pluckAttackSec
+    );
     env.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur);
 
-    carrier.connect(env);
-    env.connect(this.musicBus);
-    if (this.delaySend) {
-      env.connect(this.delaySend);
+    if (!this.ecoMode) {
+      const voiceLp = this.ctx.createBiquadFilter();
+      voiceLp.type = 'lowpass';
+      voiceLp.Q.value = 0.6;
+      voiceLp.frequency.setValueAtTime(TIMBRE_CONFIG.pluckCutoffStartHz, when);
+      voiceLp.frequency.exponentialRampToValueAtTime(TIMBRE_CONFIG.pluckCutoffEndHz, when + dur * 0.78);
+      carrier.connect(voiceLp);
+      voiceLp.connect(env);
+
+      // Hài quãng 8 rất khẽ cho độ ngân chuông mượt mà không chói vùng 2.5–4 kHz
+      const halo = this.ctx.createOscillator();
+      halo.type = 'sine';
+      halo.frequency.setValueAtTime(freq * 2, when);
+      const haloGain = this.ctx.createGain();
+      haloGain.gain.setValueAtTime(EXP_RAMP_FLOOR, when);
+      haloGain.gain.exponentialRampToValueAtTime(
+        safeExpTarget(gainValue * 0.14),
+        when + TIMBRE_CONFIG.pluckAttackSec + 0.01
+      );
+      haloGain.gain.exponentialRampToValueAtTime(EXP_RAMP_FLOOR, when + dur * 0.58);
+      halo.connect(haloGain);
+      haloGain.connect(voiceLp);
+      halo.start(when);
+      halo.stop(when + dur + 0.05);
+
+      this.connectOutput(env, pan, 0.76, 0.44);
+    } else {
+      carrier.connect(env);
+      this.connectOutput(env, 0, 0, 0);
     }
 
     carrier.start(when);
     mod.start(when);
-    carrier.stop(when + dur + 0.04);
-    mod.stop(when + dur + 0.04);
+    carrier.stop(when + dur + 0.05);
+    mod.stop(when + dur + 0.05);
   }
 
   /** Neo hợp âm trung tính Dsus2 khi chuyển tab/lĩnh vực. */
@@ -1390,7 +1835,7 @@ export class CodexMusicEngine {
     if (this.disposed || (this.ctx.state as string) !== 'running') return;
     const now = this.ctx.currentTime;
     try {
-      this.playFmRhodesChord(DSUS2_FREQS, now + 0.01, 0.24, 0.95);
+      this.playFmRhodesChord(DSUS2_FREQS, now + 0.01, 0.24, 1.15);
     } catch {
       // Bỏ qua nếu context vừa bị khóa
     }

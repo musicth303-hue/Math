@@ -10,6 +10,8 @@ import {
   MUSIC_SCENES,
   PHONE_MASTERING_CONFIG,
   SCENE_CHORD_PROGRESSIONS,
+  TIMBRE_CONFIG,
+  buildWarmHallImpulse,
   getSceneBarChord,
 } from '../codexMusic';
 import {
@@ -41,6 +43,7 @@ function makeMockAudioContext(initialState: string = 'running') {
     startedAt: number | null;
     stoppedAt: number | null;
     freqValues: number[];
+    detuneValues: number[];
   }> = [];
   const filters: Array<{
     type: string;
@@ -53,9 +56,17 @@ function makeMockAudioContext(initialState: string = 'running') {
     ratio: number;
     knee: number;
   }> = [];
-  const buffersCreated: Array<{ channels: number; length: number; sampleRate: number }> = [];
+  const buffersCreated: Array<{
+    channels: number;
+    length: number;
+    sampleRate: number;
+    data: Float32Array[];
+  }> = [];
   const bufferSources: Array<{ loop: boolean; startedAt: number | null }> = [];
   const delays: Array<{ maxDelayTime: number }> = [];
+  const convolvers: Array<{ buffer: AudioBuffer | null; normalize: boolean; disconnected: boolean }> = [];
+  const panners: Array<{ panValue: number }> = [];
+  const connections: Array<{ from: string; to: string }> = [];
   const listeners = new Map<string, Set<() => void>>();
 
   const makeParam = (initial = 0, onSet?: (v: number) => void) => {
@@ -93,7 +104,10 @@ function makeMockAudioContext(initialState: string = 'running') {
     const rec = { kind, disconnected: false };
     createdNodes.push(rec);
     return {
-      connect: vi.fn(),
+      __kind: kind,
+      connect: vi.fn((dest?: { __kind?: string }) => {
+        connections.push({ from: kind, to: dest?.__kind ?? 'unknown' });
+      }),
       disconnect: vi.fn(() => {
         rec.disconnected = true;
       }),
@@ -208,12 +222,55 @@ function makeMockAudioContext(initialState: string = 'running') {
       delays.push({ maxDelayTime });
       return { ...base, delayTime: makeParam(0) };
     }),
+    createConvolver: vi.fn(() => {
+      const base = trackNode('convolver');
+      const rec = { buffer: null as AudioBuffer | null, normalize: true, disconnected: false };
+      convolvers.push(rec);
+      return {
+        ...base,
+        disconnect: vi.fn(() => {
+          rec.disconnected = true;
+          base.disconnect();
+        }),
+        get buffer() {
+          return rec.buffer;
+        },
+        set buffer(v: AudioBuffer | null) {
+          rec.buffer = v;
+        },
+        get normalize() {
+          return rec.normalize;
+        },
+        set normalize(v: boolean) {
+          rec.normalize = v;
+        },
+      };
+    }),
+    createStereoPanner: vi.fn(() => {
+      const base = trackNode('stereoPanner');
+      const rec = { panValue: 0 };
+      panners.push(rec);
+      const panParam = makeParam(0, (v) => {
+        rec.panValue = v;
+      });
+      Object.defineProperty(panParam, 'value', {
+        get: () => rec.panValue,
+        set: (v: number) => {
+          rec.panValue = v;
+        },
+        configurable: true,
+      });
+      return { ...base, pan: panParam };
+    }),
     createPeriodicWave: vi.fn(() => ({})),
     createBuffer: vi.fn((channels: number, length: number, sampleRate: number) => {
-      buffersCreated.push({ channels, length, sampleRate });
-      const data = new Float32Array(length);
+      const channelData = Array.from({ length: channels }, () => new Float32Array(length));
+      buffersCreated.push({ channels, length, sampleRate, data: channelData });
       return {
-        getChannelData: () => data,
+        numberOfChannels: channels,
+        length,
+        sampleRate,
+        getChannelData: (ch: number) => channelData[ch] ?? channelData[0],
       };
     }),
     createBufferSource: vi.fn(() => {
@@ -243,8 +300,17 @@ function makeMockAudioContext(initialState: string = 'running') {
         startedAt: null as number | null,
         stoppedAt: null as number | null,
         freqValues: [] as number[],
+        detuneValues: [] as number[],
       };
       oscillators.push(rec);
+      const detuneParam = makeParam(0, (v) => rec.detuneValues.push(v));
+      Object.defineProperty(detuneParam, 'value', {
+        get: () => rec.detuneValues[rec.detuneValues.length - 1] ?? 0,
+        set: (v: number) => {
+          rec.detuneValues.push(v);
+        },
+        configurable: true,
+      });
       return {
         ...base,
         get type() {
@@ -254,7 +320,7 @@ function makeMockAudioContext(initialState: string = 'running') {
           rec.type = v;
         },
         frequency: makeParam(440, (v) => rec.freqValues.push(v)),
-        detune: makeParam(0),
+        detune: detuneParam,
         setPeriodicWave: vi.fn(),
         start: vi.fn((t = 0) => {
           rec.startedAt = t;
@@ -277,6 +343,9 @@ function makeMockAudioContext(initialState: string = 'running') {
     buffersCreated,
     bufferSources,
     delays,
+    convolvers,
+    panners,
+    connections,
   };
 }
 
@@ -638,6 +707,155 @@ describe('CodexHub audio boot, suspended unlock & recovery', () => {
     expect(() => sfx.playUiTick('select')).not.toThrow();
 
     await Promise.resolve();
+    engine.dispose();
+  });
+});
+
+describe('codexMusic v10.2a — timbre, warmth & organic space', () => {
+  it('defines warm, anti-harsh synthesis parameters in TIMBRE_CONFIG', () => {
+    expect(TIMBRE_CONFIG.padDetuneCents).toBeGreaterThanOrEqual(4);
+    expect(TIMBRE_CONFIG.padDetuneCents).toBeLessThanOrEqual(14);
+    expect(TIMBRE_CONFIG.rhodesModIndex).toBeGreaterThan(0);
+    expect(TIMBRE_CONFIG.rhodesModIndex).toBeLessThan(0.4);
+    expect(TIMBRE_CONFIG.rhodesStrumSec).toBeGreaterThanOrEqual(0.01);
+    expect(TIMBRE_CONFIG.pluckAttackSec).toBeGreaterThanOrEqual(0.012);
+    expect(TIMBRE_CONFIG.pluckModRatio).toBe(2);
+    expect(TIMBRE_CONFIG.reverbDurationSec).toBeGreaterThanOrEqual(1.8);
+    expect(TIMBRE_CONFIG.highShelfGainDb).toBeLessThan(0);
+    expect(PHONE_MASTERING_CONFIG.antiBuzzGainDb).toBeLessThanOrEqual(-3.5);
+  });
+
+  it('builds a decorrelated, mono-safe, smoothly decaying stereo warm hall impulse response', () => {
+    const mock = makeMockAudioContext('running');
+    const ir = buildWarmHallImpulse(mock.ctx, 2.2);
+
+    expect(ir.numberOfChannels).toBe(2);
+    const L = ir.getChannelData(0);
+    const R = ir.getChannelData(1);
+    expect(L.length).toBeGreaterThan(mock.ctx.sampleRate * 2);
+
+    let earlyPeak = 0;
+    let bodySumSq = 0;
+    let tailSumSq = 0;
+    let sumSqL = 0;
+    let sumSqR = 0;
+    let diffCount = 0;
+
+    const fadeSamples = Math.floor(mock.ctx.sampleRate * 0.008);
+    const bodyStart = Math.floor(L.length * 0.04);
+    const bodyEnd = Math.floor(L.length * 0.25);
+    const tailStart = Math.floor(L.length * 0.75);
+
+    let allFinite = true;
+    for (let i = 0; i < L.length; i++) {
+      if (!Number.isFinite(L[i]) || !Number.isFinite(R[i])) allFinite = false;
+      if (i < fadeSamples) earlyPeak = Math.max(earlyPeak, Math.abs(L[i]));
+      if (i >= bodyStart && i < bodyEnd) bodySumSq += L[i] * L[i];
+      if (i >= tailStart) tailSumSq += L[i] * L[i];
+      sumSqL += L[i] * L[i];
+      sumSqR += R[i] * R[i];
+      if (Math.abs(L[i] - R[i]) > 1e-5) diffCount++;
+    }
+    expect(allFinite).toBe(true);
+
+    const bodyRms = Math.sqrt(bodySumSq / Math.max(1, bodyEnd - bodyStart));
+    const tailRms = Math.sqrt(tailSumSq / Math.max(1, L.length - tailStart));
+    const rmsL = Math.sqrt(sumSqL / L.length);
+    const rmsR = Math.sqrt(sumSqR / R.length);
+
+    expect(rmsL).toBeGreaterThan(0.01);
+    expect(tailRms).toBeLessThan(bodyRms * 0.25);
+    expect(Math.abs(rmsL - rmsR) / rmsL).toBeLessThan(0.25);
+    expect(diffCount).toBeGreaterThan(L.length * 0.5);
+    expect(earlyPeak).toBeLessThan(0.6);
+  });
+
+  it('adds warm hall convolver, highshelf roll-off, detuned pad voices, staggered Rhodes & clean dispose on non-ECO mode', () => {
+    const mock = makeMockAudioContext('running');
+    const scheduled: Array<() => void> = [];
+    let fakeNow = 1000;
+
+    const engine = new CodexMusicEngine({
+      audioContext: mock.ctx,
+      ecoMode: false,
+      nowMsFn: () => fakeNow,
+      setTimeoutFn: (cb) => {
+        scheduled.push(cb);
+        return scheduled.length as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearTimeoutFn: () => {},
+    });
+
+    expect(mock.convolvers).toHaveLength(1);
+    expect(mock.convolvers[0].buffer).not.toBeNull();
+    expect(mock.filters.some((f) => f.type === 'highshelf' && f.gainValue < 0)).toBe(true);
+    // Reverb/delay return must NOT loop through WaveShaper distortion; connect into EQ stage (biquad)
+    expect(mock.connections.filter((c) => c.from === 'convolver' && c.to === 'biquad').length).toBeGreaterThanOrEqual(1);
+
+    engine.setScene('geometry');
+    engine.start();
+    fakeNow += 28;
+    mock.raw.currentTime += 0.12;
+    scheduled.shift()?.();
+
+    const activeOscs = mock.oscillators.filter((o) => o.startedAt !== null);
+    // Detuned pad pairs produce non-zero detune offsets for chorus warmth
+    const detunedOscs = activeOscs.filter((o) => o.detuneValues.some((d) => Math.abs(d) >= 3));
+    expect(detunedOscs.length).toBeGreaterThanOrEqual(4);
+
+    // Subtle stereo panning used on headphones while staying mono-safe
+    expect(mock.panners.some((p) => Math.abs(p.panValue) > 0.05 && Math.abs(p.panValue) < 0.6)).toBe(true);
+
+    // Humanized micro-strum: distinct note start times inside bar 0
+    const distinctStartTimes = new Set(activeOscs.map((o) => Math.round((o.startedAt ?? 0) * 1000)));
+    expect(distinctStartTimes.size).toBeGreaterThanOrEqual(4);
+
+    // No raw triangle upper-octave buzz on bass or pad
+    expect(activeOscs.some((o) => o.type === 'triangle')).toBe(false);
+
+    // Safe dispose disconnects convolver cleanly
+    engine.dispose();
+    expect(mock.convolvers[0].disconnected).toBe(true);
+    expect(mock.convolvers[0].buffer).toBeNull();
+  });
+
+  it('keeps ECO mode lightweight (no convolver/delay/panners, 1 idle osc) yet still warm', () => {
+    const mock = makeMockAudioContext('running');
+    const scheduled: Array<() => void> = [];
+    let fakeNow = 1000;
+
+    const engine = new CodexMusicEngine({
+      audioContext: mock.ctx,
+      ecoMode: true,
+      nowMsFn: () => fakeNow,
+      setTimeoutFn: (cb) => {
+        scheduled.push(cb);
+        return scheduled.length as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearTimeoutFn: () => {},
+    });
+
+    expect(mock.convolvers).toHaveLength(0);
+    expect(mock.delays).toHaveLength(0);
+    expect(mock.panners).toHaveLength(0);
+    expect(mock.oscillators.filter((o) => o.startedAt !== null)).toHaveLength(1);
+
+    engine.setScene('axiom_shop');
+    engine.start();
+    fakeNow += 28;
+    mock.raw.currentTime += 0.12;
+    scheduled.shift()?.();
+
+    const activeOscs = mock.oscillators.filter((o) => o.startedAt !== null);
+    // Still uses warm detuned subtle offset and rounded sine bass overtone (no nasal triangle)
+    expect(activeOscs.some((o) => o.detuneValues.some((d) => Math.abs(d) > 0))).toBe(true);
+    expect(activeOscs.some((o) => o.type === 'triangle')).toBe(false);
+
+    const expRamps = mock.ramps.filter((r) => r.method === 'exponentialRampToValueAtTime');
+    for (const r of expRamps) {
+      expect(r.value).toBeGreaterThanOrEqual(EXP_RAMP_FLOOR);
+    }
+
     engine.dispose();
   });
 });
