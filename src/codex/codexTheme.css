@@ -522,9 +522,799 @@
   }
 
   .mr-codex-root .mr-codex-header,
-  .mr-codex-root .mr-codex-modal {
+  .mr-codex-root .mr-codex-modal,
+  .mr-codex-root .mr-codex-hub-topbar,
+  .mr-codex-root .mr-codex-bottom-nav {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: var(--surface-1);
+  }
+}
+
+/* ─── v10c Hub Shell, Shop, Gacha & Synthesis ─── */
+
+.mr-codex-root.mr-codex-hub-shell {
+  min-height: 100dvh;
+  padding-bottom: 6rem;
+  overflow-x: clip;
+}
+
+.mr-codex-root .mr-codex-hub-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--chrome-glass);
+  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.mr-codex-root .mr-codex-hub-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mr-codex-root .mr-codex-hub-balances {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mr-codex-root .mr-codex-currency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.mr-codex-root .mr-codex-currency-pill.is-lux {
+  color: var(--rarity-mythic);
+}
+
+.mr-codex-root .mr-codex-currency-pill.is-axiom {
+  color: var(--rarity-rare);
+}
+
+.mr-codex-root .mr-codex-hub-toggles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mr-codex-root .mr-codex-icon-btn {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-icon-btn[aria-pressed='true'] {
+  border-color: var(--rarity-mythic);
+  color: var(--rarity-mythic);
+  background: var(--surface-3);
+}
+
+.mr-codex-root .mr-codex-hub-body {
+  padding: 12px 14px 24px;
+}
+
+.mr-codex-root .mr-codex-bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: var(--chrome-glass);
+  border-top: 1px solid var(--border-subtle);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.mr-codex-root .mr-codex-nav-btn {
+  min-height: 48px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.4;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.mr-codex-root .mr-codex-nav-btn[aria-selected='true'] {
+  border-color: var(--rarity-mythic);
+  background: var(--surface-3);
+  color: var(--ink-primary);
+}
+
+/* ─── Panels & Controls ─── */
+
+.mr-codex-root .mr-codex-shop,
+.mr-codex-root .mr-codex-synth-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mr-codex-root .mr-codex-notice {
+  padding: 10px 12px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--rarity-mythic);
+  background: var(--surface-2);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: rgba(20, 24, 33, 0.88);
+}
+
+.mr-codex-root .mr-codex-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mr-codex-root .mr-codex-panel-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-panel-sub {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-tabular,
+.mr-codex-root .mr-codex-tabular-pill {
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-tabular-pill {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-2);
+  color: var(--ink-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-pack-selector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mr-codex-root .mr-codex-pack-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--ink-secondary);
+  font-size: 0.74rem;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-pack-tab[aria-selected='true'] {
+  border-color: var(--rarity-mythic);
+  background: var(--surface-3);
+  color: var(--ink-primary);
+}
+
+.mr-codex-root .mr-codex-domain-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mr-codex-root .mr-codex-domain-chip {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--ink-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-domain-chip[aria-pressed='true'] {
+  border-color: var(--rarity-rare);
+  background: var(--surface-3);
+  color: var(--ink-primary);
+}
+
+.mr-codex-root .mr-codex-tear-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  border-radius: var(--radius-inner);
+  border: 1px dashed var(--rarity-mythic);
+  background: var(--surface-1);
+  overflow: hidden;
+  user-select: none;
+  cursor: grab;
+}
+
+.mr-codex-root .mr-codex-tear-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-3);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.mr-codex-root .mr-codex-tear-label {
+  position: relative;
+  z-index: 1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--rarity-mythic);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-pack-actions {
+  display: flex;
+  justify-content: stretch;
+}
+
+.mr-codex-root .mr-codex-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--rarity-mythic);
+  background: var(--rarity-mythic);
+  color: #0B0D11;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-primary-btn:disabled,
+.mr-codex-root .mr-codex-small-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mr-codex-root .mr-codex-small-btn {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-2);
+  color: var(--ink-primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-small-btn.is-primary {
+  border-color: var(--rarity-mythic);
+  background: var(--rarity-mythic);
+  color: #0B0D11;
+}
+
+.mr-codex-root .mr-codex-chip-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-2);
+  color: var(--ink-primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-chip-btn[aria-pressed='true'] {
+  border-color: var(--rarity-mythic);
+  color: var(--rarity-mythic);
+}
+
+.mr-codex-root .mr-codex-offers-list,
+.mr-codex-root .mr-codex-quest-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mr-codex-root .mr-codex-offer-card,
+.mr-codex-root .mr-codex-quest-row,
+.mr-codex-root .mr-codex-freeze-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+}
+
+.mr-codex-root .mr-codex-offer-meta,
+.mr-codex-root .mr-codex-quest-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.mr-codex-root .mr-codex-owned-stamp {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--state-success);
+  color: var(--state-success);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+.mr-codex-root .mr-codex-rate-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-rate-table th,
+.mr-codex-root .mr-codex-rate-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  color: var(--ink-primary);
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-rate-table th {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.mr-codex-root .mr-codex-quest-heading {
+  margin: 4px 0 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-quest-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mr-codex-root .mr-codex-quest-reward {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--rarity-mythic);
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-quest-done {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--state-success);
+}
+
+/* ─── Gacha 5-Beat Modal ─── */
+
+.mr-codex-root .mr-codex-gacha-topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 360px;
+  gap: 8px;
+}
+
+.mr-codex-root .mr-codex-gacha-progress {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-gacha-stage,
+.mr-codex-root .mr-codex-gacha-summary,
+.mr-codex-root .mr-codex-synth-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.mr-codex-root .mr-codex-gacha-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-gacha-card {
+  width: 100%;
+  min-height: 290px;
+  padding: 18px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: transform 220ms ease, opacity 180ms ease;
+}
+
+.mr-codex-root .mr-codex-gacha-card.is-anticipation {
+  transform: scale(0.96);
+  opacity: 0.92;
+}
+
+.mr-codex-root .mr-codex-gacha-card.is-tension {
+  transform: scale(1.02);
+}
+
+.mr-codex-root .mr-codex-gacha-card.is-pre_drop {
+  transform: scale(0.94);
+  opacity: 0.55;
+}
+
+.mr-codex-root .mr-codex-gacha-card.is-reveal {
+  transform: scale(1.03);
+  opacity: 1;
+}
+
+.mr-codex-root .mr-codex-gacha-card.is-afterglow {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.mr-codex-root .mr-codex-gacha-sealed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.mr-codex-root .mr-codex-gacha-reticle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--rarity-mythic);
+}
+
+.mr-codex-root .mr-codex-gacha-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-gacha-revealed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mr-codex-root .mr-codex-gacha-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mr-codex-root .mr-codex-tag-pill,
+.mr-codex-root .mr-codex-axiom-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-2);
+  color: var(--ink-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-gacha-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  line-height: 1.3;
+}
+
+.mr-codex-root .mr-codex-gacha-formula {
+  padding: 10px 12px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--rarity-mythic);
+  font-size: 0.96rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-pity-note {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--rarity-mythic);
+  line-height: 1.4;
+}
+
+.mr-codex-root .mr-codex-gacha-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  color: var(--ink-primary);
+}
+
+.mr-codex-root .mr-codex-gacha-summary-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.mr-codex-root .mr-codex-gacha-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.mr-codex-root .mr-codex-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+}
+
+.mr-codex-root .mr-codex-summary-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.mr-codex-root .mr-codex-summary-status {
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── Synthesis Codex Ritual & Set Cards ─── */
+
+.mr-codex-root .mr-codex-synth-heading {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  text-align: center;
+}
+
+.mr-codex-root .mr-codex-synth-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 280px;
+  height: 280px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.mr-codex-root .mr-codex-synth-reticle {
+  position: absolute;
+  inset: 20px;
+  width: 240px;
+  height: 240px;
+  pointer-events: none;
+}
+
+.mr-codex-root .mr-codex-synth-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 244px;
+  height: 244px;
+  padding: 8px;
+  transition: transform 320ms ease, opacity 200ms ease;
+}
+
+.mr-codex-root .mr-codex-synth-frame.is-converge .mr-codex-synth-grid,
+.mr-codex-root .mr-codex-synth-frame.is-silence .mr-codex-synth-grid,
+.mr-codex-root .mr-codex-synth-frame.is-engrave .mr-codex-synth-grid,
+.mr-codex-root .mr-codex-synth-frame.is-seal .mr-codex-synth-grid {
+  gap: 4px;
+  transform: scale(0.96);
+}
+
+.mr-codex-root .mr-codex-synth-frame.is-silence .mr-codex-synth-grid {
+  opacity: 0.72;
+}
+
+.mr-codex-root .mr-codex-synth-shard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.mr-codex-root .mr-codex-synth-shard-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.mr-codex-root .mr-codex-synth-shard-formula {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.mr-codex-root .mr-codex-synth-core {
+  position: absolute;
+  z-index: 2;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--mythic-platinum);
+  background: var(--bg-void);
+}
+
+.mr-codex-root .mr-codex-synth-core-formula {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--mythic-platinum);
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-synth-status {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.mr-codex-root .mr-codex-synth-seal-banner {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--mythic-platinum);
+  background: var(--surface-2);
+  color: var(--mythic-platinum);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-codex-root .mr-codex-synth-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mr-codex-root .mr-codex-shard-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: var(--radius-inner);
+  border: 1px dashed var(--border-hairline);
+  background: var(--surface-1);
+}
+
+.mr-codex-root .mr-codex-shard-tile.is-owned {
+  border-style: solid;
+  border-color: var(--state-success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-codex-root .mr-codex-gacha-card,
+  .mr-codex-root .mr-codex-synth-grid,
+  .mr-codex-root .mr-codex-nav-btn {
+    transition: opacity 150ms ease;
   }
 }

@@ -88,6 +88,7 @@ interface HomeScreenProps {
   state: PersistedState;
   onSelectMode: (mode: SessionModeId) => void;
   onOpenArena?: () => void;
+  onOpenCodex?: () => void;
   onChangeDuration: (durationSec: number | null) => void;
   onChangeRange: (rangeId: LevelRange['id']) => void;
   onChangeInputMode: (inputMode: InputMode) => void;
@@ -103,6 +104,7 @@ export function HomeScreen({
   state,
   onSelectMode,
   onOpenArena,
+  onOpenCodex,
   onChangeDuration,
   onChangeRange,
   onChangeInputMode,
@@ -638,6 +640,47 @@ export function HomeScreen({
             </div>
           </div>
           <span className="shrink-0 text-sm font-black text-[#E69F00]" aria-hidden="true">
+            →
+          </span>
+        </button>
+      )}
+
+      {/* The Codex & Axiom Shop Entry (kept separate from 19 solo modes) */}
+      {onOpenCodex && (
+        <button
+          type="button"
+          onClick={onOpenCodex}
+          className="mr-surface-raised-sm flex w-full items-center justify-between gap-3 rounded-[18px] !border-[#E8BC7A]/40 px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+          style={{
+            backgroundImage:
+              'linear-gradient(115deg, rgba(14, 17, 23, 0.96) 0%, rgba(232, 188, 122, 0.14) 100%)',
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-black text-[#0B0D11]"
+              style={{
+                background: 'linear-gradient(135deg, #E8BC7A 0%, #D8BF8E 100%)',
+              }}
+            >
+              ✦
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-sm font-black tracking-tight text-[#ECEAE4]">
+                  The Codex &amp; Shop
+                </p>
+                <span className="rounded-md bg-[#E8BC7A]/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-[#E8BC7A]">
+                  v10
+                </span>
+              </div>
+              <p className="truncate text-[10px] font-medium text-[#B5B9C4]">
+                56 thẻ 7 lĩnh vực · Axiom Shop · Ghép bộ 4 mảnh
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 text-sm font-black text-[#E8BC7A]" aria-hidden="true">
             →
           </span>
         </button>

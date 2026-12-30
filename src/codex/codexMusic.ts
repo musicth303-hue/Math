@@ -668,6 +668,11 @@ export class CodexMusicEngine {
     this.playNeutralDsus2Anchor();
   }
 
+  /** Chuyển vùng âm nhạc mượt theo tab/lĩnh vực (alias chuẩn của setScene). */
+  public switchZone(zone: MusicSceneId, variantIndex?: 0 | 1 | 2): void {
+    this.setScene(zone, variantIndex);
+  }
+
   public start(): void {
     if (this.disposed || this.running) return;
     this.running = true;

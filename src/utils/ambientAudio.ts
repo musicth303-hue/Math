@@ -455,6 +455,7 @@ class MusicalGrooveEngine {
   private trackSwitchTimer: number | null = null;
 
   private unlocked = false;
+  private externalOwnerActive = false;
   private pageHidden = false;
   private visibilityBound = false;
   private lastTickedSec: number | null = null;
@@ -585,7 +586,12 @@ class MusicalGrooveEngine {
   }
 
   private shouldPlay(): boolean {
-    return this.getTargetTrack() !== 'off' && !this.pageHidden && this.unlocked;
+    return (
+      !this.externalOwnerActive &&
+      this.getTargetTrack() !== 'off' &&
+      !this.pageHidden &&
+      this.unlocked
+    );
   }
 
   private handleVisibilityChange = () => {
@@ -746,7 +752,12 @@ class MusicalGrooveEngine {
     this.suspendTimer = window.setTimeout(() => {
       this.suspendTimer = null;
       try {
-        if (this.ctx && this.ctx.state === 'running' && (this.pageHidden || !this.shouldPlay())) {
+        if (
+          this.ctx &&
+          this.ctx.state === 'running' &&
+          !this.externalOwnerActive &&
+          (this.pageHidden || !this.shouldPlay())
+        ) {
           void this.ctx.suspend().catch(() => {});
         }
       } catch {
@@ -1334,6 +1345,39 @@ class MusicalGrooveEngine {
     this.emitState();
   }
 
+  /**
+   * Returns the app-wide singleton AudioContext (creating it lazily on first user gesture).
+   * Used by CodexMusicEngine so no second AudioContext is ever instantiated.
+   */
+  getSharedAudioContext(): AudioContext | null {
+    this.unlocked = true;
+    return this.ensureContext();
+  }
+
+  /**
+   * Lets CodexMusicEngine borrow the shared AudioContext while pausing the ambient groove loop
+   * without suspending or closing the underlying AudioContext.
+   */
+  setExternalMusicOwner(active: boolean) {
+    this.externalOwnerActive = active;
+    if (active) {
+      this.cancelSuspend();
+      this.cancelTrackSwitchTimer();
+      this.stopScheduler();
+      this.rampMasterGain(0, 0.08);
+      this.emitState();
+      return;
+    }
+    if (this.unlocked && !this.pageHidden) {
+      const targetTrack = this.getTargetTrack();
+      if (targetTrack !== 'off') {
+        this.transitionToTrack(targetTrack);
+        return;
+      }
+    }
+    this.emitState();
+  }
+
   dispose() {
     this.cancelSuspend();
     this.cancelTrackSwitchTimer();
@@ -1367,3 +1411,7 @@ class MusicalGrooveEngine {
 }
 
 export const ambientAudio = new MusicalGrooveEngine();
+
+export function getSharedAudioContext(): AudioContext | null {
+  return ambientAudio.getSharedAudioContext();
+}

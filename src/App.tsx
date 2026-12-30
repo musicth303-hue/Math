@@ -69,6 +69,9 @@ const CalcudokuPlayScreen = lazy(() =>
 const ArenaHub = lazy(() =>
   import('./arena/ArenaHub').then((m) => ({ default: m.ArenaHub }))
 );
+const CodexHub = lazy(() =>
+  import('./codex/CodexHub').then((m) => ({ default: m.CodexHub }))
+);
 
 function GameLoadingFallback() {
   return (
@@ -86,6 +89,7 @@ function GameLoadingFallback() {
 type Screen =
   | { name: 'home' }
   | { name: 'arena' }
+  | { name: 'codex' }
   | { name: 'play'; mode: SessionModeId; sessionKey: number }
   | { name: 'summary'; summary: SessionSummary; isNewRecord: boolean };
 
@@ -250,7 +254,7 @@ export function App() {
       pref: ambientModePref,
       volume: ambientVolumePref,
       soundEnabled: soundEnabledPref,
-      screen: screen.name === 'arena' ? 'home' : screen.name,
+      screen: screen.name === 'arena' || screen.name === 'codex' ? 'home' : screen.name,
       category,
       isZen,
       ...(screen.name !== 'play' ? { paused: false, combo: 0, remainingSec: null } : {}),
@@ -390,7 +394,10 @@ export function App() {
 
   const renderShell = (node: ReactNode) => (
     <>
-      <MathBackdrop screen={screen.name === 'arena' ? 'home' : screen.name} accentRgb={backdropAccent} />
+      <MathBackdrop
+        screen={screen.name === 'arena' || screen.name === 'codex' ? 'home' : screen.name}
+        accentRgb={backdropAccent}
+      />
       {node}
       {updateBanner}
     </>
@@ -401,6 +408,17 @@ export function App() {
       <Suspense fallback={<GameLoadingFallback />}>
         <ArenaHub onExit={() => setScreen({ name: 'home' })} />
       </Suspense>
+    );
+  }
+
+  if (screen.name === 'codex') {
+    return (
+      <>
+        <Suspense fallback={<GameLoadingFallback />}>
+          <CodexHub onExit={() => setScreen({ name: 'home' })} />
+        </Suspense>
+        {updateBanner}
+      </>
     );
   }
 
@@ -643,6 +661,7 @@ export function App() {
       state={state}
       onSelectMode={handleSelectMode}
       onOpenArena={() => setScreen({ name: 'arena' })}
+      onOpenCodex={() => setScreen({ name: 'codex' })}
       onChangeDuration={handleChangeDuration}
       onChangeRange={handleChangeRange}
       onChangeInputMode={handleChangeInputMode}
