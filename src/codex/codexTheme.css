@@ -352,24 +352,34 @@
 
 .mr-codex-root .mr-codex-card-title {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 650;
   color: var(--ink-primary);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.4;
+  line-height: 1.32;
   padding-block: 1px;
+}
+
+.mr-codex-root .mr-codex-card-stage--hero .mr-codex-card-title {
+  font-size: 0.96rem;
+  line-height: 1.38;
+  -webkit-line-clamp: 3;
 }
 
 .mr-codex-root .mr-codex-card-hook {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--ink-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.4;
+  line-height: 1.38;
   padding-block: 1px;
 }
 

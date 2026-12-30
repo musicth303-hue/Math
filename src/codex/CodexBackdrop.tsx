@@ -494,18 +494,18 @@ export function CodexBackdrop({
       const pulseElapsed = nowMs - pulseStartRef.current;
       const pulseBoost =
         pulseElapsed >= 0 && pulseElapsed < BACKDROP_FLIP_PULSE_MS
-          ? Math.sin((pulseElapsed / BACKDROP_FLIP_PULSE_MS) * Math.PI) * 0.032
+          ? Math.sin((pulseElapsed / BACKDROP_FLIP_PULSE_MS) * Math.PI) * 0.024
           : 0;
 
       const sprite = spriteRef.current;
       if (sprite) {
         const glowSize = Math.min(width, height) * 0.92;
-        ctx.globalAlpha = 0.55 + pulseBoost * 4;
+        ctx.globalAlpha = 0.68 + pulseBoost * 4;
         ctx.drawImage(sprite, width * 0.5 - glowSize * 0.5, height * 0.44 - glowSize * 0.5, glowSize, glowSize);
         ctx.globalAlpha = 1;
       }
 
-      const baseAlpha = 0.058 + pulseBoost; // luôn trong vùng 0.04–0.09
+      const baseAlpha = 0.106 + pulseBoost; // luôn trong vùng 0.09–0.13 rõ nét trên OLED
       const blendElapsed = nowMs - blendStartRef.current;
       const blend =
         prevZoneRef.current === currentZoneRef.current

@@ -19,6 +19,7 @@ import {
   computeBackdropBlend,
   computeBackdropDpr,
 } from '../index';
+import { selectCardMotifKey } from '../CodexCardView';
 
 function getCodexRoot(): string {
   const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd();
@@ -101,6 +102,19 @@ describe('codexVisuals — pure helpers & constants', () => {
       mythic: '✦',
     });
     expect(new Set(Object.values(RARITY_GLYPHS)).size).toBe(4);
+  });
+
+  it('assigns 8 distinct SVG motifs within each Codex domain', () => {
+    for (const domain of CODEX_DOMAINS) {
+      const motifs = new Set<string>();
+      for (let num = 1; num <= 8; num++) {
+        motifs.add(selectCardMotifKey(domain.id, num, `${domain.id}_0${num}`));
+      }
+      expect(motifs.size, `domain ${domain.id} should have 8 distinct motifs`).toBe(8);
+    }
+    expect(selectCardMotifKey('arithmetic', 1, 'arithmetic_01')).not.toBe(
+      selectCardMotifKey('arithmetic', 2, 'arithmetic_02')
+    );
   });
 });
 
