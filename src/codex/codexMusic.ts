@@ -810,6 +810,7 @@ export class CodexMusicEngine {
     this.rebuildPatterns();
 
     this.onUnlockBound = () => {
+      if (this.disposed) return;
       this.resumeContextSafe();
     };
     this.onVisibilityBound = () => {
@@ -818,7 +819,10 @@ export class CodexMusicEngine {
         this.pauseScheduler();
       } else if (this.running && !this.disposed) {
         this.resumeContextSafe();
-        this.scheduleNextTick();
+        if ((this.ctx.state as string) === 'running') {
+          this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.04);
+          this.scheduleNextTick();
+        }
       }
     };
     this.onStateChangeBound = () => {
@@ -827,6 +831,9 @@ export class CodexMusicEngine {
         this.pauseScheduler();
       } else if (state === 'running' && this.running && !this.disposed) {
         this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.04);
+        if (!this.vinylSource) {
+          this.startVinylLoop();
+        }
         this.scheduleNextTick();
       }
     };
@@ -835,6 +842,8 @@ export class CodexMusicEngine {
       // Listener vĩnh viễn (không dùng once: true) để khôi phục autoplay trên iOS/Android
       window.addEventListener('touchend', this.onUnlockBound, { passive: true });
       window.addEventListener('pointerdown', this.onUnlockBound, { passive: true });
+      window.addEventListener('click', this.onUnlockBound, { passive: true });
+      window.addEventListener('keydown', this.onUnlockBound, { passive: true });
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.onVisibilityBound);
@@ -972,6 +981,8 @@ export class CodexMusicEngine {
     if (typeof window !== 'undefined') {
       window.removeEventListener('touchend', this.onUnlockBound);
       window.removeEventListener('pointerdown', this.onUnlockBound);
+      window.removeEventListener('click', this.onUnlockBound);
+      window.removeEventListener('keydown', this.onUnlockBound);
     }
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibilityBound);
@@ -1025,7 +1036,23 @@ export class CodexMusicEngine {
   private resumeContextSafe(): void {
     try {
       if ((this.ctx.state as string) !== 'running') {
-        void this.ctx.resume?.();
+        const res = this.ctx.resume?.();
+        if (res && typeof (res as Promise<void>).then === 'function') {
+          void (res as Promise<void>)
+            .then(() => {
+              if (!this.running || this.disposed) return;
+              if ((this.ctx.state as string) === 'running') {
+                this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.04);
+                if (!this.vinylSource) {
+                  this.startVinylLoop();
+                }
+                if (this.timerId === null) {
+                  this.scheduleNextTick();
+                }
+              }
+            })
+            .catch(() => {});
+        }
       }
     } catch {
       // An toàn trên môi trường không hỗ trợ resume
@@ -1042,16 +1069,21 @@ export class CodexMusicEngine {
   private startVinylLoop(): void {
     this.stopVinylLoop();
     if (this.ecoMode || !this.buffers.vinyl) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.buffers.vinyl;
-    src.loop = true;
-    const g = this.ctx.createGain();
-    g.gain.value = 0.25;
-    src.connect(g);
-    g.connect(this.musicBus);
-    src.start();
-    this.vinylSource = src;
-    this.vinylGain = g;
+    if ((this.ctx.state as string) !== 'running') return;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers.vinyl;
+      src.loop = true;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.25;
+      src.connect(g);
+      g.connect(this.musicBus);
+      src.start();
+      this.vinylSource = src;
+      this.vinylGain = g;
+    } catch {
+      // AudioContext có thể chưa chuyển sang running trên thiết bị di động
+    }
   }
 
   private stopVinylLoop(): void {
@@ -1086,6 +1118,9 @@ export class CodexMusicEngine {
   private onLookaheadTick(): void {
     this.timerId = null;
     if (!this.running || this.disposed) return;
+    if ((this.ctx.state as string) !== 'running') {
+      return;
+    }
 
     const nowMs = this.nowMsFn();
     const lateness = nowMs - this.lastTickExpectedMs;
@@ -1352,8 +1387,12 @@ export class CodexMusicEngine {
 
   /** Neo hợp âm trung tính Dsus2 khi chuyển tab/lĩnh vực. */
   private playNeutralDsus2Anchor(): void {
-    if (this.disposed) return;
+    if (this.disposed || (this.ctx.state as string) !== 'running') return;
     const now = this.ctx.currentTime;
-    this.playFmRhodesChord(DSUS2_FREQS, now + 0.01, 0.24, 0.95);
+    try {
+      this.playFmRhodesChord(DSUS2_FREQS, now + 0.01, 0.24, 0.95);
+    } catch {
+      // Bỏ qua nếu context vừa bị khóa
+    }
   }
 }

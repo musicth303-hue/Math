@@ -20,6 +20,12 @@ import {
 } from '../codexSfx';
 import { CARD_RARITIES } from '../economyTypes';
 import { SYNTHESIS_STEPS } from '../SynthesisRitualModal';
+import {
+  isCodexAudioActuallyPlaying,
+  resolveCodexMusicToggleAction,
+  tryStartCodexAudioOnGesture,
+  type CodexAudioState,
+} from '../CodexHub';
 
 interface RecordedRamp {
   method: 'setValueAtTime' | 'exponentialRampToValueAtTime' | 'linearRampToValueAtTime';
@@ -521,5 +527,115 @@ describe('codexSfx v10.1 — tactile pure Web Audio SFX', () => {
     expect(src).toContain('getSharedAudioContext');
     expect(src).toContain('interrupted');
     expect(src).toContain('visibilityState');
+  });
+});
+
+describe('CodexHub audio boot, suspended unlock & recovery', () => {
+  it('reports button OFF while AudioContext is suspended and resumes on first gesture instead of requiring Off->On', () => {
+    const mock = makeMockAudioContext('suspended');
+    let allowUnlock = false;
+    mock.raw.resume = vi.fn(() => {
+      if (!allowUnlock) {
+        // Simulate browser blocking autoplay before user gesture
+        return Promise.reject(new Error('Autoplay blocked'));
+      }
+      mock.raw.state = 'running';
+      mock.raw.dispatchStateChange('running');
+      return Promise.resolve();
+    });
+
+    let uiAudioState: CodexAudioState = 'idle';
+    let createdEngine: CodexMusicEngine | null = null;
+    const ensureEngine = () => {
+      if (!createdEngine) {
+        createdEngine = new CodexMusicEngine({ audioContext: mock.ctx, ecoMode: true });
+      }
+      return createdEngine;
+    };
+
+    // 1. Enter CodexHub from Home when AudioContext is suspended and autoplay blocks resume
+    tryStartCodexAudioOnGesture({
+      musicEnabled: true,
+      getContext: () => mock.ctx,
+      ensureEngine,
+      onAudioState: (s) => {
+        uiAudioState = s;
+      },
+    });
+
+    expect(createdEngine).not.toBeNull();
+    const initialResumeCalls = mock.raw.resume.mock.calls.length;
+    expect(initialResumeCalls).toBeGreaterThanOrEqual(1);
+    expect(uiAudioState).toBe('suspended');
+    // Button must NOT falsely show ON while suspended
+    expect(isCodexAudioActuallyPlaying(true, uiAudioState)).toBe(false);
+    // Clicking the button while suspended should resume, NOT turn music off
+    expect(resolveCodexMusicToggleAction(true, uiAudioState)).toBe('resume');
+
+    // 2. First pointer/click gesture inside CodexHub allows AudioContext.resume()
+    allowUnlock = true;
+    tryStartCodexAudioOnGesture({
+      musicEnabled: true,
+      getContext: () => mock.ctx,
+      ensureEngine,
+      onAudioState: (s) => {
+        uiAudioState = s;
+      },
+    });
+
+    expect(mock.raw.resume.mock.calls.length).toBeGreaterThan(initialResumeCalls);
+    expect(uiAudioState).toBe('running');
+    expect(isCodexAudioActuallyPlaying(true, uiAudioState)).toBe(true);
+    expect(resolveCodexMusicToggleAction(true, uiAudioState)).toBe('turn_off');
+
+    (createdEngine as CodexMusicEngine | null)?.dispose();
+  });
+
+  it('wires mount boot, statechange sync, unlock listeners, and visibility recovery in CodexHub.tsx without bumping CACHE_VERSION', () => {
+    const hubSrc = readCodexFile('CodexHub.tsx');
+    expect(hubSrc).toContain('tryStartCodexAudioOnGesture');
+    expect(hubSrc).toContain('isCodexAudioActuallyPlaying');
+    expect(hubSrc).toContain('resolveCodexMusicToggleAction');
+    expect(hubSrc).toContain("addEventListener('pointerdown'");
+    expect(hubSrc).toContain("addEventListener('click'");
+    expect(hubSrc).toContain("addEventListener('visibilitychange'");
+    expect(hubSrc).toContain("addEventListener?.('statechange'");
+    expect(hubSrc).toContain('data-audio-state={audioState}');
+
+    const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd();
+    const ambientSrc = readFileSync(resolve(cwd, 'src/utils/ambientAudio.ts'), 'utf8');
+    expect(ambientSrc).toContain("ctxState === 'interrupted'");
+  });
+
+  it('catches rejected resume() in CodexMusicEngine and CodexSfxEngine and guards scheduling while suspended', async () => {
+    const mock = makeMockAudioContext('suspended');
+    mock.raw.resume = vi.fn(() => Promise.reject(new Error('blocked')));
+
+    const scheduled: Array<() => void> = [];
+    const engine = new CodexMusicEngine({
+      audioContext: mock.ctx,
+      ecoMode: true,
+      setTimeoutFn: (cb) => {
+        scheduled.push(cb);
+        return scheduled.length as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearTimeoutFn: () => {},
+    });
+
+    engine.setScene('axiom_shop');
+    // Switching zone while suspended must not pile up chord oscillators
+    expect(mock.oscillators.filter((o) => o.startedAt !== null)).toHaveLength(1); // only driftLfo
+
+    engine.start();
+    // Flush lookahead tick while still suspended — must not schedule music notes
+    const tick = scheduled.shift();
+    tick?.();
+    expect(mock.oscillators.filter((o) => o.startedAt !== null)).toHaveLength(1);
+
+    const sfx = new CodexSfxEngine(() => mock.ctx);
+    expect(() => sfx.playUiTick('select')).not.toThrow();
+
+    await Promise.resolve();
+    engine.dispose();
   });
 });

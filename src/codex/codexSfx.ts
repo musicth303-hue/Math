@@ -632,7 +632,10 @@ export class CodexSfxEngine {
     const state = ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
       try {
-        void ctx.resume?.();
+        const res = ctx.resume?.();
+        if (res && typeof (res as Promise<void>).catch === 'function') {
+          void (res as Promise<void>).catch(() => {});
+        }
       } catch {
         // An toàn nếu trình duyệt chưa cho resume
       }

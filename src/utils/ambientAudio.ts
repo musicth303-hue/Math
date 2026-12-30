@@ -726,7 +726,8 @@ class MusicalGrooveEngine {
         this.bindVisibility();
       }
 
-      if (this.ctx.state === 'suspended' && this.shouldPlay()) {
+      const ctxState = this.ctx.state as string;
+      if ((ctxState === 'suspended' || ctxState === 'interrupted') && this.shouldPlay()) {
         void this.ctx.resume().then(() => {
           this.resetClockToNow();
           this.applyDynamicParameters();
@@ -1351,7 +1352,20 @@ class MusicalGrooveEngine {
    */
   getSharedAudioContext(): AudioContext | null {
     this.unlocked = true;
-    return this.ensureContext();
+    const ctx = this.ensureContext();
+    if (!ctx) return null;
+    const state = ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      try {
+        const res = ctx.resume?.();
+        if (res && typeof (res as Promise<void>).catch === 'function') {
+          void (res as Promise<void>).catch(() => {});
+        }
+      } catch {
+        // Ignore resume errors outside user gesture
+      }
+    }
+    return ctx;
   }
 
   /**
