@@ -66,14 +66,6 @@ export const GACHA_TIMINGS: Readonly<Record<CardRarity, GachaTimingSpec>> = {
 export const GACHA_QUICK_OPEN_MS = 180;
 export const GACHA_REDUCED_MOTION_MS = 150;
 
-const BEAT_LABELS: Readonly<Record<GachaBeat, string>> = {
-  anticipation: 'Khởi nhịp',
-  tension: 'Tích tụ',
-  pre_drop: 'Khoảng lặng',
-  reveal: 'Khai ấn',
-  afterglow: 'Dư âm',
-};
-
 const RARITY_COLORS: Readonly<Record<CardRarity, string>> = {
   common: '#A8B0BC',
   rare: '#9CC2DC',
@@ -274,11 +266,12 @@ export function GachaRevealModal({
 
   const accentColor = current ? RARITY_COLORS[current.card.rarity] : '#E8BC7A';
   const revealed = beat === 'reveal' || beat === 'afterglow';
-  const timing = current ? GACHA_TIMINGS[current.card.rarity] : GACHA_TIMINGS.common;
+  const beatIndex = GACHA_BEATS.indexOf(beat);
+  const showPackSub = packLabel.trim().toLowerCase() !== 'sealed specimen folio';
 
   return (
     <div
-      className="mr-codex-modal"
+      className="mr-codex-modal mr-codex-gacha-modal"
       role="dialog"
       aria-modal="true"
       aria-label={`Mở ${packLabel}`}
@@ -309,73 +302,98 @@ export function GachaRevealModal({
 
       {!showSummary && current ? (
         <div className="mr-codex-gacha-stage">
-          <div className="mr-codex-gacha-meta">
-            <span>{packLabel}</span>
-            <span>·</span>
-            <span style={{ color: accentColor }}>
-              {BEAT_LABELS[beat]} ({timing.totalMs} ms)
-            </span>
-          </div>
+          <div className="mr-codex-gacha-center">
+            <div className="mr-codex-gacha-meta">
+              <span className="mr-codex-gacha-folio-tag">Sealed Specimen Folio</span>
+              {showPackSub && (
+                <span className="mr-codex-gacha-pack-sub">{packLabel}</span>
+              )}
+            </div>
 
-          <div
-            className={`mr-codex-gacha-card is-${beat} rarity-${current.card.rarity}`}
-            data-reduced-motion={reducedMotion ? 'true' : 'false'}
-            style={{
-              borderColor: revealed ? accentColor : 'var(--border-hairline)',
-              transition: reducedMotion ? 'opacity 150ms ease' : undefined,
-            }}
-          >
-            {!revealed ? (
-              <div className="mr-codex-gacha-sealed">
-                <div
-                  className="mr-codex-gacha-reticle"
-                  style={{ borderColor: accentColor }}
-                  aria-hidden="true"
-                >
-                  <span style={{ color: accentColor, fontSize: '1.6rem' }}>
-                    {RARITY_GLYPHS[current.card.rarity]}
-                  </span>
-                </div>
-                <p className="mr-codex-gacha-hint">
-                  {beat === 'pre_drop'
-                    ? `Lặng ${timing.preDropMs} ms…`
-                    : `${RARITY_LABELS[current.card.rarity]} · ${RARITY_GLYPHS[current.card.rarity]}`}
-                </p>
-              </div>
-            ) : (
-              <div className="mr-codex-gacha-revealed">
-                <div className="mr-codex-gacha-badge-row">
-                  <span style={{ color: accentColor, fontWeight: 700, fontSize: '0.74rem' }}>
-                    {RARITY_GLYPHS[current.card.rarity]} {RARITY_LABELS[current.card.rarity]}
-                  </span>
-                  <span
-                    className="mr-codex-tag-pill"
-                    style={{
-                      color: current.isDuplicate ? '#E07A54' : '#8FC4A8',
-                      borderColor: current.isDuplicate ? '#E07A54' : '#8FC4A8',
-                    }}
+            <div
+              className={`mr-codex-gacha-card is-${beat} rarity-${current.card.rarity}`}
+              data-reduced-motion={reducedMotion ? 'true' : 'false'}
+              style={
+                {
+                  '--rarity-accent': accentColor,
+                  borderColor: revealed ? accentColor : 'var(--border-hairline)',
+                  transition: reducedMotion ? 'opacity 150ms ease' : undefined,
+                } as React.CSSProperties
+              }
+            >
+              <div className="mr-codex-gacha-aura" aria-hidden="true" />
+              <div className="mr-codex-gacha-inner-frame" aria-hidden="true" />
+
+              {!revealed ? (
+                <div className="mr-codex-gacha-sealed">
+                  <div
+                    className="mr-codex-gacha-reticle"
+                    style={{ borderColor: accentColor }}
+                    aria-hidden="true"
                   >
-                    {current.isDuplicate ? `+${current.axiomRefunded} Axiom` : 'MỚI'}
-                  </span>
-                </div>
-
-                <h3 className="mr-codex-gacha-title">{current.card.title}</h3>
-                <div className="mr-codex-gacha-formula">
-                  {CODEX_CARD_FORMULA_MAP.get(current.card.id) ?? current.card.frontHook}
-                </div>
-                <p className="mr-codex-back-detail">{current.card.backDetail}</p>
-                <p className="mr-codex-back-source">{current.card.source}</p>
-
-                {pausedByRare && (
-                  <p className="mr-codex-pity-note">
-                    Tự dừng vì xuất hiện thẻ {RARITY_LABELS[current.card.rarity]} mới
+                    <span
+                      className="mr-codex-gacha-reticle-glyph"
+                      style={{ color: accentColor }}
+                    >
+                      {RARITY_GLYPHS[current.card.rarity]}
+                    </span>
+                  </div>
+                  <p className="mr-codex-gacha-hint">
+                    {beat === 'pre_drop'
+                      ? 'Đang khai ấn…'
+                      : `${RARITY_LABELS[current.card.rarity]} · ${RARITY_GLYPHS[current.card.rarity]}`}
                   </p>
-                )}
-              </div>
-            )}
+                </div>
+              ) : (
+                <div className="mr-codex-gacha-revealed">
+                  <div className="mr-codex-gacha-badge-row">
+                    <span
+                      className="mr-codex-gacha-rarity-pill"
+                      style={{ color: accentColor }}
+                    >
+                      {RARITY_GLYPHS[current.card.rarity]} {RARITY_LABELS[current.card.rarity]}
+                    </span>
+                    <span
+                      className="mr-codex-tag-pill"
+                      style={{
+                        color: current.isDuplicate ? '#E07A54' : '#8FC4A8',
+                        borderColor: current.isDuplicate ? '#E07A54' : '#8FC4A8',
+                      }}
+                    >
+                      {current.isDuplicate ? `+${current.axiomRefunded} Axiom` : 'MỚI'}
+                    </span>
+                  </div>
+
+                  <h3 className="mr-codex-gacha-title">{current.card.title}</h3>
+                  <div className="mr-codex-gacha-formula">
+                    {CODEX_CARD_FORMULA_MAP.get(current.card.id) ?? current.card.frontHook}
+                  </div>
+                  <p className="mr-codex-back-detail">{current.card.backDetail}</p>
+                  <p className="mr-codex-back-source">{current.card.source}</p>
+
+                  {pausedByRare && (
+                    <p className="mr-codex-pity-note">
+                      Tự dừng vì xuất hiện thẻ {RARITY_LABELS[current.card.rarity]} mới
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="mr-codex-gacha-beats" aria-hidden="true">
+              {GACHA_BEATS.map((step, i) => (
+                <span
+                  key={step}
+                  className={`mr-codex-gacha-beat-dot${i <= beatIndex ? ' is-active' : ''}`}
+                  style={{
+                    backgroundColor: i <= beatIndex ? accentColor : undefined,
+                  }}
+                />
+              ))}
+            </div>
           </div>
 
-          <div className="mr-codex-modal-actions">
+          <div className="mr-codex-modal-actions mr-codex-gacha-footer">
             <button
               type="button"
               className="mr-codex-primary-btn"
@@ -388,7 +406,10 @@ export function GachaRevealModal({
       ) : (
         <div className="mr-codex-gacha-summary">
           <div className="mr-codex-gacha-summary-head">
-            <h3>{packLabel}</h3>
+            <div className="mr-codex-gacha-summary-titles">
+              <span className="mr-codex-gacha-folio-tag">Sealed Specimen Folio</span>
+              {showPackSub && <h3>{packLabel}</h3>}
+            </div>
             {totalAxiomRefunded > 0 && (
               <span className="mr-codex-axiom-pill">+{totalAxiomRefunded} Axiom</span>
             )}
@@ -422,7 +443,7 @@ export function GachaRevealModal({
             ))}
           </div>
 
-          <div className="mr-codex-modal-actions">
+          <div className="mr-codex-modal-actions mr-codex-gacha-footer">
             <button
               type="button"
               className="mr-codex-primary-btn"

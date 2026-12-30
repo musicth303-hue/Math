@@ -259,7 +259,7 @@ describe('v10c static & architectural invariants', () => {
     expect(shopSrc).not.toContain('touch-none');
   });
 
-  it('keeps gacha audio sync, skip button at t=0, vibrate(0), and reduced motion guards', () => {
+  it('keeps gacha audio sync, skip button at t=0, vibrate(0), reduced motion guards, and clean copy', () => {
     const gachaSrc = readRepoFile('src/codex/GachaRevealModal.tsx');
     expect(gachaSrc).toContain('onGachaOpen');
     expect(gachaSrc).toContain('onRareCardFlip');
@@ -267,9 +267,12 @@ describe('v10c static & architectural invariants', () => {
     expect(gachaSrc).toContain('Mở nhanh');
     expect(gachaSrc).toContain('vibrate(0)');
     expect(gachaSrc).toContain('prefers-reduced-motion');
+    expect(gachaSrc).toContain('Sealed Specimen Folio');
+    expect(gachaSrc).not.toContain('totalMs} ms');
+    expect(gachaSrc).not.toContain('preDropMs} ms');
   });
 
-  it('wires CodexHub lazily in App.tsx, adds entry in HomeScreen.tsx, preserves invariants & CACHE_VERSION v10', () => {
+  it('wires CodexHub lazily in App.tsx, adds entry in HomeScreen.tsx, preserves invariants & CACHE_VERSION v10.0.1', () => {
     expect(STORAGE_KEY).toBe('mathreflex40_state');
     expect(SCHEMA_VERSION).toBe(1);
     expect(ALL_HUB_MODE_IDS.length).toBe(19);
@@ -282,7 +285,7 @@ describe('v10c static & architectural invariants', () => {
     expect(homeSrc).toContain('onOpenCodex');
 
     const swSrc = readRepoFile('public/sw.js');
-    expect(swSrc).toContain("const CACHE_VERSION = 'mathreflex-v10';");
+    expect(swSrc).toContain("const CACHE_VERSION = 'mathreflex-v10.0.1';");
     expect(swSrc).toContain('./icon.svg?v=5');
 
     const ambientSrc = readRepoFile('src/utils/ambientAudio.ts');
