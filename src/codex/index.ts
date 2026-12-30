@@ -2,6 +2,8 @@ export * from './economyTypes';
 export * from './economyEngine';
 export * from './codexMusic';
 export * from './codexSfx';
+export * from './audioBuffers';
+export * from './codexInstruments';
 export * from './codexCatalog';
 export * from './CodexBackdrop';
 export * from './CodexCardView';
