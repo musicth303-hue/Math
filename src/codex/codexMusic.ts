@@ -1488,6 +1488,9 @@ export const DR12_SCHEDULER_CONFIG = {
 
 export const GACHA_DUCK_6DB_GAIN = dbToLinear(-6);
 export const AXIOM_SHOP_BARS = 16;
+export const AXIOM_SHOP_FULL_BARS = 40;
+
+export type AxiomShopSection = 'A' | 'A_prime' | 'B' | 'bridge' | 'return';
 
 const NOTE_BASE_SEMITONES: Readonly<Record<string, number>> = {
   C: 0,
@@ -1578,10 +1581,18 @@ export interface AxiomShopBar {
   readonly harp: readonly ScoreNoteEvent[];
   readonly rhodes: readonly ScoreChordEvent[];
   readonly bass: readonly ScoreNoteEvent[];
+  readonly musicBox?: readonly ScoreNoteEvent[];
   readonly musicBoxGliss?: readonly ScoreNoteEvent[];
   readonly muteShakerRimSteps?: readonly [number, number];
   readonly brushSteps?: readonly ScoreGrooveHit[];
   readonly rimOverride?: readonly ScoreGrooveHit[];
+  readonly grooveEnabled?: boolean;
+  readonly grooveScale?: number;
+  readonly padLpfHz?: readonly [number, number];
+  readonly padHoldBars?: number;
+  readonly padVelocity?: number;
+  readonly reverbReturnDb?: number;
+  readonly rhodesStrumSec?: number;
 }
 
 export const AXIOM_SHOP_GROOVE = {
@@ -1755,22 +1766,415 @@ export const AXIOM_SHOP_SCORE: readonly AxiomShopBar[] = [
   },
 ];
 
-/** Sinh danh sách cú gõ cho 1 ô nhịp Axiom Shop (xử lý ngắt B8 & override Rim B15). */
-export function buildAxiomShopBarGroove(barIndex: number): GrooveEvent[] {
-  const bar = AXIOM_SHOP_SCORE[((Math.floor(barIndex) % AXIOM_SHOP_BARS) + AXIOM_SHOP_BARS) % AXIOM_SHOP_BARS];
+/** Section B (B17–B24): thanh sáng, thoáng hơn A+A', mở Pad LPF ~1350 Hz trên Bbmaj9 & G6/F, đối đáp Celesta/Music Box. */
+const AXIOM_SHOP_SECTION_B: readonly AxiomShopBar[] = [
+  // B17 [Bbmaj9_clean] — Pad LPF mở 700–1350 Hz + swell 2 ô nhịp
+  {
+    chord: 'Bbmaj9_clean',
+    lead: [n(0, 'D5', 3, 0.70), n(3, 'F5', 3, 0.68), n(6, 'A5', 4, 0.76)],
+    musicBox: [n(10, 'C6', 4, 0.44), n(14, 'A5', 4, 0.38)],
+    harp: [n(2, 'D4', 5, 0.30), n(8, 'F4', 5, 0.32)],
+    rhodes: [ch(0, 10, 0.48), ch(12, 3, 0.34)],
+    bass: [n(0, 'Bb2', 6, 0.74), n(6, 'F2', 2, 0.42), n(10, 'Bb2', 4, 0.58), n(14, 'A2', 2, 0.40)],
+    grooveScale: 0.78,
+    padLpfHz: [700, 1350],
+    padHoldBars: 2,
+    padVelocity: 0.34,
+  },
+  // B18 [G6/F] — giữ Pad LPF mở ~1350 Hz
+  {
+    chord: 'G6/F',
+    lead: [n(0, 'B4', 3, 0.68), n(4, 'D5', 4, 0.70), n(8, 'E5', 4, 0.72)],
+    musicBox: [n(12, 'D6', 4, 0.42), n(15, 'B5', 3, 0.36)],
+    harp: [n(6, 'G4', 5, 0.32), n(14, 'B4', 4, 0.34)],
+    rhodes: [ch(0, 8, 0.48), ch(10, 5, 0.36)],
+    bass: [n(0, 'F2', 6, 0.72), n(6, 'C3', 2, 0.40), n(10, 'F2', 4, 0.58), n(14, 'G2', 2, 0.42)],
+    grooveScale: 0.78,
+    padLpfHz: [700, 1350],
+  },
+  // B19 [Am9]
+  {
+    chord: 'Am9',
+    lead: [n(0, 'E5', 4, 0.70), n(6, 'C5', 4, 0.64), n(10, 'B4', 2, 0.56)],
+    musicBox: [n(12, 'G5', 4, 0.40), n(14, 'E5', 4, 0.34)],
+    harp: [n(4, 'A4', 5, 0.30), n(15, 'C5', 4, 0.32)],
+    rhodes: [ch(0, 10, 0.48)],
+    bass: [n(0, 'A2', 6, 0.74), n(6, 'E2', 2, 0.42), n(10, 'G2', 4, 0.54), n(14, 'E2', 2, 0.42)],
+    grooveScale: 0.76,
+    padLpfHz: [600, 1220],
+    padHoldBars: 2,
+    padVelocity: 0.32,
+  },
+  // B20 [Dm9_open]
+  {
+    chord: 'Dm9_open',
+    lead: [n(0, 'F5', 4, 0.72), n(6, 'E5', 4, 0.66), n(12, 'A4', 4, 0.58)],
+    musicBox: [n(3, 'C6', 4, 0.36), n(10, 'A5', 4, 0.38)],
+    harp: [n(12, 'D4', 4, 0.30), n(13, 'F4', 4, 0.32), n(14, 'A4', 4, 0.34), n(15, 'C5', 4, 0.38)],
+    rhodes: [ch(0, 10, 0.50), ch(12, 3, 0.32)],
+    bass: [n(0, 'D2', 6, 0.76), n(6, 'A2', 2, 0.44), n(8, 'D2', 4, 0.60), n(14, 'C3', 2, 0.40)],
+    grooveScale: 0.76,
+  },
+  // B21 [Bbmaj9(#11)] — đỉnh sáng Lydian #11, mở Pad LPF ~1350 Hz
+  {
+    chord: 'Bbmaj9(#11)',
+    lead: [n(0, 'E5', 3, 0.72), n(3, 'F5', 3, 0.70), n(6, 'A5', 4, 0.78)],
+    musicBox: [n(9, 'E6', 4, 0.42), n(12, 'C6', 4, 0.44), n(15, 'A5', 3, 0.36)],
+    harp: [n(2, 'D4', 5, 0.30), n(10, 'E4', 5, 0.32)],
+    rhodes: [ch(0, 10, 0.48), ch(12, 3, 0.34)],
+    bass: [n(0, 'Bb2', 6, 0.74), n(6, 'F2', 2, 0.42), n(10, 'Bb2', 4, 0.58), n(14, 'A2', 2, 0.40)],
+    grooveScale: 0.80,
+    padLpfHz: [720, 1350],
+    padHoldBars: 2,
+    padVelocity: 0.36,
+  },
+  // B22 [G6/F]
+  {
+    chord: 'G6/F',
+    lead: [n(0, 'G5', 4, 0.76), n(6, 'E5', 4, 0.68), n(10, 'D5', 4, 0.64)],
+    musicBox: [n(3, 'B5', 4, 0.38), n(12, 'D6', 4, 0.42), n(14, 'G5', 4, 0.36)],
+    harp: [n(4, 'G4', 5, 0.30), n(14, 'D5', 4, 0.34)],
+    rhodes: [ch(0, 6, 0.48), ch(8, 6, 0.40)],
+    bass: [n(0, 'F2', 6, 0.72), n(6, 'C3', 2, 0.40), n(10, 'F2', 4, 0.58), n(14, 'E2', 2, 0.42)],
+    grooveScale: 0.78,
+    padLpfHz: [720, 1350],
+  },
+  // B23 [C9sus4_open]
+  {
+    chord: 'C9sus4_open',
+    lead: [n(0, 'D5', 4, 0.68), n(6, 'F5', 4, 0.70), n(12, 'G5', 4, 0.66)],
+    musicBox: [n(4, 'A5', 4, 0.38), n(10, 'C6', 4, 0.42)],
+    harp: [n(2, 'Bb3', 5, 0.28), n(8, 'F4', 5, 0.32), n(14, 'A4', 4, 0.34)],
+    rhodes: [ch(0, 8, 0.48), ch(10, 4, 0.36)],
+    bass: [n(0, 'C2', 6, 0.74), n(6, 'G2', 2, 0.42), n(10, 'Bb2', 4, 0.56), n(14, 'G2', 2, 0.40)],
+    grooveScale: 0.74,
+    padLpfHz: [600, 1200],
+    padHoldBars: 2,
+    padVelocity: 0.32,
+  },
+  // B24 [Fmaj9(#11)] — hạ nhịp mềm bằng brush 14–15 để trôi vào Bridge
+  {
+    chord: 'Fmaj9(#11)',
+    lead: [n(0, 'A5', 6, 0.70), n(8, 'E5', 6, 0.58)],
+    musicBox: [n(4, 'B5', 4, 0.34), n(12, 'C6', 6, 0.38)],
+    harp: [n(10, 'C4', 6, 0.28), n(12, 'E4', 6, 0.30), n(14, 'G4', 6, 0.32)],
+    rhodes: [ch(0, 12, 0.46)],
+    bass: [n(0, 'F2', 8, 0.70), n(10, 'C3', 6, 0.42)],
+    grooveScale: 0.70,
+    muteShakerRimSteps: [10, 13],
+    brushSteps: [{ step: 14, velocity: 0.26 }, { step: 15, velocity: 0.30 }],
+    padLpfHz: [500, 1140],
+    reverbReturnDb: -14.5,
+  },
+];
+
+/** Bridge / Breath (B25–B32): tắt toàn bộ groove, chỉ giữ Rhodes rải mềm + Pad thở chậm + Harp arpeggio thưa. */
+const AXIOM_SHOP_BRIDGE: readonly AxiomShopBar[] = [
+  // B25 [Dm9_open]
+  {
+    chord: 'Dm9_open',
+    lead: [],
+    harp: [n(2, 'D4', 8, 0.28), n(8, 'A4', 8, 0.30), n(12, 'E5', 8, 0.26)],
+    rhodes: [ch(0, 14, 0.40)],
+    bass: [],
+    grooveEnabled: false,
+    padLpfHz: [420, 920],
+    padHoldBars: 2,
+    padVelocity: 0.36,
+    reverbReturnDb: -13.5,
+    rhodesStrumSec: 0.034,
+  },
+  // B26 [Dm9_open]
+  {
+    chord: 'Dm9_open',
+    lead: [],
+    harp: [n(0, 'F4', 8, 0.26), n(10, 'C5', 8, 0.28)],
+    rhodes: [ch(4, 10, 0.32)],
+    bass: [],
+    grooveEnabled: false,
+    rhodesStrumSec: 0.036,
+  },
+  // B27 [Bbmaj9_clean]
+  {
+    chord: 'Bbmaj9_clean',
+    lead: [],
+    harp: [n(2, 'Bb3', 8, 0.28), n(8, 'F4', 8, 0.30), n(12, 'A4', 8, 0.26)],
+    rhodes: [ch(0, 14, 0.42)],
+    bass: [],
+    grooveEnabled: false,
+    padHoldBars: 2,
+    padVelocity: 0.36,
+    rhodesStrumSec: 0.034,
+  },
+  // B28 [Bbmaj9(#11)]
+  {
+    chord: 'Bbmaj9(#11)',
+    lead: [],
+    harp: [n(0, 'D4', 8, 0.26), n(8, 'E4', 8, 0.28), n(14, 'A4', 8, 0.24)],
+    rhodes: [ch(4, 10, 0.34)],
+    bass: [],
+    grooveEnabled: false,
+    rhodesStrumSec: 0.036,
+  },
+  // B29 [Gm9]
+  {
+    chord: 'Gm9',
+    lead: [],
+    harp: [n(2, 'G3', 8, 0.26), n(8, 'D4', 8, 0.28), n(12, 'A4', 8, 0.26)],
+    rhodes: [ch(0, 14, 0.40)],
+    bass: [],
+    grooveEnabled: false,
+    padHoldBars: 2,
+    padVelocity: 0.35,
+    rhodesStrumSec: 0.034,
+  },
+  // B30 [Bbm9]
+  {
+    chord: 'Bbm9',
+    lead: [],
+    harp: [n(2, 'F4', 8, 0.26), n(10, 'C5', 8, 0.28)],
+    rhodes: [ch(4, 10, 0.34)],
+    bass: [],
+    grooveEnabled: false,
+    rhodesStrumSec: 0.036,
+  },
+  // B31 [C9sus4_open] — mở nhẹ Pad trước Re-intro
+  {
+    chord: 'C9sus4_open',
+    lead: [],
+    harp: [n(2, 'C4', 8, 0.28), n(8, 'G4', 8, 0.30), n(14, 'D5', 8, 0.26)],
+    rhodes: [ch(0, 14, 0.42)],
+    bass: [],
+    grooveEnabled: false,
+    padLpfHz: [480, 1020],
+    padHoldBars: 2,
+    padVelocity: 0.36,
+    rhodesStrumSec: 0.034,
+  },
+  // B32 [C9sus4_open]
+  {
+    chord: 'C9sus4_open',
+    lead: [],
+    harp: [n(4, 'A4', 8, 0.26), n(10, 'Bb4', 6, 0.24)],
+    rhodes: [ch(0, 10, 0.32)],
+    bass: [],
+    grooveEnabled: false,
+    rhodesStrumSec: 0.036,
+  },
+];
+
+/** Re-intro / A-Return (B33–B40): nối mượt về B1 kèm ear-candy chime C6–E6–G6, pickup note & brush vuốt nhẹ. */
+const AXIOM_SHOP_RETURN: readonly AxiomShopBar[] = [
+  // B33 [Fmaj9] — brush nhẹ mở lại nhịp
+  {
+    chord: 'Fmaj9',
+    lead: [n(0, 'C5', 4, 0.62), n(6, 'E5', 4, 0.60), n(12, 'G5', 4, 0.64)],
+    harp: [n(2, 'F3', 6, 0.30), n(8, 'C4', 6, 0.32), n(14, 'E4', 6, 0.34)],
+    rhodes: [ch(0, 12, 0.50)],
+    bass: [n(0, 'F2', 8, 0.68), n(10, 'C3', 6, 0.42)],
+    grooveScale: 0.68,
+    muteShakerRimSteps: [0, 15],
+    brushSteps: [{ step: 0, velocity: 0.24 }, { step: 8, velocity: 0.26 }],
+    padLpfHz: [500, 1140],
+    reverbReturnDb: -15.0,
+  },
+  // B34 [G6/F]
+  {
+    chord: 'G6/F',
+    lead: [n(0, 'D5', 4, 0.66), n(6, 'B4', 6, 0.64), n(14, 'D5', 2, 0.56)],
+    harp: [n(10, 'G4', 4, 0.32), n(14, 'B4', 4, 0.36)],
+    rhodes: [ch(0, 6, 0.50), ch(8, 6, 0.42)],
+    bass: [n(0, 'F2', 6, 0.72), n(8, 'C3', 4, 0.44), n(14, 'E2', 2, 0.46)],
+    grooveScale: 0.72,
+    rimOverride: [],
+    brushSteps: [{ step: 14, velocity: 0.26 }],
+  },
+  // B35 [Em7(11)]
+  {
+    chord: 'Em7(11)',
+    lead: [n(0, 'A4', 3, 0.68), n(3, 'B4', 3, 0.64), n(6, 'E5', 4, 0.74), n(12, 'D5', 4, 0.60)],
+    harp: [n(10, 'G4', 4, 0.32)],
+    rhodes: [ch(0, 6, 0.52), ch(6, 6, 0.44)],
+    bass: [n(0, 'E2', 6, 0.76), n(6, 'B2', 2, 0.46), n(8, 'E2', 4, 0.62), n(14, 'G2', 2, 0.46)],
+    grooveScale: 0.85,
+  },
+  // B36 [Am9]
+  {
+    chord: 'Am9',
+    lead: [n(0, 'C5', 3, 0.70), n(4, 'B4', 4, 0.68), n(10, 'G4', 6, 0.60)],
+    harp: [n(12, 'E4', 4, 0.36), n(13, 'A4', 4, 0.40), n(14, 'B4', 4, 0.42), n(15, 'C5', 4, 0.46)],
+    rhodes: [ch(0, 10, 0.54)],
+    bass: [n(0, 'A2', 6, 0.78), n(6, 'E2', 2, 0.46), n(10, 'G2', 2, 0.50), n(12, 'F2', 2, 0.48), n(14, 'E2', 2, 0.48)],
+    grooveScale: 0.90,
+  },
+  // B37 [Dm9_open]
+  {
+    chord: 'Dm9_open',
+    lead: [n(0, 'F5', 3, 0.78), n(3, 'E5', 3, 0.68), n(6, 'C5', 4, 0.72), n(12, 'D5', 4, 0.62)],
+    harp: [n(2, 'A3', 5, 0.32), n(14, 'C5', 4, 0.38)],
+    rhodes: [ch(0, 10, 0.56), ch(12, 3, 0.36)],
+    bass: [n(0, 'D2', 6, 0.80), n(6, 'A2', 2, 0.48), n(8, 'D2', 4, 0.66), n(14, 'A2', 2, 0.46)],
+    reverbReturnDb: -16.0,
+  },
+  // B38 [Bbmaj9_clean]
+  {
+    chord: 'Bbmaj9_clean',
+    lead: [n(0, 'D5', 4, 0.76), n(6, 'F5', 4, 0.78), n(10, 'G5', 3, 0.68), n(14, 'F5', 2, 0.58)],
+    harp: [n(4, 'D4', 5, 0.32), n(12, 'F4', 4, 0.36)],
+    rhodes: [ch(0, 10, 0.56)],
+    bass: [n(0, 'Bb2', 6, 0.78), n(6, 'F2', 2, 0.46), n(10, 'Bb2', 4, 0.64), n(14, 'G2', 2, 0.44)],
+  },
+  // B39 [C9sus4_open]
+  {
+    chord: 'C9sus4_open',
+    lead: [n(0, 'D5', 3, 0.74), n(3, 'F5', 3, 0.76), n(6, 'A5', 4, 0.82), n(12, 'G5', 4, 0.66)],
+    harp: [n(6, 'C5', 6, 0.56), n(14, 'E5', 4, 0.40)],
+    rhodes: [ch(0, 6, 0.56), ch(8, 6, 0.46)],
+    bass: [n(0, 'C2', 6, 0.82), n(6, 'G2', 2, 0.48), n(10, 'Bb2', 2, 0.52), n(12, 'G2', 2, 0.46), n(14, 'E2', 2, 0.46)],
+  },
+  // B40 [Fmaj9] — ear-candy chime C6–E6–G6, pickup note Bb4 & brush vuốt nhẹ về ô 1
+  {
+    chord: 'Fmaj9',
+    lead: [n(0, 'A4', 6, 0.76), n(15, 'Bb4', 1, 0.52)],
+    harp: [n(2, 'F3', 6, 0.30), n(10, 'C4', 6, 0.34)],
+    musicBoxGliss: [n(4, 'C6', 6, 0.40), n(6, 'E6', 6, 0.44), n(8, 'G6', 8, 0.48)],
+    rhodes: [ch(0, 12, 0.58)],
+    bass: [n(0, 'F2', 8, 0.82), n(8, 'C3', 4, 0.48), n(12, 'C2', 4, 0.50)],
+    muteShakerRimSteps: [10, 13],
+    brushSteps: [
+      { step: 12, velocity: 0.24 },
+      { step: 14, velocity: 0.32 },
+      { step: 15, velocity: 0.38 },
+    ],
+  },
+];
+
+/** Chu kỳ đầy đủ 40 ô nhịp Axiom Shop (~100s @ 96 BPM): A (0–7) -> A' (8–15) -> B (16–23) -> Bridge (24–31) -> Return (32–39). */
+export const AXIOM_SHOP_FULL_SCORE: readonly AxiomShopBar[] = [
+  ...AXIOM_SHOP_SCORE,
+  ...AXIOM_SHOP_SECTION_B,
+  ...AXIOM_SHOP_BRIDGE,
+  ...AXIOM_SHOP_RETURN,
+];
+
+function wrapFullAxiomBar(barIndex: number): number {
+  return ((Math.floor(barIndex) % AXIOM_SHOP_FULL_BARS) + AXIOM_SHOP_FULL_BARS) % AXIOM_SHOP_FULL_BARS;
+}
+
+/** Xác định phân đoạn hiện tại trong chu kỳ 40 ô nhịp Axiom Shop. */
+export function getAxiomShopSection(barIndex: number): AxiomShopSection {
+  const b = wrapFullAxiomBar(barIndex);
+  if (b < 8) return 'A';
+  if (b < 16) return 'A_prime';
+  if (b < 24) return 'B';
+  if (b < 32) return 'bridge';
+  return 'return';
+}
+
+function axiomShopVarHash(loopIndex: number, barInCycle: number, channel: number, slot: number): number {
+  let h = Math.imul(loopIndex + 1, 0x9e3779b1);
+  h ^= Math.imul(barInCycle + 17, 0x85ebca6b);
+  h ^= Math.imul(channel + 31, 0xc2b2ae35);
+  h ^= Math.imul(slot + 7, 0x27d4eb2f);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  h = Math.imul(h, 0x297a2d39);
+  h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+function shiftNoteOctavePreservingSpelling(note: string, minMidi: number, maxMidi: number): string {
+  const match = /^([A-G][#b]?)(-?\d)$/.exec(note.trim());
+  if (!match) return note;
+  const midi = noteToMidi(note);
+  const octave = Number(match[2]);
+  if (midi <= 79 && midi + 12 <= maxMidi) {
+    return `${match[1]}${octave + 1}`;
+  }
+  if (midi - 12 >= minMidi) {
+    return `${match[1]}${octave - 1}`;
+  }
+  return note;
+}
+
+const AXIOM_NOTE_SHIFT_PROB = 0.175;
+const AXIOM_RIM_DROP_PROB = 0.18;
+
+/**
+ * Biến tấu tinh tế 15–20% (tất định theo loopIndex >= 1): đổi octave Celesta/Music Box trong dải an toàn,
+ * giữ nguyên vòng 1 (loopIndex = 0), chime C6–E6–G6 & pickup note Bb4 ô 40.
+ */
+export function resolveAxiomShopBarVariation(
+  barIndex: number,
+  loopIndex?: number
+): { lead: ScoreNoteEvent[]; musicBox: ScoreNoteEvent[]; musicBoxGliss: ScoreNoteEvent[] } {
+  const barInCycle = wrapFullAxiomBar(barIndex);
+  const loop = loopIndex !== undefined
+    ? Math.max(0, Math.floor(loopIndex))
+    : Math.floor(Math.max(0, Math.floor(barIndex)) / AXIOM_SHOP_FULL_BARS);
+  const bar = AXIOM_SHOP_FULL_SCORE[barInCycle];
+  const baseMb = bar.musicBox ?? [];
+  const baseGliss = bar.musicBoxGliss ?? [];
+
+  if (loop < 1) {
+    return {
+      lead: bar.lead.map((ev) => ({ ...ev })),
+      musicBox: baseMb.map((ev) => ({ ...ev })),
+      musicBoxGliss: baseGliss.map((ev) => ({ ...ev })),
+    };
+  }
+
+  const lead = bar.lead.map((ev, idx) => {
+    // Giữ nguyên pickup note ô 40 (step 15) để nối mượt về ô 1 ở mọi vòng lặp
+    if (barInCycle === 39 && ev.step === 15) return { ...ev };
+    if (axiomShopVarHash(loop, barInCycle, 1, idx) < AXIOM_NOTE_SHIFT_PROB) {
+      return { ...ev, note: shiftNoteOctavePreservingSpelling(ev.note, 55, 93) };
+    }
+    return { ...ev };
+  });
+
+  const musicBox = baseMb.map((ev, idx) => {
+    if (axiomShopVarHash(loop, barInCycle, 2, idx) < AXIOM_NOTE_SHIFT_PROB) {
+      return { ...ev, note: shiftNoteOctavePreservingSpelling(ev.note, 65, 91) };
+    }
+    return { ...ev };
+  });
+
+  return {
+    lead,
+    musicBox,
+    musicBoxGliss: baseGliss.map((ev) => ({ ...ev })),
+  };
+}
+
+/** Sinh danh sách cú gõ cho 1 ô nhịp Axiom Shop (hỗ trợ cả 40 ô, tắt groove Bridge & lược rim tinh tế từ vòng 2). */
+export function buildAxiomShopBarGroove(barIndex: number, loopIndex = 0): GrooveEvent[] {
+  const barInCycle = wrapFullAxiomBar(barIndex);
+  const bar = AXIOM_SHOP_FULL_SCORE[barInCycle];
+  if (bar.grooveEnabled === false) return [];
+
+  const scale = bar.grooveScale ?? 1;
+  const loop = Math.max(0, Math.floor(loopIndex));
   const mute = bar.muteShakerRimSteps;
   const isMuted = (step: number) => Boolean(mute && step >= mute[0] && step <= mute[1]);
 
   const events: GrooveEvent[] = [];
   for (const hit of AXIOM_SHOP_GROOVE.shaker) {
-    if (!isMuted(hit.step)) events.push({ kind: 'shaker', step: hit.step, velocity: hit.velocity });
+    if (!isMuted(hit.step)) {
+      events.push({ kind: 'shaker', step: hit.step, velocity: hit.velocity * scale });
+    }
   }
   const rimSource = bar.rimOverride ?? AXIOM_SHOP_GROOVE.rim;
   for (const hit of rimSource) {
-    if (!isMuted(hit.step)) events.push({ kind: 'rim', step: hit.step, velocity: hit.velocity });
+    if (isMuted(hit.step)) continue;
+    if (loop >= 1 && axiomShopVarHash(loop, barInCycle, 3, hit.step) < AXIOM_RIM_DROP_PROB) {
+      continue;
+    }
+    events.push({ kind: 'rim', step: hit.step, velocity: hit.velocity * scale });
   }
   for (const hit of AXIOM_SHOP_GROOVE.thump) {
-    events.push({ kind: 'thump', step: hit.step, velocity: hit.velocity });
+    events.push({ kind: 'thump', step: hit.step, velocity: hit.velocity * scale });
   }
   if (bar.brushSteps) {
     for (const hit of bar.brushSteps) {
@@ -1780,9 +2184,10 @@ export function buildAxiomShopBarGroove(barIndex: number): GrooveEvent[] {
   return events;
 }
 
-/** Từ ô 9 (index >= 8) chồng thêm Music Box cho nốt Lead >= G5 (MIDI >= 79). */
+/** Từ ô 9 (trừ Bridge) chồng thêm Music Box cho nốt Lead >= G5 (MIDI >= 79). */
 export function shouldDoubleWithMusicBox(barIndex: number, note: string): boolean {
-  const wrapped = ((Math.floor(barIndex) % AXIOM_SHOP_BARS) + AXIOM_SHOP_BARS) % AXIOM_SHOP_BARS;
+  const wrapped = wrapFullAxiomBar(barIndex);
+  if (wrapped >= 24 && wrapped < 32) return false;
   return wrapped >= DR12_SCHEDULER_CONFIG.musicBoxDoubleStartBar && noteToMidi(note) >= DR12_SCHEDULER_CONFIG.musicBoxDoubleMinMidi;
 }
 
@@ -2582,14 +2987,15 @@ export class CodexMusicEngine {
     notes: readonly string[],
     when: number,
     velocity: number,
-    durationSec: number
+    durationSec: number,
+    strumSec: number = DR12_SCHEDULER_CONFIG.rhodesStrumSec
   ): void {
     if (!this.rack) return;
     for (let i = 0; i < notes.length; i++) {
       const f0 = midiToFreq(noteToMidi(notes[i]));
       this.rack.playRhodesNote(
         f0,
-        when + i * DR12_SCHEDULER_CONFIG.rhodesStrumSec,
+        when + i * strumSec,
         velocity,
         durationSec
       );
@@ -2610,13 +3016,46 @@ export class CodexMusicEngine {
     const idleScale = this.readingIdle ? 0.72 : 1.0;
 
     if (family === 'shop') {
-      const barIdx = barIndex % AXIOM_SHOP_BARS;
-      const bar = AXIOM_SHOP_SCORE[barIdx];
+      const safeBarIndex = Math.max(0, Math.floor(barIndex));
+      const barIdx = safeBarIndex % AXIOM_SHOP_FULL_BARS;
+      const loopIdx = Math.floor(safeBarIndex / AXIOM_SHOP_FULL_BARS);
+      const bar = AXIOM_SHOP_FULL_SCORE[barIdx];
+      const t = this.safeScheduleTime(when, 0);
 
-      // Groove: Shaker / Rim / Felt Thump (+ B8 ngắt 10–13 & Brush 14–15, B15 Rim 4 & 12)
-      for (const hit of buildAxiomShopBarGroove(barIdx)) {
+      // Tự động hóa Pad LPF, Reverb Return, Groove Bus & Pad swell tại đầu ô nhịp
+      if (step === 0) {
+        if (barIdx === 0 && safeBarIndex > 0) {
+          rack.releaseActivePads(t);
+          rack.setPadFilterRange(profile.padLpfHz[0], profile.padLpfHz[1], t, 0.7);
+          rack.setReverbReturnGainDb(profile.reverbReturnDb, t, 0.7);
+          rack.setGrooveBusGain(DR12_MIX_CONFIG.gains.groove, t, 0.7);
+        }
+        if (barIdx === 24) {
+          rack.setGrooveBusGain(DR12_EXP_FLOOR, t, 0.65);
+        } else if (barIdx === 32) {
+          rack.releaseActivePads(t);
+          rack.setGrooveBusGain(DR12_MIX_CONFIG.gains.groove, t, 0.85);
+        }
+        if (bar.padLpfHz) {
+          rack.setPadFilterRange(bar.padLpfHz[0], bar.padLpfHz[1], t, 0.72);
+        }
+        if (bar.reverbReturnDb !== undefined) {
+          rack.setReverbReturnGainDb(bar.reverbReturnDb, t, 0.85);
+        }
+        if (bar.padHoldBars && bar.padHoldBars > 0) {
+          const padNotes = DR12_VOICINGS[bar.chord].slice(1, 4);
+          const padHoldSec = barDurSec * bar.padHoldBars * 0.74;
+          const padVel = (bar.padVelocity ?? 0.34) * idleScale;
+          for (const nt of padNotes) {
+            rack.playPadVoice(midiToFreq(noteToMidi(nt)), t, padVel, padHoldSec);
+          }
+        }
+      }
+
+      // Groove: B1–B24 & B33–B40 (Bridge tắt 100%, vòng 2+ lược tinh tế vài nốt rim)
+      for (const hit of buildAxiomShopBarGroove(barIdx, loopIdx)) {
         if (hit.step !== step) continue;
-        rack.playPercussion(hit.kind, this.safeScheduleTime(when, 0), hit.velocity * idleScale);
+        rack.playPercussion(hit.kind, t, hit.velocity * idleScale);
       }
 
       // Warm Round Bass
@@ -2624,13 +3063,13 @@ export class CodexMusicEngine {
         if (bs.step !== step) continue;
         rack.playBassNote(
           midiToFreq(noteToMidi(bs.note)),
-          this.safeScheduleTime(when, 0),
+          t,
           bs.velocity * idleScale,
           bs.durSteps * stepDur16th
         );
       }
 
-      // DX7 Rhodes comp (strum 18 ms, upper voicing tránh trùng bass)
+      // DX7 Rhodes comp (strum 18 ms mặc định, rải mềm hơn ở Bridge)
       for (const rh of bar.rhodes) {
         if (rh.step !== step) continue;
         const chordName =
@@ -2638,22 +3077,25 @@ export class CodexMusicEngine {
         const upperNotes = DR12_VOICINGS[chordName].slice(1);
         this.playDr12RhodesChord(
           upperNotes,
-          this.safeScheduleTime(when, 0),
+          t,
           rh.velocity * idleScale,
-          rh.durSteps * stepDur16th
+          rh.durSteps * stepDur16th,
+          bar.rhodesStrumSec
         );
       }
 
       // Karplus-Strong Harp / Pizzicato
       for (const hp of bar.harp) {
         if (hp.step !== step) continue;
-        rack.playHarpNote(noteToMidi(hp.note), this.safeScheduleTime(when, 0), hp.velocity * idleScale);
+        rack.playHarpNote(noteToMidi(hp.note), t, hp.velocity * idleScale);
       }
 
-      // Lead Celesta (+ chồng Music Box từ B9 ở nốt >= G5)
-      for (const ld of bar.lead) {
+      // Biến tấu tinh tế vòng 2+ cho Lead Celesta, Music Box đối đáp & giữ nguyên chime/pickup B40
+      const variation = resolveAxiomShopBarVariation(barIdx, loopIdx);
+
+      // Lead Celesta (+ chồng Music Box từ B9 trở đi ngoài Bridge ở nốt >= G5)
+      for (const ld of variation.lead) {
         if (ld.step !== step) continue;
-        const t = this.safeScheduleTime(when, 0);
         const midi = noteToMidi(ld.note);
         rack.playModalNote('celesta', midi, t, ld.velocity * idleScale);
         if (shouldDoubleWithMusicBox(barIdx, ld.note)) {
@@ -2661,17 +3103,16 @@ export class CodexMusicEngine {
         }
       }
 
-      // B16 Music Box glissando
-      if (bar.musicBoxGliss) {
-        for (const mb of bar.musicBoxGliss) {
-          if (mb.step !== step) continue;
-          rack.playModalNote(
-            'musicBox',
-            noteToMidi(mb.note),
-            this.safeScheduleTime(when, 0),
-            mb.velocity * idleScale
-          );
-        }
+      // Section B: Music Box đối đáp độc lập với Celesta
+      for (const mb of variation.musicBox) {
+        if (mb.step !== step) continue;
+        rack.playModalNote('musicBox', noteToMidi(mb.note), t, mb.velocity * idleScale);
+      }
+
+      // B16 Music Box glissando & B40 ear-candy chime C6–E6–G6
+      for (const mb of variation.musicBoxGliss) {
+        if (mb.step !== step) continue;
+        rack.playModalNote('musicBox', noteToMidi(mb.note), t, mb.velocity * idleScale);
       }
       return;
     }

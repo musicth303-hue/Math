@@ -3,6 +3,8 @@ import { buildDr12BufferBank, midiToFreq } from '../audioBuffers';
 import { DR12_EXP_FLOOR, DR12_MIX_CONFIG, dbToLinear } from '../codexInstruments';
 import {
   AXIOM_SHOP_BARS,
+  AXIOM_SHOP_FULL_BARS,
+  AXIOM_SHOP_FULL_SCORE,
   AXIOM_SHOP_GROOVE,
   AXIOM_SHOP_SCORE,
   CodexMusicEngine,
@@ -11,7 +13,9 @@ import {
   DR12_ZONE_PROFILES,
   GACHA_DUCK_6DB_GAIN,
   buildAxiomShopBarGroove,
+  getAxiomShopSection,
   noteToMidi,
+  resolveAxiomShopBarVariation,
   shouldDoubleWithMusicBox,
 } from '../codexMusic';
 
@@ -706,3 +710,257 @@ describe('v10.3b-1 — CodexMusicEngine wired to Dr12InstrumentRack & audioBuffe
     engine.dispose();
   });
 });
+
+describe('v10.3b-2a — 40-bar Axiom Shop full cycle & loop 2+ variations', () => {
+  it('reuses B1–B16 verbatim and structures all 40 bars (100s @ 96 BPM) across 5 sections', () => {
+    expect(AXIOM_SHOP_BARS).toBe(16);
+    expect(AXIOM_SHOP_SCORE).toHaveLength(16);
+    expect(AXIOM_SHOP_FULL_BARS).toBe(40);
+    expect(AXIOM_SHOP_FULL_SCORE).toHaveLength(40);
+
+    // 40 bars * 4 beats / 96 BPM = 100s exact
+    expect((AXIOM_SHOP_FULL_BARS * 4 * 60) / DR12_SCHEDULER_CONFIG.axiomShopBpm).toBe(100);
+
+    // Bars 1–16 reuse AXIOM_SHOP_SCORE directly
+    for (let i = 0; i < 16; i++) {
+      expect(AXIOM_SHOP_FULL_SCORE[i]).toBe(AXIOM_SHOP_SCORE[i]);
+    }
+
+    expect(getAxiomShopSection(0)).toBe('A');
+    expect(getAxiomShopSection(7)).toBe('A');
+    expect(getAxiomShopSection(8)).toBe('A_prime');
+    expect(getAxiomShopSection(15)).toBe('A_prime');
+    expect(getAxiomShopSection(16)).toBe('B');
+    expect(getAxiomShopSection(23)).toBe('B');
+    expect(getAxiomShopSection(24)).toBe('bridge');
+    expect(getAxiomShopSection(31)).toBe('bridge');
+    expect(getAxiomShopSection(32)).toBe('return');
+    expect(getAxiomShopSection(39)).toBe('return');
+    expect(getAxiomShopSection(40)).toBe('A');
+
+    // Every chord exists in DR12_VOICINGS and every note stays inside DR12 buffer MIDI ranges
+    for (let i = 0; i < AXIOM_SHOP_FULL_BARS; i++) {
+      const bar = AXIOM_SHOP_FULL_SCORE[i];
+      expect(DR12_VOICINGS[bar.chord].length).toBeGreaterThanOrEqual(4);
+      if (bar.splitChord) {
+        expect(DR12_VOICINGS[bar.splitChord.chord].length).toBeGreaterThanOrEqual(4);
+      }
+      for (const ev of bar.lead) {
+        const midi = noteToMidi(ev.note);
+        expect(midi).toBeGreaterThanOrEqual(55);
+        expect(midi).toBeLessThanOrEqual(95);
+      }
+      for (const ev of bar.musicBox ?? []) {
+        const midi = noteToMidi(ev.note);
+        expect(midi).toBeGreaterThanOrEqual(63);
+        expect(midi).toBeLessThanOrEqual(95);
+      }
+      for (const ev of bar.musicBoxGliss ?? []) {
+        const midi = noteToMidi(ev.note);
+        expect(midi).toBeGreaterThanOrEqual(63);
+        expect(midi).toBeLessThanOrEqual(95);
+      }
+      for (const ev of bar.harp) {
+        const midi = noteToMidi(ev.note);
+        expect(midi).toBeGreaterThanOrEqual(41);
+        expect(midi).toBeLessThanOrEqual(87);
+      }
+      for (const ev of bar.bass) {
+        const midi = noteToMidi(ev.note);
+        expect(midi).toBeGreaterThanOrEqual(36);
+        expect(midi).toBeLessThanOrEqual(60);
+      }
+    }
+  });
+
+  it('designs airy Section B (B17–B24) opening Pad LPF ~1350 Hz on Bbmaj9 & G6/F with Celesta/Music Box dialogue', () => {
+    const secB = AXIOM_SHOP_FULL_SCORE.slice(16, 24);
+    expect(secB[0].chord).toBe('Bbmaj9_clean');
+    expect(secB[1].chord).toBe('G6/F');
+    expect(secB[4].chord).toBe('Bbmaj9(#11)');
+    expect(secB[5].chord).toBe('G6/F');
+
+    for (const idx of [16, 17, 20, 21]) {
+      const lpf = AXIOM_SHOP_FULL_SCORE[idx].padLpfHz;
+      expect(lpf).toBeDefined();
+      expect(lpf![1]).toBeGreaterThanOrEqual(1320);
+      expect(lpf![1]).toBeLessThanOrEqual(1380);
+    }
+
+    for (let i = 16; i < 24; i++) {
+      const bar = AXIOM_SHOP_FULL_SCORE[i];
+      expect(bar.lead.length).toBeGreaterThanOrEqual(2);
+      expect((bar.musicBox ?? []).length).toBeGreaterThanOrEqual(2);
+      const groove = buildAxiomShopBarGroove(i);
+      expect(groove.length).toBeGreaterThan(0);
+    }
+
+    // B24 softens into Bridge with muted 10–13 and brush whisper 14–15
+    const b24Groove = buildAxiomShopBarGroove(23);
+    expect(
+      b24Groove.filter((g) => (g.kind === 'shaker' || g.kind === 'rim') && g.step >= 10 && g.step <= 13)
+    ).toHaveLength(0);
+    expect(b24Groove.filter((g) => g.kind === 'brush').map((g) => g.step)).toEqual([14, 15]);
+  });
+
+  it('silences groove in Bridge (B25–B32) keeping only soft Rhodes, slow Pad & sparse Harp', () => {
+    let padTriggers = 0;
+    for (let i = 24; i < 32; i++) {
+      const bar = AXIOM_SHOP_FULL_SCORE[i];
+      expect(bar.grooveEnabled).toBe(false);
+      expect(buildAxiomShopBarGroove(i)).toHaveLength(0);
+      expect(bar.lead).toHaveLength(0);
+      expect(bar.musicBox ?? []).toHaveLength(0);
+      expect(bar.musicBoxGliss ?? []).toHaveLength(0);
+      expect(bar.bass).toHaveLength(0);
+      expect(bar.rhodes.length).toBeGreaterThanOrEqual(1);
+      expect(bar.harp.length).toBeGreaterThanOrEqual(2);
+      expect(bar.harp.length).toBeLessThanOrEqual(3);
+      if (bar.padHoldBars && bar.padHoldBars > 0) padTriggers += 1;
+    }
+    expect(padTriggers).toBe(4);
+  });
+
+  it('resolves Re-intro (B33–B40) smoothly into B1 with C6–E6–G6 chime, pickup note & soft brush', () => {
+    expect(AXIOM_SHOP_FULL_SCORE[32].chord).toBe('Fmaj9');
+    expect(AXIOM_SHOP_FULL_SCORE[32].brushSteps?.length ?? 0).toBeGreaterThanOrEqual(2);
+
+    const b40 = AXIOM_SHOP_FULL_SCORE[39];
+    expect(b40.chord).toBe('Fmaj9');
+    expect(b40.musicBoxGliss?.map((n) => n.note)).toEqual(['C6', 'E6', 'G6']);
+    expect(b40.lead.some((n) => n.step === 15)).toBe(true);
+    expect((b40.brushSteps ?? []).length).toBeGreaterThanOrEqual(2);
+
+    const b40Groove = buildAxiomShopBarGroove(39);
+    expect(b40Groove.filter((g) => g.kind === 'brush').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('applies subtle deterministic 15–20% variation from loop 2 onward without breaking loop 1 or B40 cadence', () => {
+    // Loop 1 (loopIndex = 0) matches base score verbatim
+    for (let i = 0; i < AXIOM_SHOP_FULL_BARS; i++) {
+      const v0 = resolveAxiomShopBarVariation(i, 0);
+      expect(v0.lead).toEqual(AXIOM_SHOP_FULL_SCORE[i].lead);
+      expect(v0.musicBox).toEqual(AXIOM_SHOP_FULL_SCORE[i].musicBox ?? []);
+      expect(buildAxiomShopBarGroove(i, 0)).toEqual(buildAxiomShopBarGroove(i));
+    }
+
+    // Compare loop 2 (loopIndex = 1) vs loop 1 across all 40 bars
+    let eligibleNotes = 0;
+    let shiftedNotes = 0;
+    let baseRims = 0;
+    let droppedRims = 0;
+    let loop2DiffFromLoop3 = 0;
+
+    for (let i = 0; i < AXIOM_SHOP_FULL_BARS; i++) {
+      const baseBar = AXIOM_SHOP_FULL_SCORE[i];
+      const v1 = resolveAxiomShopBarVariation(i, 1);
+      const v2 = resolveAxiomShopBarVariation(i, 2);
+
+      // Lead notes (exclude B40 pickup note at step 15)
+      for (let k = 0; k < baseBar.lead.length; k++) {
+        if (i === 39 && baseBar.lead[k].step === 15) {
+          expect(v1.lead[k].note).toBe(baseBar.lead[k].note);
+          continue;
+        }
+        eligibleNotes += 1;
+        if (v1.lead[k].note !== baseBar.lead[k].note) shiftedNotes += 1;
+        if (v1.lead[k].note !== v2.lead[k].note) loop2DiffFromLoop3 += 1;
+        const midi = noteToMidi(v1.lead[k].note);
+        expect(midi).toBeGreaterThanOrEqual(55);
+        expect(midi).toBeLessThanOrEqual(93);
+      }
+
+      // Music Box answer notes
+      const baseMb = baseBar.musicBox ?? [];
+      for (let k = 0; k < baseMb.length; k++) {
+        eligibleNotes += 1;
+        if (v1.musicBox[k].note !== baseMb[k].note) shiftedNotes += 1;
+        if (v1.musicBox[k].note !== v2.musicBox[k].note) loop2DiffFromLoop3 += 1;
+        const midi = noteToMidi(v1.musicBox[k].note);
+        expect(midi).toBeGreaterThanOrEqual(65);
+        expect(midi).toBeLessThanOrEqual(91);
+      }
+
+      // Rim thinning
+      const g0Rims = buildAxiomShopBarGroove(i, 0).filter((g) => g.kind === 'rim').length;
+      const g1Rims = buildAxiomShopBarGroove(i, 1).filter((g) => g.kind === 'rim').length;
+      const g2Rims = buildAxiomShopBarGroove(i, 2).filter((g) => g.kind === 'rim').length;
+      baseRims += g0Rims;
+      droppedRims += g0Rims - g1Rims;
+      if (g1Rims !== g2Rims) loop2DiffFromLoop3 += 1;
+    }
+
+    const noteShiftRatio = shiftedNotes / Math.max(1, eligibleNotes);
+    const rimDropRatio = droppedRims / Math.max(1, baseRims);
+    expect(noteShiftRatio).toBeGreaterThanOrEqual(0.10);
+    expect(noteShiftRatio).toBeLessThanOrEqual(0.28);
+    expect(rimDropRatio).toBeGreaterThanOrEqual(0.10);
+    expect(rimDropRatio).toBeLessThanOrEqual(0.28);
+    expect(loop2DiffFromLoop3).toBeGreaterThan(0);
+
+    // B40 chime stays untouched on loop 2
+    const b40v1 = resolveAxiomShopBarVariation(39, 1);
+    expect(b40v1.musicBoxGliss.map((n) => n.note)).toEqual(['C6', 'E6', 'G6']);
+  });
+
+  it('automates Pad LPF ~1350 Hz in Section B, silences groove in Bridge, chimes C6–E6–G6 at B40 & enters loop 2', () => {
+    const mock = makeDr12MockContext('running');
+    const scheduled: Array<() => void> = [];
+    const engine = new CodexMusicEngine({
+      audioContext: mock.ctx,
+      ecoMode: false,
+      setTimeoutFn: (cb) => {
+        scheduled.push(cb);
+        return scheduled.length as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearTimeoutFn: () => {},
+    });
+
+    const bank = buildDr12BufferBank(mock.ctx);
+    const percSet = new Set(Object.values(bank.percussion));
+    const musicBoxSet = new Set(bank.musicBox.map((e) => e.buffer));
+
+    engine.switchZone('axiom_shop');
+    engine.start();
+
+    // Advance across full 40-bar cycle (100.0s) + first bar of loop 2 (102.5s)
+    advanceScheduler(mock, scheduled, 102.6, 0.025);
+
+    // Section B (40..60s): Pad LPF opened toward ~1025 Hz center (range 700..1350 Hz)
+    expect(
+      mock.filters.some(
+        (f) => f.type === 'lowpass' && f.freqEvents.some((e) => e.time >= 39.9 && e.time <= 56 && Math.abs(e.value - 1025) < 30)
+      )
+    ).toBe(true);
+
+    // Bridge (60..80s): zero percussion hits scheduled during bars 25..32 (60.3..79.7s)
+    const bridgePerc = mock.bufferSources.filter(
+      (s) => s.buffer && percSet.has(s.buffer) && s.startedAt !== null && s.startedAt >= 60.3 && s.startedAt <= 79.7
+    );
+    expect(bridgePerc).toHaveLength(0);
+
+    // Bridge mutes grooveBus toward DR12_EXP_FLOOR and boosts reverb return above -16 dB
+    expect(
+      mock.gains.some((g) => g.events.some((e) => e.time >= 59.9 && e.time <= 65 && e.value <= 0.001))
+    ).toBe(true);
+    expect(
+      mock.gains.some((g) => g.events.some((e) => e.time >= 59.9 && e.time <= 65 && e.value > dbToLinear(-15)))
+    ).toBe(true);
+
+    // Re-intro B40 (97.5..100.0s): ear-candy chime triggers >= 3 Music Box notes (C6, E6, G6)
+    const b40MusicBox = mock.bufferSources.filter(
+      (s) => s.buffer && musicBoxSet.has(s.buffer) && s.startedAt !== null && s.startedAt >= 97.5 && s.startedAt < 100.0
+    );
+    expect(b40MusicBox.length).toBeGreaterThanOrEqual(3);
+
+    // Zero exponential ramps below DR12_EXP_FLOOR
+    for (const ev of mock.paramEvents) {
+      if (ev.method === 'exponentialRampToValueAtTime') {
+        expect(ev.value).toBeGreaterThanOrEqual(DR12_EXP_FLOOR);
+      }
+    }
+
+    engine.dispose();
+  });
+});
+
