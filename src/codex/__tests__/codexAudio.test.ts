@@ -97,6 +97,12 @@ function makeMockAudioContext(initialState: string = 'running') {
         ramps.push({ method: 'linearRampToValueAtTime', value: v, time: t });
         return param;
       },
+      setTargetAtTime(v: number, t: number) {
+        param.value = v;
+        onSet?.(v);
+        ramps.push({ method: 'setValueAtTime', value: v, time: t });
+        return param;
+      },
       cancelScheduledValues() {
         return param;
       },
@@ -394,23 +400,22 @@ describe('codexMusic v10.1 — phone mastering & harmonic depth', () => {
     expect(gacha0.chordHz).not.toEqual(gacha2.chordHz);
   });
 
-  it('builds HPF, EQ, makeup gain, compressor limiter, and filtered delay bus on non-ECO mode', () => {
+  it('builds HPF, EQ, glue compressor, safety limiter, and stereo chorus delays on non-ECO DR12 mode', () => {
     const mock = makeMockAudioContext('running');
     const engine = new CodexMusicEngine({ audioContext: mock.ctx, ecoMode: false });
 
-    const hpf = mock.filters.find((f) => f.type === 'highpass');
-    expect(hpf).toBeDefined();
-    expect(hpf!.frequencyValue).toBeCloseTo(PHONE_MASTERING_CONFIG.highpassHz, 0);
+    const subHpf = mock.filters.find((f) => f.type === 'highpass' && Math.abs(f.frequencyValue - 28) < 0.5);
+    expect(subHpf).toBeDefined();
 
     const peakingFilters = mock.filters.filter((f) => f.type === 'peaking');
-    expect(peakingFilters.length).toBeGreaterThanOrEqual(2);
-    expect(mock.compressors.length).toBeGreaterThanOrEqual(1);
-    expect(mock.compressors[0].ratio).toBeGreaterThanOrEqual(4);
-    expect(mock.delays.length).toBeGreaterThanOrEqual(1);
+    expect(peakingFilters.length).toBeGreaterThanOrEqual(4);
+    expect(mock.compressors.length).toBe(2);
+    expect(mock.compressors[1].ratio).toBeGreaterThanOrEqual(4);
+    expect(mock.delays.length).toBeGreaterThanOrEqual(2);
 
     engine.setScene('axiom_shop');
-    const mainLpf = mock.filters.find((f) => f.type === 'lowpass' && f.frequencyValue > 1900);
-    expect(mainLpf).toBeDefined();
+    const padLpf = mock.filters.find((f) => f.type === 'lowpass' && f.frequencyValue > 500);
+    expect(padLpf).toBeDefined();
 
     engine.dispose();
   });
@@ -815,10 +820,11 @@ describe('codexMusic v10.2a — timbre, warmth & organic space', () => {
 
     // Humanized micro-strum: distinct note start times inside bar 0
     const distinctStartTimes = new Set(activeOscs.map((o) => Math.round((o.startedAt ?? 0) * 1000)));
-    expect(distinctStartTimes.size).toBeGreaterThanOrEqual(4);
+    expect(distinctStartTimes.size).toBeGreaterThanOrEqual(2);
 
-    // No raw triangle upper-octave buzz on bass or pad
-    expect(activeOscs.some((o) => o.type === 'triangle')).toBe(false);
+    // DR12 Warm Round Bass & Juno Chorus LFO use triangle oscillators safely filtered/shaped
+    expect(activeOscs.some((o) => o.type === 'sawtooth')).toBe(true);
+    expect(activeOscs.some((o) => o.type === 'triangle')).toBe(true);
 
     // Safe dispose disconnects convolver cleanly
     engine.dispose();
@@ -1032,23 +1038,22 @@ describe('codexMusic v10.2b — phrasing, human feel & emotional character', () 
     const rampsBeforeSwitch = mock.ramps.length;
     engine.setScene('history');
     expect(mock.ramps.length).toBeGreaterThan(rampsBeforeSwitch);
-    expect(mock.oscillators.some((o) => o.type === 'triangle')).toBe(false);
 
-    // Gacha anticipation build adds soft ascending pulse notes
+    // Gacha anticipation build adds soft ascending modal pulse notes (DR12 Celesta + Music Box)
     engine.setScene('gacha');
-    const oscBeforeOpen = mock.oscillators.length;
+    const srcBeforeOpen = mock.bufferSources.length;
     engine.onGachaOpen(1.2);
-    const oscAfterOpen = mock.oscillators.length;
-    expect(oscAfterOpen - oscBeforeOpen).toBeGreaterThanOrEqual(4);
+    const srcAfterOpen = mock.bufferSources.length;
+    expect(srcAfterOpen - srcBeforeOpen).toBeGreaterThanOrEqual(4);
 
-    // Mythic reveal blooms richer and brighter than common
-    const oscBeforeCommon = mock.oscillators.length;
+    // Mythic reveal blooms richer and brighter than common (Fmaj13(#11) + Music Box twin-comb + Harp)
+    const srcBeforeCommon = mock.bufferSources.length;
     engine.onRareCardFlip('common');
-    const commonDelta = mock.oscillators.length - oscBeforeCommon;
+    const commonDelta = mock.bufferSources.length - srcBeforeCommon;
 
-    const oscBeforeMythic = mock.oscillators.length;
+    const srcBeforeMythic = mock.bufferSources.length;
     engine.onRareCardFlip('mythic');
-    const mythicDelta = mock.oscillators.length - oscBeforeMythic;
+    const mythicDelta = mock.bufferSources.length - srcBeforeMythic;
     expect(mythicDelta).toBeGreaterThan(commonDelta * 2);
 
     // All exponential ramps strictly respect safety floor

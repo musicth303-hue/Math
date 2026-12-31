@@ -998,6 +998,76 @@ export class Dr12InstrumentRack {
     };
   }
 
+  private rampParam(
+    param: AudioParam,
+    target: number,
+    when: number,
+    glideSec: number,
+    mode: 'exp' | 'lin'
+  ): void {
+    const startAt = Math.max(0, when);
+    const safeVal = mode === 'exp' ? safeExp(target) : target;
+    try {
+      param.cancelScheduledValues(startAt);
+      const current = mode === 'exp' ? safeExp(param.value) : param.value;
+      param.setValueAtTime(current, startAt);
+      if (glideSec <= 0.005) {
+        param.setValueAtTime(safeVal, startAt);
+      } else if (mode === 'exp') {
+        param.exponentialRampToValueAtTime(safeVal, startAt + glideSec);
+      } else {
+        param.linearRampToValueAtTime(safeVal, startAt + glideSec);
+      }
+    } catch {
+      param.value = safeVal;
+    }
+  }
+
+  /** Điều chỉnh dải LPF thở kép 24 dB/oct của Pad Bus khi crossfade vùng nhạc. */
+  public setPadFilterRange(
+    minHz: number,
+    maxHz: number,
+    when = this.ctx.currentTime,
+    glideSec = 0.7
+  ): void {
+    if (this.disposed) return;
+    const safeMin = clamp(minHz, 120, 4800);
+    const safeMax = clamp(maxHz, safeMin + 20, 6000);
+    const centerHz = (safeMin + safeMax) * 0.5;
+    const depthHz = (safeMax - safeMin) * 0.5;
+    this.rampParam(this.padLpf1.frequency, centerHz, when, glideSec, 'exp');
+    this.rampParam(this.padLpf2.frequency, centerHz, when, glideSec, 'exp');
+    this.rampParam(this.padBreathDepth.gain, depthHz, when, glideSec, 'lin');
+  }
+
+  /** Điều chỉnh mức hồi Velvet Stereo Reverb (dB) khi crossfade giữa các vùng nhạc. */
+  public setReverbReturnGainDb(
+    db: number,
+    when = this.ctx.currentTime,
+    glideSec = 0.7
+  ): void {
+    if (this.disposed) return;
+    this.rampParam(this.reverbReturnGain.gain, dbToLinear(clamp(db, -48, 0)), when, glideSec, 'exp');
+  }
+
+  /** Điều chỉnh âm lượng Groove Bus (kẹp >= DR12_EXP_FLOOR) khi bật/tắt bộ gõ theo vùng. */
+  public setGrooveBusGain(
+    gain: number,
+    when = this.ctx.currentTime,
+    glideSec = 0.7
+  ): void {
+    if (this.disposed) return;
+    this.rampParam(this.grooveBus.gain, clamp(gain, DR12_EXP_FLOOR, 1.0), when, glideSec, 'exp');
+  }
+
+  /** Nhả mượt toàn bộ pad voice đang ngân bằng releaseTau = 0.36s để tránh click khi đổi vùng. */
+  public releaseActivePads(when = this.ctx.currentTime): void {
+    if (this.disposed) return;
+    for (const entry of [...this.activePadVoices]) {
+      entry.handle.stop(when);
+    }
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
