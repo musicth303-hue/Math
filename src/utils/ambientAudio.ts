@@ -594,6 +594,29 @@ class MusicalGrooveEngine {
     );
   }
 
+  private handlePageShow = () => {
+    try {
+      this.pageHidden = false;
+      if (!this.ctx || !this.masterGain) {
+        this.emitState();
+        return;
+      }
+      this.cancelSuspend();
+      const ctxState = this.ctx.state as string;
+      if ((ctxState === 'suspended' || ctxState === 'interrupted') && this.shouldPlay()) {
+        void this.ctx.resume().then(() => {
+          this.resetClockToNow();
+          this.ensureScheduler();
+          this.applyDynamicParameters();
+          this.emitState();
+        }).catch(() => {});
+      }
+      this.emitState();
+    } catch {
+      // Ignore pageshow errors
+    }
+  };
+
   private handleVisibilityChange = () => {
     try {
       this.pageHidden = typeof document !== 'undefined' && document.hidden;
@@ -607,13 +630,20 @@ class MusicalGrooveEngine {
         this.scheduleSuspend(260);
       } else {
         this.cancelSuspend();
+        const ctxState = this.ctx.state as string;
         if (this.shouldPlay()) {
-          void this.ctx.resume().then(() => {
+          if (ctxState === 'suspended' || ctxState === 'interrupted') {
+            void this.ctx.resume().then(() => {
+              this.resetClockToNow();
+              this.ensureScheduler();
+              this.applyDynamicParameters();
+              this.emitState();
+            }).catch(() => {});
+          } else if (ctxState === 'running') {
             this.resetClockToNow();
             this.ensureScheduler();
             this.applyDynamicParameters();
-            this.emitState();
-          }).catch(() => {});
+          }
         }
       }
       this.emitState();
@@ -626,6 +656,9 @@ class MusicalGrooveEngine {
     if (this.visibilityBound || typeof document === 'undefined') return;
     try {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      if (typeof window !== 'undefined') {
+        window.addEventListener('pageshow', this.handlePageShow, { passive: true });
+      }
       this.pageHidden = Boolean(document.hidden);
       this.visibilityBound = true;
     } catch {
@@ -720,9 +753,27 @@ class MusicalGrooveEngine {
         this.masterFilter = masterFilter;
         this.masterGain = masterGain;
 
-        ctx.addEventListener?.('statechange', () => {
+        const handleCtxStateChange = () => {
+          const nextState = ctx.state as string;
+          if (nextState === 'running' && this.shouldPlay()) {
+            this.resetClockToNow();
+            this.ensureScheduler();
+            this.applyDynamicParameters();
+          }
           this.emitState();
-        });
+        };
+        ctx.addEventListener?.('statechange', handleCtxStateChange);
+        const prevOnStateChange = ctx.onstatechange ?? null;
+        try {
+          ctx.onstatechange = function (ev) {
+            handleCtxStateChange();
+            if (typeof prevOnStateChange === 'function') {
+              prevOnStateChange.call(this, ev);
+            }
+          };
+        } catch {
+          // Ignore read-only onstatechange hosts
+        }
         this.bindVisibility();
       }
 
@@ -819,7 +870,8 @@ class MusicalGrooveEngine {
       }
 
       this.cancelSuspend();
-      if (this.ctx.state === 'suspended') {
+      const ctxState = this.ctx.state as string;
+      if (ctxState === 'suspended' || ctxState === 'interrupted') {
         void this.ctx.resume().catch(() => {});
       }
 
@@ -1401,6 +1453,9 @@ class MusicalGrooveEngine {
     if (this.visibilityBound && typeof document !== 'undefined') {
       try {
         document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('pageshow', this.handlePageShow);
+        }
       } catch {
         // Ignore removal errors
       }

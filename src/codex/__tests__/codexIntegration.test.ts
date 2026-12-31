@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 // @ts-expect-error Node built-in used only inside Vitest node environment (no @types/node in stack)
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ALL_HUB_MODE_IDS } from '../../engine/modeGuides';
 import { SCHEMA_VERSION, STORAGE_KEY } from '../../engine/storage';
 import {
@@ -15,6 +15,12 @@ import {
   loadCodexState,
   saveCodexState,
 } from '../codexCatalog';
+import {
+  isCodexAudioActuallyPlaying,
+  resolveCodexMusicToggleAction,
+  tryStartCodexAudioOnGesture,
+  type CodexAudioState,
+} from '../CodexHub';
 import { CARD_RARITIES, CODEX_DOMAINS, FRONT_HOOK_MAX_LEN } from '../economyTypes';
 import {
   GACHA_BEATS,
@@ -272,7 +278,7 @@ describe('v10c static & architectural invariants', () => {
     expect(gachaSrc).not.toContain('preDropMs} ms');
   });
 
-  it('wires CodexHub lazily in App.tsx, adds entry in HomeScreen.tsx, preserves invariants & CACHE_VERSION v10.2', () => {
+  it('wires CodexHub lazily in App.tsx, adds entry in HomeScreen.tsx, preserves invariants & CACHE_VERSION v10.3', () => {
     expect(STORAGE_KEY).toBe('mathreflex40_state');
     expect(SCHEMA_VERSION).toBe(1);
     expect(ALL_HUB_MODE_IDS.length).toBe(19);
@@ -285,7 +291,7 @@ describe('v10c static & architectural invariants', () => {
     expect(homeSrc).toContain('onOpenCodex');
 
     const swSrc = readRepoFile('public/sw.js');
-    expect(swSrc).toContain("const CACHE_VERSION = 'mathreflex-v10.2';");
+    expect(swSrc).toContain("const CACHE_VERSION = 'mathreflex-v10.3';");
     expect(swSrc).toContain('./icon.svg?v=5');
 
     const ambientSrc = readRepoFile('src/utils/ambientAudio.ts');
@@ -309,3 +315,64 @@ describe('v10c static & architectural invariants', () => {
     expect(synthSrc).toContain('playSynthesisPhase');
   });
 });
+
+describe('v10.3b-2b — AudioContext unlock/resume on suspended & interrupted states', () => {
+  it('re-starts engine after async resume() resolves from both suspended and interrupted states', async () => {
+    for (const initialState of ['suspended', 'interrupted'] as const) {
+      let resolveResume: () => void = () => {};
+      const mockCtx = {
+        state: initialState as string,
+        resume: vi.fn(
+          () =>
+            new Promise<void>((resolve) => {
+              resolveResume = () => {
+                mockCtx.state = 'running';
+                resolve();
+              };
+            })
+        ),
+      };
+      const fakeEngine = { start: vi.fn() };
+      const states: CodexAudioState[] = [];
+
+      const afterSync = tryStartCodexAudioOnGesture({
+        musicEnabled: true,
+        getContext: () => mockCtx as unknown as AudioContext,
+        ensureEngine: () => fakeEngine as unknown as import('../codexMusic').CodexMusicEngine,
+        onAudioState: (s) => states.push(s),
+      });
+
+      expect(afterSync).toBe(initialState);
+      expect(mockCtx.resume).toHaveBeenCalledTimes(1);
+      expect(isCodexAudioActuallyPlaying(true, afterSync)).toBe(false);
+      expect(resolveCodexMusicToggleAction(true, afterSync)).toBe('resume');
+
+      const callsBeforeResolve = fakeEngine.start.mock.calls.length;
+      resolveResume();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(states[states.length - 1]).toBe('running');
+      expect(isCodexAudioActuallyPlaying(true, states[states.length - 1])).toBe(true);
+      expect(fakeEngine.start.mock.calls.length).toBeGreaterThan(callsBeforeResolve);
+    }
+  });
+
+  it('binds pageshow, visibilitychange, ctx.onstatechange & capture-phase gesture unlock in CodexHub and ambientAudio', () => {
+    const hubSrc = readRepoFile('src/codex/CodexHub.tsx');
+    expect(hubSrc).toContain("addEventListener('pageshow'");
+    expect(hubSrc).toContain("addEventListener('visibilitychange'");
+    expect(hubSrc).toContain("addEventListener('pointerdown'");
+    expect(hubSrc).toContain("addEventListener('touchend'");
+    expect(hubSrc).toContain("addEventListener('keydown'");
+    expect(hubSrc).toContain('capture: true');
+    expect(hubSrc).toContain('onstatechange');
+    expect(hubSrc).toContain('data-codex-music-toggle');
+
+    const ambientSrc = readRepoFile('src/utils/ambientAudio.ts');
+    expect(ambientSrc).toContain("addEventListener('pageshow'");
+    expect(ambientSrc).toContain("ctxState === 'suspended' || ctxState === 'interrupted'");
+    expect(ambientSrc).toContain('onstatechange');
+  });
+});
+

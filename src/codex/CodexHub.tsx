@@ -67,6 +67,7 @@ export function resolveCodexMusicToggleAction(
 /** Đồng bộ một lần mở/khởi động nhạc Codex khi vào màn hoặc sau cử chỉ đầu tiên. */
 export function tryStartCodexAudioOnGesture(deps: {
   musicEnabled: boolean;
+  isStillEnabled?: () => boolean;
   getContext: () => AudioContext | null;
   ensureEngine: () => CodexMusicEngine | null;
   onAudioState: (state: CodexAudioState) => void;
@@ -88,7 +89,11 @@ export function tryStartCodexAudioOnGesture(deps: {
       if (res && typeof (res as Promise<void>).then === 'function') {
         void (res as Promise<void>)
           .then(() => {
-            deps.onAudioState(ctx.state as CodexAudioState);
+            const resolvedState = ctx.state as CodexAudioState;
+            deps.onAudioState(resolvedState);
+            if (resolvedState === 'running' && (deps.isStillEnabled?.() ?? true)) {
+              deps.ensureEngine()?.start();
+            }
           })
           .catch(() => {
             deps.onAudioState(ctx.state as CodexAudioState);
@@ -121,9 +126,15 @@ export function CodexHub({ onExit }: CodexHubProps) {
   const musicRef = useRef<CodexMusicEngine | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const ctxStateHandlerRef = useRef<(() => void) | null>(null);
+  const ctxPrevOnStateChangeRef = useRef<AudioContext['onstatechange']>(null);
+  const ctxOnStateChangeWrapperRef = useRef<AudioContext['onstatechange']>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const musicEnabledRef = useRef(codexState.musicEnabled);
   musicEnabledRef.current = codexState.musicEnabled;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const activeDomainRef = useRef(activeDomain);
+  activeDomainRef.current = activeDomain;
 
   const isMusicActive = isCodexAudioActuallyPlaying(codexState.musicEnabled, audioState);
 
@@ -148,11 +159,17 @@ export function CodexHub({ onExit }: CodexHubProps) {
   );
 
   const detachContextListener = useCallback(() => {
-    if (ctxRef.current && ctxStateHandlerRef.current) {
-      ctxRef.current.removeEventListener?.('statechange', ctxStateHandlerRef.current);
+    const ctx = ctxRef.current;
+    if (ctx && ctxStateHandlerRef.current) {
+      ctx.removeEventListener?.('statechange', ctxStateHandlerRef.current);
+    }
+    if (ctx && ctxOnStateChangeWrapperRef.current && ctx.onstatechange === ctxOnStateChangeWrapperRef.current) {
+      ctx.onstatechange = ctxPrevOnStateChangeRef.current;
     }
     ctxRef.current = null;
     ctxStateHandlerRef.current = null;
+    ctxPrevOnStateChangeRef.current = null;
+    ctxOnStateChangeWrapperRef.current = null;
   }, []);
 
   const bindContextListener = useCallback(
@@ -161,9 +178,27 @@ export function CodexHub({ onExit }: CodexHubProps) {
       if (ctxRef.current === ctx) return;
       detachContextListener();
       const handleStateChange = () => {
-        setAudioState(ctx.state as CodexAudioState);
+        const nextState = ctx.state as CodexAudioState;
+        setAudioState(nextState);
+        if (nextState === 'running' && musicEnabledRef.current) {
+          musicRef.current?.start();
+        }
       };
       ctx.addEventListener?.('statechange', handleStateChange);
+      const prevOnStateChange = ctx.onstatechange ?? null;
+      const wrappedOnStateChange: NonNullable<AudioContext['onstatechange']> = function (ev) {
+        handleStateChange();
+        if (typeof prevOnStateChange === 'function') {
+          prevOnStateChange.call(this, ev);
+        }
+      };
+      try {
+        ctx.onstatechange = wrappedOnStateChange;
+        ctxPrevOnStateChangeRef.current = prevOnStateChange;
+        ctxOnStateChangeWrapperRef.current = wrappedOnStateChange;
+      } catch {
+        // Fallback safely if host exposes read-only onstatechange
+      }
       ctxRef.current = ctx;
       ctxStateHandlerRef.current = handleStateChange;
     },
@@ -181,12 +216,13 @@ export function CodexHub({ onExit }: CodexHubProps) {
       audioContext: sharedCtx,
       ecoMode: codexState.ecoMode,
     });
+    const curTab = tabRef.current;
     const initialZone: MusicSceneId =
-      tab === 'shop' ? 'axiom_shop' : tab === 'synthesis' ? 'history' : activeDomain;
+      curTab === 'shop' ? 'axiom_shop' : curTab === 'synthesis' ? 'history' : activeDomainRef.current;
     engine.switchZone(initialZone);
     musicRef.current = engine;
     return engine;
-  }, [activeDomain, bindContextListener, codexState.ecoMode, tab]);
+  }, [bindContextListener, codexState.ecoMode]);
 
   // Pause MathReflex ambient loop while CodexHub is mounted; dispose CodexMusicEngine on exit
   useEffect(() => {
@@ -214,6 +250,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
     }
     tryStartCodexAudioOnGesture({
       musicEnabled: true,
+      isStillEnabled: () => musicEnabledRef.current,
       getContext: () => {
         const ctx = getSharedAudioContext();
         if (ctx) bindContextListener(ctx);
@@ -224,13 +261,18 @@ export function CodexHub({ onExit }: CodexHubProps) {
     });
   }, [bindContextListener, codexState.musicEnabled, codexState.ecoMode, ensureMusicEngine]);
 
-  // Recover audio synchronously on first pointer/click/key gesture or when returning to tab
+  // Recover audio synchronously on first pointer/touch/click/key gesture, pageshow, or tab visibility restore
   useEffect(() => {
     if (!codexState.musicEnabled) return;
-    const handleUnlock = () => {
+    const handleUnlock = (event?: Event) => {
       if (!musicEnabledRef.current) return;
+      const target = event?.target as { closest?: (sel: string) => Element | null } | null;
+      if (target && typeof target.closest === 'function' && target.closest('[data-codex-music-toggle]')) {
+        return;
+      }
       tryStartCodexAudioOnGesture({
         musicEnabled: true,
+        isStillEnabled: () => musicEnabledRef.current,
         getContext: () => {
           const ctx = getSharedAudioContext();
           if (ctx) bindContextListener(ctx);
@@ -245,21 +287,26 @@ export function CodexHub({ onExit }: CodexHubProps) {
         handleUnlock();
       }
     };
+    const handlePageShow = () => {
+      handleUnlock();
+    };
     if (typeof window !== 'undefined') {
-      window.addEventListener('pointerdown', handleUnlock, { passive: true });
-      window.addEventListener('touchend', handleUnlock, { passive: true });
-      window.addEventListener('click', handleUnlock, { passive: true });
-      window.addEventListener('keydown', handleUnlock, { passive: true });
+      window.addEventListener('pointerdown', handleUnlock, { capture: true, passive: true });
+      window.addEventListener('touchend', handleUnlock, { capture: true, passive: true });
+      window.addEventListener('click', handleUnlock, { capture: true, passive: true });
+      window.addEventListener('keydown', handleUnlock, { capture: true, passive: true });
+      window.addEventListener('pageshow', handlePageShow, { passive: true });
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibility);
     }
     return () => {
       if (typeof window !== 'undefined') {
-        window.removeEventListener('pointerdown', handleUnlock);
-        window.removeEventListener('touchend', handleUnlock);
-        window.removeEventListener('click', handleUnlock);
-        window.removeEventListener('keydown', handleUnlock);
+        window.removeEventListener('pointerdown', handleUnlock, { capture: true });
+        window.removeEventListener('touchend', handleUnlock, { capture: true });
+        window.removeEventListener('click', handleUnlock, { capture: true });
+        window.removeEventListener('keydown', handleUnlock, { capture: true });
+        window.removeEventListener('pageshow', handlePageShow);
       }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibility);
@@ -275,6 +322,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
       codexSfx.setEcoMode(codexState.ecoMode);
       tryStartCodexAudioOnGesture({
         musicEnabled: true,
+        isStillEnabled: () => musicEnabledRef.current,
         getContext: () => {
           const ctx = getSharedAudioContext();
           if (ctx) bindContextListener(ctx);
@@ -506,6 +554,7 @@ export function CodexHub({ onExit }: CodexHubProps) {
             className="mr-codex-icon-btn"
             aria-pressed={isMusicActive}
             data-audio-state={audioState}
+            data-codex-music-toggle="true"
             aria-label={
               isMusicActive
                 ? 'Tắt nhạc nền Codex'
